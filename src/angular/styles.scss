@@ -1,1 +1,31 @@
-/* You can add global styles to this file, and also import other style files */
+@use '@angular/material' as mat;
+
+html {
+  height: 100%;
+  @include mat.theme((
+    color: (
+      primary: mat.$azure-palette,
+    ),
+    typography: system-ui,
+    density: 0,
+  ));
+}
+
+:root {
+  --color-bg:             #ebebeb;
+  --color-surface:        #ffffff;
+  --color-surface-header: #f6f5f4;
+  --color-border:         #deddda;
+  --color-text:           #2d2d2d;
+  --color-text-secondary: #77767b;
+  --color-text-muted:     #9a9996;
+}
+
+body {
+  color-scheme: light;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+  height: 100%;
+}
