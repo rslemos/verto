@@ -1,13 +1,18 @@
 @use '@angular/material' as mat;
+@use 'theme-colors';
 
 html {
   height: 100%;
   @include mat.theme((
     color: (
-      primary: mat.$azure-palette,
+      primary: theme-colors.$primary-palette,
     ),
     typography: system-ui,
     density: 0,
+  ));
+  // M3 usa o tom 40 da paleta como primary (#005eb2); o azul GNOME fica entre os tons 50 e 60
+  @include mat.theme-overrides((
+    primary: #3584e4,
   ));
 }
 
