@@ -5,19 +5,7 @@ import { output } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatChip } from "@angular/material/chips";
 import { MatChipSet } from "@angular/material/chips";
-
-const UNITS = ["B", "KB", "MB", "GB"] as const;
-const sizeFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-
-function formatSize(bytes: number): string {
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < UNITS.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${sizeFormat.format(value)} ${UNITS[unit]}`;
-}
+import { formatSize } from "./format-size";
 
 @Component({
   selector: "app-confirmation",
