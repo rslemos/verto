@@ -1,17 +1,25 @@
-const UNITS = ["B", "KB", "MB", "GB"] as const;
-const sizeFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+// Reproduz g_format_size do GLib, que o GNOME usa para mostrar tamanhos: base 1000, uma casa decimal.
+const UNITS = ["kB", "MB", "GB", "TB", "PB", "EB"] as const;
 
-// mesmo arredondamento da exibição: a unidade é decidida pelo que vai aparecer na tela
-function rounded(value: number): number {
-  return Math.round(value * 10) / 10;
+// printf("%.1f") do GLib arredonda o valor binário exato, com empate para o par. toFixed também usa o valor exato,
+// mas desempata para cima. Em binário, os únicos empates exatos na segunda casa são ,25 e ,75.
+function oneDecimal(value: number): string {
+  if (Number.isInteger(value * 4) && !Number.isInteger(value * 2)) {
+    const tenths = Math.floor(value * 10);
+    return ((tenths % 2 === 0 ? tenths : tenths + 1) / 10).toFixed(1);
+  }
+  return value.toFixed(1);
 }
 
 export function formatSize(bytes: number): string {
-  let value = bytes;
+  if (bytes < 1000) return `${bytes} ${bytes > 1 ? "bytes" : "byte"}`;
+
+  let factor = 1000;
   let unit = 0;
-  while (rounded(value) >= 1024 && unit < UNITS.length - 1) {
-    value /= 1024;
+  while (bytes >= factor * 1000 && unit < UNITS.length - 1) {
+    factor *= 1000;
     unit++;
   }
-  return `${sizeFormat.format(value)} ${UNITS[unit]}`;
+  // espaço não separável entre número e unidade, como o GLib (nos bytes ele usa espaço comum)
+  return `${oneDecimal(bytes / factor).replace(".", ",")} ${UNITS[unit]}`;
 }
