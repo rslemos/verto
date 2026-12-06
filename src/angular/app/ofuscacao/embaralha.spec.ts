@@ -19,6 +19,17 @@ describe("embaralha", () => {
     expect(embaralhado).toMatch(/^[0-9A-Za-z_ ()\-$.,]*$/);
   });
 
+  it("não põe zero à esquerda num número que não começava com zero", () => {
+    for (let i = 0; i < 200; i++)
+      expect(embaralha("9.876,54 / 7")).toMatch(/^[1-9]\.\d{3},\d{2} \/ [1-9]$/);
+  });
+
+  it("deixa trocar o zero à esquerda que já existia", () => {
+    const primeiros = new Set(Array.from({ length: 200 }, () => embaralha("0123")[0]));
+
+    expect(primeiros.size).toBeGreaterThan(1);
+  });
+
   it("muda o conteúdo", () => {
     const original = "12345678900PosicaoConsolidada";
 
@@ -30,7 +41,7 @@ describe("embaralhaNome", () => {
   it("embaralha o nome e mantém a extensão", () => {
     const embaralhado = embaralhaNome("PosicaoConsolidada_12345678900_20261103.pdf");
 
-    expect(embaralhado).toMatch(/^[A-Z][a-z]{6}[A-Z][a-z]{10}_\d{11}_\d{8}\.pdf$/);
+    expect(embaralhado).toMatch(/^[A-Z][a-z]{6}[A-Z][a-z]{10}_\d{11}_[1-9]\d{7}\.pdf$/);
   });
 
   it("embaralha tudo quando não há extensão", () => {
