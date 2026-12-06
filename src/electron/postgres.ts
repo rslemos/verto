@@ -137,12 +137,7 @@ function createDb(options: DbOptions = {}) {
     }
   }
 
-  async function close(): Promise<void> {
-    for (const id of [...txs.keys()]) abandon(id);
-    await pool.end();
-  }
-
-  return { query, begin, end, releaseOwner, close, openTransactions: () => txs.size };
+  return { query, begin, end, releaseOwner };
 }
 
 export const postgres = createDb({

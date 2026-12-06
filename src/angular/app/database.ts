@@ -17,11 +17,6 @@ export class DbError extends Error {
     this.constraint = info.constraint;
     this.detail = info.detail;
   }
-
-  /** 23505 = unique_violation */
-  get isUniqueViolation(): boolean {
-    return this.code === "23505";
-  }
 }
 
 interface Queryable {
