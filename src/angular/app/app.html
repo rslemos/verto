@@ -1,3 +1,16 @@
-<h1>Hello, {{ title() }}</h1>
-
-<router-outlet/>
+@let e = estado();
+@switch (e.etapa) {
+  @case ("drop") {
+    <app-drop-zone (fileSelected)="recebe($event)"/>
+  }
+  @case ("confirmacao") {
+    <app-confirmation [file]="e.file" [badge]="badge(e.extraido)"
+      (cancelled)="cancela()" (confirmed)="confirma(e.file, e.extraido)">
+      @switch (e.extraido.estencilId) {
+        @case ("zero") {
+          <app-estencil-zero-form [(observacao)]="observacao"/>
+        }
+      }
+    </app-confirmation>
+  }
+}
