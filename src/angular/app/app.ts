@@ -8,6 +8,7 @@ import { DropZone } from "./drop-zone/drop-zone";
 import type { Extraido } from "./estencil/pipeline";
 import { reconhece } from "./estencil/pipeline";
 import { EstencilZeroForm } from "./estencil/zero-form";
+import { embaralhaNome } from "./ofuscacao/embaralha";
 
 type Estado =
   | { readonly etapa: "drop" }
@@ -64,7 +65,7 @@ export class App {
   }
 
   protected ofusca(file: File): void {
-    baixa(file, file.name);
+    baixa(file, embaralhaNome(file.name));
     this.estado.set({ etapa: "drop" });
   }
 
