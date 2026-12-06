@@ -12,6 +12,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
+    "test": "ng test --watch=false",
+    "test:watch": "ng test --watch",
     "build:electron": "tsc -p src/electron",
     "watch:electron": "tsc -p src/electron --watch --preserveWatchOutput",
     "start:electron": "npm run build:electron && electron dist/verto/electron/main.js",
@@ -40,7 +42,9 @@
     "concurrently": "^10.0.6",
     "electron": "^44.9.0",
     "electronmon": "^2.0.4",
+    "jsdom": "^31.0.1",
     "typescript": "~6.0.2",
+    "vitest": "^5.1.2",
     "wait-on": "^9.5.1"
   }
 }
