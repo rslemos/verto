@@ -71,6 +71,11 @@ Vitest pelo builder de testes do Angular (`ng test`), em jsdom.
 
 Scripts SQL ficam em `db/`, fora do build da aplicação. O arquivo de migração segue o padrão `NNNN_up.sql` (ex: `0001_up.sql`). Migrações são executadas manualmente pelo desenvolvedor — a aplicação não cria nem migra o banco.
 
+O app só abre com `VERTO_DB` definida, sem padrão:
+
+- `npm run dev` abre em `verto_dev`, descartável: `npm run db:dev:reset` o recria do zero com os scripts de `db/`.
+- `npm run prd` abre em `verto`, a produção. Ele pertence ao superusuário `postgres`, então o usuário de desenvolvimento não consegue apagá-lo.
+
 ### SQL: ANSI o máximo possível
 
 Escreva DDL e DML em ANSI SQL sempre que possível. O projeto roda no PostgreSQL, mas o banco deve ser tratável como commodity. Regra prática:
