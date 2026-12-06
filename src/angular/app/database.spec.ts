@@ -20,6 +20,7 @@ class FakeApi implements ElectronApi {
   readonly fins = new Map<TxId, Fim>();
   falhaNoBegin: DbErrorInfo | null = null;
   falhaNoFim: Partial<Record<Fim, DbErrorInfo>> = {};
+  fimRejeita = false;
   private proximaTx = 1;
 
   async "db:query"(sql: string, _params: readonly DbValue[], tx: TxId | null): Promise<DbResult> {
@@ -34,6 +35,7 @@ class FakeApi implements ElectronApi {
 
   async "db:end"(tx: TxId, action: Fim): Promise<DbEndResult> {
     this.fins.set(tx, action);
+    if (this.fimRejeita) throw new Error("canal IPC fechado");
     const falha = this.falhaNoFim[action];
     if (falha) return { ok: false, error: falha };
     return { ok: true };
@@ -78,6 +80,13 @@ describe("Database.transaction", () => {
 
   it("mantém o erro do trabalho quando o rollback também falha", async () => {
     api.falhaNoFim = { rollback: { message: "rollback falhou" } };
+    const erro = new Error("falhou no meio");
+
+    await expect(db.transaction(async () => { throw erro; })).rejects.toBe(erro);
+  });
+
+  it("mantém o erro do trabalho quando o canal do rollback rejeita", async () => {
+    api.fimRejeita = true;
     const erro = new Error("falhou no meio");
 
     await expect(db.transaction(async () => { throw erro; })).rejects.toBe(erro);
