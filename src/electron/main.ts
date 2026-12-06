@@ -1,6 +1,7 @@
 import { BrowserWindow } from "electron";
 import { app } from "electron";
 import { dialog } from "electron";
+import { existsSync } from "node:fs";
 import * as path from "node:path";
 import { connectPostgres } from "./postgres";
 import { registerIpcHandlers } from "./ipc";
@@ -38,6 +39,15 @@ app.whenReady().then(() => {
   });
   win.webContents.on("render-process-gone", () => postgres.releaseOwner(owner));
   win.on("closed", () => postgres.releaseOwner(owner));
+
+  // Direto para Downloads, sem diálogo; nunca por cima de um arquivo existente (o original costuma estar lá).
+  win.webContents.session.on("will-download", (_event, item) => {
+    const { name, ext } = path.parse(item.getFilename());
+    const pasta = app.getPath("downloads");
+    let destino = path.join(pasta, item.getFilename());
+    for (let n = 1; existsSync(destino); n++) destino = path.join(pasta, `${name} (${n})${ext}`);
+    item.setSavePath(destino);
+  });
 
   win.loadURL("http://localhost:4200");
 });

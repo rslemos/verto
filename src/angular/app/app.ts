@@ -3,6 +3,7 @@ import { inject } from "@angular/core";
 import { signal } from "@angular/core";
 import { Arquivos } from "./arquivos";
 import { Confirmation } from "./confirmation/confirmation";
+import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
 import type { Extraido } from "./estencil/pipeline";
 import { reconhece } from "./estencil/pipeline";
@@ -10,7 +11,8 @@ import { EstencilZeroForm } from "./estencil/zero-form";
 
 type Estado =
   | { readonly etapa: "drop" }
-  | { readonly etapa: "confirmacao"; readonly file: File; readonly extraido: Extraido };
+  | { readonly etapa: "confirmacao"; readonly file: File; readonly extraido: Extraido }
+  | { readonly etapa: "ofuscacao"; readonly file: File };
 
 function badge(extraido: Extraido): string {
   switch (extraido.estencilId) {
@@ -28,11 +30,18 @@ export class App {
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   protected readonly observacao = signal("");
+  /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
+  protected readonly ofuscando = signal(false);
   private salvando = false;
 
   protected readonly badge = badge;
 
   protected async recebe(file: File): Promise<void> {
+    if (this.ofuscando()) {
+      this.ofuscando.set(false);
+      this.estado.set({ etapa: "ofuscacao", file });
+      return;
+    }
     const extraido = await reconhece(file);
     this.observacao.set("");
     this.estado.set({ etapa: "confirmacao", file, extraido });
@@ -52,6 +61,11 @@ export class App {
     } finally {
       this.salvando = false;
     }
+  }
+
+  protected ofusca(file: File): void {
+    baixa(file, file.name);
+    this.estado.set({ etapa: "drop" });
   }
 
   protected cancela(): void {
