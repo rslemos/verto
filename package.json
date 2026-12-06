@@ -22,8 +22,8 @@
     "prd": "VERTO_DB=verto npm run dev:electron",
     "dev": "VERTO_DB=verto_dev npm run dev:electron",
     "db:dev:reset": "dropdb --if-exists --force verto_dev && createdb verto_dev && cat db/[0-9]*_up.sql | psql -X -q -v ON_ERROR_STOP=1 -d verto_dev",
-    "test:unit": "ng test --watch=false --exclude '../electron/**/*.db.spec.ts'",
-    "test:db": "ng test --watch=false --include '../electron/**/*.db.spec.ts'"
+    "test:unit": "ng test --watch=false --exclude '**/*.db.spec.ts' --exclude '../electron/**/*.db.spec.ts'",
+    "test:db": "ng test --watch=false --include '**/*.db.spec.ts' --include '../electron/**/*.db.spec.ts'"
   },
   "private": true,
   "packageManager": "npm@12.2.0",
