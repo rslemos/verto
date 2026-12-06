@@ -47,7 +47,7 @@ Dados extraídos são intermediários (vida curta, armazenados como JSON). Os da
 
 - Cada issue tem sua própria branch: `issue-N` ou `issue-N-slug-curto`.
 - Todo o desenvolvimento da issue acontece nessa branch até o merge em `master`.
-- Antes do merge: `git rebase master` para incorporar mudanças paralelas e manter histórico linear.
+- Antes do merge: `git rebase -x "npm test" master` para incorporar mudanças paralelas, manter histórico linear e conferir que **cada** commit da branch passa nos testes, não só o último.
 - Merge sempre com `--no-ff` (padrão do `~/.gitconfig`).
 - Nunca commitar diretamente em `master` — só via merge de branch de issue.
 - Todo trabalho em qualquer branch começa atualizando com `git rebase master` — se o merge vai aposentar algum código, esse código já deve ter sido removido antes do merge.
@@ -55,6 +55,17 @@ Dados extraídos são intermediários (vida curta, armazenados como JSON). Os da
 ### Filosofia de commits
 
 Cada commit deve ser **completo e mínimo**: o repositório compila e os testes passam antes e depois; nada falta (não deixar código comentado "pra depois"), nada sobra (não incluir refatorações de oportunidade ou preparações para features futuras). O título do commit descreve o *o quê* em tempo presente; o corpo (quando necessário) explica o *porquê*. Se precisar de "e" no título, provavelmente são dois commits.
+
+## Testes
+
+Vitest pelo builder de testes do Angular (`ng test`), em jsdom.
+
+- `npm test` roda uma vez; `npm run test:watch` roda de novo a cada mudança; `npm run test:report` abre o relatório HTML da última execução.
+- O teste fica ao lado do código: `x.spec.ts` junto de `x.ts`.
+- Nome de teste em português, descrevendo o comportamento observável, não a implementação (`"desfaz a transação e relança o erro quando o trabalho falha"`).
+- Imports explícitos de `vitest` (`describe`, `it`, `expect`…), sem globais.
+- Simulação só nas fronteiras (IPC, relógio, janela de arquivo), de preferência com fakes que funcionam em vez de mocks que conferem chamadas.
+- Bug descoberto ao escrever teste: o teste que o revela entra no mesmo commit da correção.
 
 ## Banco de dados
 
