@@ -25,4 +25,10 @@ describe("formatSize", () => {
   it("fica em GB acima de 1024 GB, com separador de milhar", () => {
     expect(formatSize(5 * 1024 ** 4)).toBe("5.120 GB");
   });
+
+  it("passa para a unidade seguinte quando o arredondamento chega a 1024", () => {
+    expect(formatSize(1024 ** 2 - 1)).toBe("1 MB");
+    expect(formatSize(1024 ** 3 - 1)).toBe("1 GB");
+    expect(formatSize(1024 ** 2 - 52)).toBe("1.023,9 KB");
+  });
 });
