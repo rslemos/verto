@@ -92,6 +92,21 @@
             }
           },
           "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "src/angular/tsconfig.spec.json",
+            "reporters": [
+              "default",
+              [
+                "html",
+                {
+                  "outputDir": "reports/tests"
+                }
+              ]
+            ]
+          }
         }
       }
     }

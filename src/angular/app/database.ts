@@ -67,7 +67,8 @@ export class Database extends Scope {
     try {
       value = await work(new Scope(begun.tx));
     } catch (e) {
-      await window.api["db:end"](begun.tx, "rollback"); // o erro original é o que importa; falha de rollback é ignorada
+      // o erro original é o que importa: falha de rollback, devolvida ou rejeitada pelo canal, é ignorada
+      await window.api["db:end"](begun.tx, "rollback").catch(() => undefined);
       throw e;
     }
 
