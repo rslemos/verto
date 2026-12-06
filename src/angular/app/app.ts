@@ -64,9 +64,18 @@ export class App {
     }
   }
 
-  protected ofusca(file: File): void {
-    baixa(file, embaralhaNome(file.name));
-    this.estado.set({ etapa: "drop" });
+  protected async ofusca(file: File): Promise<void> {
+    // impede download duplo por clique repetido em Confirmar
+    if (this.salvando) return;
+    this.salvando = true;
+    try {
+      // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
+      const { ofusca } = await import("./ofuscacao/ofusca");
+      baixa(await ofusca(file), embaralhaNome(file.name));
+      this.estado.set({ etapa: "drop" });
+    } finally {
+      this.salvando = false;
+    }
   }
 
   protected cancela(): void {
