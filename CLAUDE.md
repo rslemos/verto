@@ -60,12 +60,21 @@ Cada commit deve ser **completo e mínimo**: o repositório compila e os testes 
 
 Vitest pelo builder de testes do Angular (`ng test`), em jsdom.
 
-- `npm test` roda uma vez; `npm run test:watch` roda de novo a cada mudança; `npm run test:report` abre o relatório HTML da última execução.
+- `npm test` roda todos os testes uma vez; `npm run test:watch` roda de novo a cada mudança; `npm run test:report` abre o relatório HTML da última execução.
+- O tipo do teste vai no sufixo, conforme o que ele precisa para rodar: `x.spec.ts` não precisa de nada externo (`npm run test:unit`); `x.db.spec.ts` precisa de PostgreSQL (`npm run test:db`).
 - O teste fica ao lado do código: `x.spec.ts` junto de `x.ts`.
 - Nome de teste em português, descrevendo o comportamento observável, não a implementação (`"desfaz a transação e relança o erro quando o trabalho falha"`).
 - Imports explícitos de `vitest` (`describe`, `it`, `expect`…), sem globais.
 - Simulação só nas fronteiras (IPC, relógio, janela de arquivo), de preferência com fakes que funcionam em vez de mocks que conferem chamadas.
 - Bug descoberto ao escrever teste: o teste que o revela entra no mesmo commit da correção.
+
+### Testes de banco
+
+Rodam contra PostgreSQL de verdade, sem simular o banco. `postgresDeTeste()` (em `src/testing/banco.ts`) dá a cada teste um banco próprio, `verto_test_<pid>_<n>`, clonado de `verto_test_modelo`, que é montado com os scripts de `db/` uma vez por execução.
+
+- Teste que passa apaga o seu banco; teste que falha o deixa para investigação, com o nome na mensagem de erro.
+- Cada execução começa apagando as sobras da anterior.
+- Só bancos `verto_test_*` podem ser apagados pelos testes.
 
 ## Banco de dados
 

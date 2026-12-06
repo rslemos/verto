@@ -97,6 +97,11 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "src/angular/tsconfig.spec.json",
+            "runnerConfig": "vitest-base.config.mts",
+            "include": [
+              "**/*.spec.ts",
+              "../electron/**/*.spec.ts"
+            ],
             "reporters": [
               "default",
               [
