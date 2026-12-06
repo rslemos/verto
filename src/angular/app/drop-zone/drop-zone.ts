@@ -31,12 +31,8 @@ import { viewChild } from "@angular/core";
       <line x1="8" y1="17" x2="13" y2="17"/>
     </svg>
 
-    @if (dragging()) {
-      <span class="primary-text">Despeje o arquivo aqui</span>
-    } @else {
-      <span class="primary-text">Arraste um arquivo aqui</span>
-      <span class="secondary-text">ou clique para selecionar</span>
-    }
+    <span class="primary-text">{{ dragging() ? "Despeje o arquivo aqui" : "Arraste um arquivo aqui" }}</span>
+    <span class="secondary-text">ou clique para selecionar</span>
   `,
   styles: [`
     :host {
@@ -103,9 +99,9 @@ import { viewChild } from "@angular/core";
       color: var(--mat-sys-primary);
     }
 
-    :host(:hover) .secondary-text,
-    :host(:focus-visible) .secondary-text {
-      display: none;
+    /* visibility, e não display: o texto continua ocupando espaço e o ícone não se desloca */
+    :host(.dragging) .secondary-text {
+      visibility: hidden;
     }
   `],
 })
