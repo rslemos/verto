@@ -44,7 +44,7 @@ function fail(code: string, message: string): { ok: false; error: DbErrorInfo } 
   return { ok: false, error: { code, message } };
 }
 
-function createDb(options: DbOptions = {}) {
+export function connectPostgres(options: DbOptions) {
   const { idleTxMs = 30_000, ...poolConfig } = options;
   const pool = new Pool({
     max: 5,
@@ -140,7 +140,4 @@ function createDb(options: DbOptions = {}) {
   return { query, begin, end, releaseOwner };
 }
 
-export const postgres = createDb({
-  host: process.env["PGHOST"] ?? "/var/run/postgresql",
-  database: process.env["VERTO_DB"] ?? "verto",
-});
+export type Postgres = ReturnType<typeof connectPostgres>;
