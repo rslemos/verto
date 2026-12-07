@@ -3,6 +3,7 @@ import { PDFDocument } from "pdf-lib";
 import { PDFHexString } from "pdf-lib";
 import { PDFString } from "pdf-lib";
 import { embaralha } from "./embaralha";
+import { ofuscaTexto } from "./texto";
 
 // Software que gerou o PDF (pista para reconhecer o documento, não é dado pessoal) e datas.
 const METADADOS_MANTIDOS = new Set(["/Creator", "/Producer", "/CreationDate", "/ModDate", "/Trapped"]);
@@ -37,6 +38,7 @@ export async function ofusca(file: File): Promise<Blob> {
   // sem updateMetadata, a pdf-lib carimbaria o próprio nome como Producer
   const doc = await PDFDocument.load(original, { updateMetadata: false });
   ofuscaMetadados(doc);
+  ofuscaTexto(doc);
   const bytes = await doc.save({ useObjectStreams: usaObjectStreams(original) });
   // a pdf-lib tipa o resultado como Uint8Array<ArrayBufferLike>; o Blob quer ArrayBuffer de verdade
   return new Blob([new Uint8Array(bytes)], { type: "application/pdf" });

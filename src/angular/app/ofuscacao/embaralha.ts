@@ -1,20 +1,29 @@
-const DIGITOS = "0123456789";
-const FAIXAS = [
-  { classe: /\p{Nd}/u, troca: DIGITOS },
-  { classe: /\p{Lu}/u, troca: "ABCDEFGHIJKLMNOPQRSTUVWXYZ" },
-  { classe: /\p{Ll}/u, troca: "abcdefghijklmnopqrstuvwxyz" },
-] as const;
+export type Faixa = "digito" | "maiuscula" | "minuscula";
 
-function sorteia(opcoes: string): string {
+const TROCAS: Record<Faixa, readonly string[]> = {
+  digito: Array.from("0123456789"),
+  maiuscula: Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+  minuscula: Array.from("abcdefghijklmnopqrstuvwxyz"),
+};
+
+/** A faixa de um caractere, ou nada se ele não é dígito nem letra (pontuação, espaço): esses ficam como estão. */
+export function faixaDe(c: string): Faixa | undefined {
+  if (/^\p{Nd}$/u.test(c)) return "digito";
+  if (/^\p{Lu}$/u.test(c)) return "maiuscula";
+  if (/^\p{Ll}$/u.test(c)) return "minuscula";
+  return undefined;
+}
+
+export function sorteia<T>(opcoes: readonly T[]): T | undefined {
   const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
-  return opcoes[n % opcoes.length] ?? "";
+  return opcoes[n % opcoes.length];
 }
 
 /** Começo de número: dígito que não vem depois de outro dígito, nem de um separador (`1.034`, `12,05`) depois de dígito. */
 function comecaNumero(caracteres: readonly string[], i: number): boolean {
   const antes = caracteres[i - 1] ?? "";
-  if (/\p{Nd}/u.test(antes)) return false;
-  return !(/[.,]/.test(antes) && /\p{Nd}/u.test(caracteres[i - 2] ?? ""));
+  if (faixaDe(antes) === "digito") return false;
+  return !(/[.,]/.test(antes) && faixaDe(caracteres[i - 2] ?? "") === "digito");
 }
 
 /**
@@ -24,10 +33,12 @@ function comecaNumero(caracteres: readonly string[], i: number): boolean {
 export function embaralha(texto: string): string {
   const caracteres = Array.from(texto);
   return caracteres.map((c, i) => {
-    const faixa = FAIXAS.find(f => f.classe.test(c));
+    const faixa = faixaDe(c);
     if (!faixa) return c;
-    if (faixa.troca === DIGITOS && c !== "0" && comecaNumero(caracteres, i)) return sorteia("123456789");
-    return sorteia(faixa.troca);
+    const opcoes = faixa === "digito" && c !== "0" && comecaNumero(caracteres, i)
+      ? TROCAS.digito.filter(d => d !== "0")
+      : TROCAS[faixa];
+    return sorteia(opcoes) ?? c;
   }).join("");
 }
 
