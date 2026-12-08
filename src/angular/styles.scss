@@ -14,6 +14,12 @@ html {
   @include mat.theme-overrides((
     primary: #3584e4,
   ));
+  // o M3 espaça as letras para a Roboto em telas de celular; no campo de texto, com a fonte do sistema, fica solto demais
+  @include mat.form-field-overrides((
+    container-text-tracking: 0,
+    outlined-label-text-tracking: 0,
+    subscript-text-tracking: 0,
+  ));
 }
 
 :root {
