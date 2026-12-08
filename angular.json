@@ -55,6 +55,9 @@
             ],
             "styles": [
               "src/angular/styles.scss"
+            ],
+            "allowedCommonJsDependencies": [
+              "pako"
             ]
           },
           "configurations": {

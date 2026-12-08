@@ -1,7 +1,9 @@
 @let e = estado();
 @switch (e.etapa) {
   @case ("drop") {
-    <app-drop-zone (fileSelected)="recebe($event)"/>
+    <app-drop-zone style="--alternate-accent: var(--color-ofuscacao)"
+      [(alternate)]="ofuscando" alternateLabel="Arraste um arquivo para ofuscar"
+      (fileSelected)="recebe($event)"/>
   }
   @case ("confirmacao") {
     <app-confirmation [file]="e.file" [badge]="badge(e.extraido)"
@@ -11,6 +13,12 @@
           <app-estencil-zero-form [(observacao)]="observacao"/>
         }
       }
+    </app-confirmation>
+  }
+  @case ("ofuscacao") {
+    <app-confirmation [file]="e.file" badge="Ofuscação"
+      (cancelled)="cancela()" (confirmed)="ofusca(e.file, e.ofuscadora)">
+      <app-ofuscacao-form [(preservadas)]="preservadas"/>
     </app-confirmation>
   }
 }
