@@ -14,6 +14,7 @@ import type { Troca } from "./conteudo";
 import { tokeniza } from "./conteudo";
 import { embaralhaPreservando } from "./embaralha";
 import { faixaDe } from "./embaralha";
+import { semZeroAEsquerda } from "./embaralha";
 import type { Fonte } from "./fonte";
 import { FonteNaoSuportada } from "./fonte";
 import { leFonte } from "./fonte";
@@ -140,11 +141,13 @@ export class Ofuscadora {
       let palavra: { glifo: Glifo | undefined; caractere: string }[] = [];
       let ultimoAvanco = 0;
       const fechaPalavra = () => {
-        if (!this.config.preservadas.has(normaliza(palavra.map(p => p.caractere).join("")))) {
+        const caracteres = palavra.map(p => p.caractere);
+        if (!this.config.preservadas.has(normaliza(caracteres.join("")))) {
           let trecho: Glifo[] = [];
-          for (const { glifo } of [...palavra, { glifo: undefined }]) {
+          for (const [i, { glifo }] of [...palavra, { glifo: undefined }].entries()) {
             if (glifo) {
-              trecho.push(glifo);
+              trecho.push(!semZeroAEsquerda(caracteres, i) ? glifo
+                : { ...glifo, candidatos: glifo.candidatos.filter(c => glifo.fonte.caractere(c) !== "0") });
             } else {
               sorteiaPalavra(trecho, escolhas);
               trecho = [];

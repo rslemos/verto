@@ -29,17 +29,24 @@ function comecaNumero(caracteres: readonly string[], i: number): boolean {
 }
 
 /**
+ * O caractere `i` não pode virar zero: começa um número e não era zero. Um campo que nunca começa com zero mudaria de
+ * natureza.
+ */
+export function semZeroAEsquerda(caracteres: readonly string[], i: number): boolean {
+  const c = caracteres[i] ?? "";
+  return faixaDe(c) === "digito" && c !== "0" && comecaNumero(caracteres, i);
+}
+
+/**
  * Troca cada dígito ou letra por outro aleatório da mesma faixa; o resto (pontuação, espaço) fica. Número mantém a
- * quantidade de dígitos e não ganha zero à esquerda: um campo que nunca começa com zero mudaria de natureza.
+ * quantidade de dígitos e não ganha zero à esquerda.
  */
 export function embaralha(texto: string): string {
   const caracteres = Array.from(texto);
   return caracteres.map((c, i) => {
     const faixa = faixaDe(c);
     if (!faixa) return c;
-    const opcoes = faixa === "digito" && c !== "0" && comecaNumero(caracteres, i)
-      ? TROCAS.digito.filter(d => d !== "0")
-      : TROCAS[faixa];
+    const opcoes = semZeroAEsquerda(caracteres, i) ? TROCAS.digito.filter(d => d !== "0") : TROCAS[faixa];
     return sorteia(opcoes) ?? c;
   }).join("");
 }

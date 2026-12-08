@@ -105,6 +105,7 @@ describe("Ofuscadora, nos metadados", () => {
 // Fonte inventada: código → caractere e largura (milésimos). Larguras diferentes para a posição denunciar a letra.
 const GLIFOS: readonly (readonly [number, string, number])[] = [
   [1, "A", 600], [2, "B", 700], [3, "a", 400], [4, "b", 500], [5, "1", 550], [6, "2", 550], [7, " ", 300], [8, "$", 550],
+  [9, "0", 550],
 ];
 const LARGURA = new Map(GLIFOS.map(([codigo, , largura]) => [codigo, largura]));
 const CARACTERE = new Map(GLIFOS.map(([codigo, caractere]) => [codigo, caractere]));
@@ -291,6 +292,20 @@ describe("Ofuscadora, no texto das páginas", () => {
       expect(`${a?.caractere}${b?.caractere}`).toBe("Ab");
       expect(resto.map(g => faixa(g.caractere)).join("")).toBe("Aa");
     }
+  });
+
+  it("não põe zero à esquerda num número, mas sorteia zero no meio dele", async () => {
+    // "12 01", numa fonte com os dígitos 0, 1 e 2: só o 1 de "12" não pode virar 0; o 0 de "01" pode ficar ou mudar
+    const conteudoNumeros = "BT /F1 10 Tf 0 0 Td <0005> Tj 5.5 0 Td <0006> Tj 5.5 0 Td <0007> Tj 3 0 Td <0009> Tj 5.5 0 Td <0005> Tj ET";
+    const vistos = new Set<string>();
+    for (let vez = 0; vez < 50; vez++) {
+      const resultado = await ofuscado(await pdfCom(conteudoNumeros));
+
+      const texto = glifos(conteudo(resultado)).map(g => g.caractere).join("");
+      expect(texto).toMatch(/^[12][012] [012][012]$/);
+      vistos.add(texto.slice(1, 2));
+    }
+    expect(vistos).toContain("0");
   });
 
   it("dá a cada resultado a configuração do momento, sempre a partir do original", async () => {
