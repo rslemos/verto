@@ -7,6 +7,7 @@ import { PDFName } from "pdf-lib";
 import type { PDFObject } from "pdf-lib";
 import { PDFRawStream } from "pdf-lib";
 import { PDFRef } from "pdf-lib";
+import { PDFStream } from "pdf-lib";
 import { PDFString } from "pdf-lib";
 import { aplica } from "./conteudo";
 import { escreveNumero } from "./conteudo";
@@ -30,8 +31,9 @@ import { exibe } from "./texto";
 import { operacoes } from "./texto";
 import { sorteiaPalavra } from "./texto";
 
-// Software que gerou o PDF (pista para reconhecer o documento, não é dado pessoal) e datas.
-const METADADOS_MANTIDOS = new Set(["/Creator", "/Producer", "/CreationDate", "/ModDate", "/Trapped"]);
+// Strings que ficam, em qualquer dicionário: software que gerou o PDF (pista para reconhecer o documento, não é dado
+// pessoal), datas e idioma.
+const CHAVES_MANTIDAS = new Set(["/Creator", "/Producer", "/CreationDate", "/ModDate", "/Trapped", "/Lang"]);
 const MOSTRA = new Set(["Tj", "TJ", "'", "\""]);
 const POSICIONA = new Set(["Td", "TD", "Tm", "T*", "'", "\"", "BT", "ET"]);
 // Avanço original que difere da largura do glifo menos que isso é arredondamento (que também diz qual era o glifo).
@@ -83,21 +85,39 @@ export class Ofuscadora {
   async resultadoOfuscado(): Promise<Blob> {
     // sem updateMetadata, a pdf-lib carimbaria o próprio nome como Producer
     const doc = await PDFDocument.load(this.original, { updateMetadata: false });
-    this.metadados(doc);
+    this.foraDasPaginas(doc);
     this.paginas(doc);
     const bytes = await doc.save({ useObjectStreams: usaObjectStreams(this.original) });
     // a pdf-lib tipa o resultado como Uint8Array<ArrayBufferLike>; o Blob quer ArrayBuffer de verdade
     return new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
   }
 
-  private metadados(doc: PDFDocument): void {
-    const info = doc.context.lookup(doc.context.trailerInfo.Info);
-    if (!(info instanceof PDFDict)) return;
-    for (const [chave, valor] of info.entries()) {
-      if (METADADOS_MANTIDOS.has(chave.toString())) continue;
-      if (valor instanceof PDFString || valor instanceof PDFHexString)
-        info.set(chave, textoPdf(embaralhaPreservando(valor.decodeText(), this.config.preservadas)));
+  /**
+   * Embaralha toda string do arquivo, onde quer que esteja (metadados, anotações, marcadores, formulários, objetos que
+   * nada referencia mas vão gravados), e tira o XMP, que repete os metadados em XML sem nada que sirva à estrutura.
+   */
+  private foraDasPaginas(doc: PDFDocument): void {
+    for (const [ref, objeto] of doc.context.enumerateIndirectObjects()) {
+      if (objeto instanceof PDFStream && objeto.dict.lookupMaybe(nome("Type"), PDFName)?.asString() === "/Metadata")
+        doc.context.delete(ref);
+      else
+        doc.context.assign(ref, this.embaralhaStrings(objeto));
     }
+    const info = doc.context.trailerInfo.Info;
+    if (info && !(info instanceof PDFRef)) doc.context.trailerInfo.Info = this.embaralhaStrings(info);
+  }
+
+  private embaralhaStrings(objeto: PDFObject): PDFObject {
+    if (objeto instanceof PDFString || objeto instanceof PDFHexString)
+      return textoPdf(embaralhaPreservando(objeto.decodeText(), this.config.preservadas));
+    const dict = objeto instanceof PDFStream ? objeto.dict : objeto instanceof PDFDict ? objeto : undefined;
+    if (dict) {
+      dict.delete(nome("Metadata"));
+      for (const [chave, valor] of dict.entries())
+        if (!CHAVES_MANTIDAS.has(chave.asString())) dict.set(chave, this.embaralhaStrings(valor));
+    }
+    if (objeto instanceof PDFArray) objeto.asArray().forEach((valor, i) => objeto.set(i, this.embaralhaStrings(valor)));
+    return objeto;
   }
 
   /** Embaralha o texto desenhado nas páginas, recalculando as posições pelas letras novas. */

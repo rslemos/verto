@@ -1,8 +1,12 @@
 import { decodePDFRawStream } from "pdf-lib";
+import { PDFArray } from "pdf-lib";
 import { PDFDict } from "pdf-lib";
 import { PDFDocument } from "pdf-lib";
+import { PDFHexString } from "pdf-lib";
 import { PDFName } from "pdf-lib";
+import type { PDFObject } from "pdf-lib";
 import { PDFRawStream } from "pdf-lib";
+import { PDFString } from "pdf-lib";
 import type { PDFRef } from "pdf-lib";
 import { describe } from "vitest";
 import { expect } from "vitest";
@@ -32,12 +36,24 @@ async function ofusca(file: File, preservadas: ReadonlySet<string> = new Set()):
   return ofuscadora.resultadoOfuscado();
 }
 
+/** Todo texto que dá para tirar do documento: strings (decodificadas) e streams (descomprimidos), inclusive os soltos. */
+function todoTexto(doc: PDFDocument): string {
+  const strings = (objeto: PDFObject | undefined): string[] =>
+    objeto instanceof PDFString || objeto instanceof PDFHexString ? [objeto.decodeText()]
+    : objeto instanceof PDFDict ? objeto.entries().flatMap(([, valor]) => strings(valor))
+    : objeto instanceof PDFArray ? objeto.asArray().flatMap(strings)
+    : objeto instanceof PDFRawStream ? [...strings(objeto.dict), String.fromCharCode(...decodePDFRawStream(objeto).decode())]
+    : [];
+  return [doc.context.trailerInfo.Info, ...doc.context.enumerateIndirectObjects().map(([, objeto]) => objeto)]
+    .flatMap(strings).join("\n");
+}
+
 /** O documento montado no teste, ofuscado e lido de volta. */
 async function ofuscado(doc: PDFDocument, preservadas: ReadonlySet<string> = new Set()): Promise<PDFDocument> {
   return abre(await ofusca(new File([new Uint8Array(await doc.save())], "extrato.pdf"), preservadas));
 }
 
-describe("Ofuscadora, nos metadados", () => {
+describe("Ofuscadora, fora do texto das páginas", () => {
   it("embaralha título, autor, assunto e palavras-chave, mantendo o formato", async () => {
     const original = await pdf(doc => {
       doc.setTitle("Posição Consolidada - CPF 123.456.789-00");
@@ -61,6 +77,36 @@ describe("Ofuscadora, nos metadados", () => {
     const ofuscado = await abre(await ofusca(original, new Set(["posição", "consolidada"])));
 
     expect(ofuscado.getTitle()).toMatch(/^Posição Consolidada - [A-Z][a-z]{5} [a-z]{2} [A-Z][a-z]{2}$/);
+  });
+
+  it("embaralha as strings de anotações, marcadores, formulários e objetos que nada referencia", async () => {
+    const segredos = ["Fulano de Tal", "Beltrano", "Conta 12345-6", "123.456.789-00", "Sicrano"];
+    const original = await pdf(doc => {
+      const c = doc.context;
+      const anotacao = c.obj({ Type: "Annot", Subtype: "Text", Rect: [0, 0, 10, 10], Contents: PDFString.of("Fulano de Tal"), T: PDFHexString.fromText("Beltrano") });
+      doc.getPage(0).node.set(PDFName.of("Annots"), c.obj([c.register(anotacao)]));
+      doc.catalog.set(PDFName.of("Outlines"), c.obj({ Type: "Outlines", First: c.register(c.obj({ Title: PDFString.of("Conta 12345-6") })) }));
+      doc.catalog.set(PDFName.of("AcroForm"), c.obj({ Fields: [c.obj({ FT: "Tx", V: PDFString.of("123.456.789-00") })] }));
+      c.register(c.obj({ Sobra: [PDFString.of("Sicrano")] }));
+    });
+    expect(todoTexto(await abre(original))).toContain("Sicrano");
+
+    const tudo = todoTexto(await abre(await ofusca(original)));
+
+    for (const segredo of segredos) expect(tudo).not.toContain(segredo);
+    expect(tudo).toMatch(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/);
+  });
+
+  it("tira o XMP", async () => {
+    const original = await pdf(doc => {
+      const xmp = doc.context.stream("<x:xmpmeta><dc:creator>Fulano de Tal</dc:creator></x:xmpmeta>", { Type: "Metadata", Subtype: "XML" });
+      doc.catalog.set(PDFName.of("Metadata"), doc.context.register(xmp));
+    });
+
+    const ofuscado = await abre(await ofusca(original));
+
+    expect(ofuscado.catalog.get(PDFName.of("Metadata"))).toBeUndefined();
+    expect(todoTexto(ofuscado)).not.toContain("Fulano");
   });
 
   it("mantém o software que gerou o PDF e as datas", async () => {
