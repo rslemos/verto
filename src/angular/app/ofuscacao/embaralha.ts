@@ -1,3 +1,5 @@
+import { normaliza } from "./preservadas";
+
 export type Faixa = "digito" | "maiuscula" | "minuscula";
 
 const TROCAS: Record<Faixa, readonly string[]> = {
@@ -40,6 +42,11 @@ export function embaralha(texto: string): string {
       : TROCAS[faixa];
     return sorteia(opcoes) ?? c;
   }).join("");
+}
+
+/** Embaralha palavra por palavra, deixando como estão as da whitelist (já normalizadas). */
+export function embaralhaPreservando(texto: string, preservadas: ReadonlySet<string>): string {
+  return texto.split(/(\s+)/).map(parte => preservadas.has(normaliza(parte)) ? parte : embaralha(parte)).join("");
 }
 
 /** Embaralha o nome, mantendo a extensão. */

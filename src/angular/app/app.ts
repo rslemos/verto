@@ -9,7 +9,9 @@ import type { Extraido } from "./estencil/pipeline";
 import { reconhece } from "./estencil/pipeline";
 import { EstencilZeroForm } from "./estencil/zero-form";
 import { embaralhaNome } from "./ofuscacao/embaralha";
+import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
 import type { Ofuscadora } from "./ofuscacao/ofuscadora";
+import { lePreservadas } from "./ofuscacao/preservadas";
 
 type Estado =
   | { readonly etapa: "drop" }
@@ -23,7 +25,7 @@ function badge(extraido: Extraido): string {
 }
 
 @Component({
-  imports: [Confirmation, DropZone, EstencilZeroForm],
+  imports: [Confirmation, DropZone, EstencilZeroForm, OfuscacaoForm],
   selector: "app-root",
   templateUrl: "./app.html",
 })
@@ -34,6 +36,7 @@ export class App {
   protected readonly observacao = signal("");
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
+  protected readonly preservadas = signal("");
   private salvando = false;
 
   protected readonly badge = badge;
@@ -41,6 +44,7 @@ export class App {
   protected async recebe(file: File): Promise<void> {
     if (this.ofuscando()) {
       this.ofuscando.set(false);
+      this.preservadas.set("");
       // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
       const { Ofuscadora } = await import("./ofuscacao/ofuscadora");
       this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
@@ -72,6 +76,7 @@ export class App {
     if (this.salvando) return;
     this.salvando = true;
     try {
+      ofuscadora.config = { preservadas: lePreservadas(this.preservadas()) };
       baixa(await ofuscadora.resultadoOfuscado(), embaralhaNome(file.name));
       this.estado.set({ etapa: "drop" });
     } finally {

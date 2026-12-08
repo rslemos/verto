@@ -12,11 +12,12 @@ import { aplica } from "./conteudo";
 import { escreveNumero } from "./conteudo";
 import type { Troca } from "./conteudo";
 import { tokeniza } from "./conteudo";
-import { embaralha } from "./embaralha";
+import { embaralhaPreservando } from "./embaralha";
 import { faixaDe } from "./embaralha";
 import type { Fonte } from "./fonte";
 import { FonteNaoSuportada } from "./fonte";
 import { leFonte } from "./fonte";
+import { normaliza } from "./preservadas";
 import type { Escolhas } from "./texto";
 import type { EstadoTexto } from "./texto";
 import type { Exibicao } from "./texto";
@@ -34,6 +35,9 @@ const MOSTRA = new Set(["Tj", "TJ", "'", "\""]);
 const POSICIONA = new Set(["Td", "TD", "Tm", "T*", "'", "\"", "BT", "ET"]);
 // Avanço original que difere da largura do glifo menos que isso é arredondamento (que também diz qual era o glifo).
 const ARREDONDAMENTO = 0.1;
+// Salto além do avanço da letra anterior, em fração do tamanho da fonte, que separa palavras sem espaço desenhado
+// (uma coluna e a seguinte na mesma linha).
+const SALTO_ENTRE_PALAVRAS = 0.25;
 
 function textoPdf(texto: string): PDFString | PDFHexString {
   // texto ASCII vira string literal, como costuma vir; o resto vai em hex (UTF-16), que aceita qualquer caractere
@@ -49,13 +53,21 @@ function usaObjectStreams(pdf: Uint8Array): boolean {
   return new TextDecoder("latin1").decode(pdf).includes("/ObjStm");
 }
 
+export interface Configuracao {
+  /** Palavras (rótulos do documento, já normalizadas) que passam como estão. */
+  readonly preservadas: ReadonlySet<string>;
+}
+
 const nome = (texto: string) => PDFName.of(texto);
 
 /**
- * Ofusca um arquivo. Nasce com o arquivo e vale para ele só. Cada resultado parte do original, porque a pdf-lib altera
- * o documento carregado.
+ * Ofusca um arquivo. Nasce com o arquivo e vale para ele só; a configuração pode mudar a qualquer momento e cada
+ * resultado sai da configuração do momento. Todo resultado parte do original, porque a pdf-lib altera o documento
+ * carregado.
  */
 export class Ofuscadora {
+  config: Configuracao = { preservadas: new Set() };
+
   // Chaveados pelos objetos de cada documento carregado: somem com ele, e um resultado não confunde os de outro.
   private readonly fontes = new WeakMap<PDFDict, Fonte>();
   private readonly feitos = new WeakSet<PDFRawStream>();
@@ -83,7 +95,7 @@ export class Ofuscadora {
     for (const [chave, valor] of info.entries()) {
       if (METADADOS_MANTIDOS.has(chave.toString())) continue;
       if (valor instanceof PDFString || valor instanceof PDFHexString)
-        info.set(chave, textoPdf(embaralha(valor.decodeText())));
+        info.set(chave, textoPdf(embaralhaPreservando(valor.decodeText(), this.config.preservadas)));
     }
   }
 
@@ -121,17 +133,30 @@ export class Ofuscadora {
       const dados = decodePDFRawStream(stream).decode();
       const ops = operacoes(tokeniza(dados));
 
-      // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o sorteio palavra por palavra
+      // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o sorteio palavra por palavra.
+      // Palavra aqui é a visual (entre espaços, quebras de linha e saltos); se está na whitelist, nada nela muda.
       const estados = new Map<number, EstadoTexto>();
       const escolhas: Escolhas = new Map();
-      let palavra: Glifo[] = [];
+      let palavra: { glifo: Glifo | undefined; caractere: string }[] = [];
+      let ultimoAvanco = 0;
       const fechaPalavra = () => {
-        sorteiaPalavra(palavra, escolhas);
+        if (!this.config.preservadas.has(normaliza(palavra.map(p => p.caractere).join("")))) {
+          let trecho: Glifo[] = [];
+          for (const { glifo } of [...palavra, { glifo: undefined }]) {
+            if (glifo) {
+              trecho.push(glifo);
+            } else {
+              sorteiaPalavra(trecho, escolhas);
+              trecho = [];
+            }
+          }
+        }
         palavra = [];
       };
       ops.forEach((op, i) => {
         const numeros = op.operandos.flatMap(t => t.tipo === "numero" ? [t.valor] : []);
-        if (op.operador === "Td" || op.operador === "TD" ? numeros[1] !== 0 : POSICIONA.has(op.operador)) fechaPalavra();
+        const salto = (numeros[0] ?? 0) - ultimoAvanco > SALTO_ENTRE_PALAVRAS * estado.tamanho;
+        if (op.operador === "Td" || op.operador === "TD" ? numeros[1] !== 0 || salto : POSICIONA.has(op.operador)) fechaPalavra();
         switch (op.operador) {
           case "q": pilha.push({ ...estado }); break;
           case "Q": estado = pilha.pop() ?? estado; break;
@@ -154,14 +179,17 @@ export class Ofuscadora {
         const fonte = estado.fonte;
         if (!fonte) throw new FonteNaoSuportada("texto mostrado sem fonte selecionada");
         estados.set(i, { ...estado });
+        ultimoAvanco = 0;
         for (const token of op.operandos) {
           if (token.tipo === "numero" && op.operador === "TJ" && Math.abs(token.valor) >= KERNING_MAXIMO) fechaPalavra();
           if (token.tipo !== "string") continue;
           codigos(token.bytes, fonte.bytesPorCodigo).forEach((original, posicao) => {
+            ultimoAvanco += (fonte.largura(original) / 1000 * estado.tamanho + estado.espacamento) * estado.escala;
             const caractere = fonte.caractere(original);
-            const faixa = caractere === undefined ? undefined : faixaDe(caractere);
-            if (!faixa) return fechaPalavra();
-            palavra.push({ token, posicao, original, fonte, candidatos: fonte.candidatos(faixa), unidade: estado.tamanho * estado.escala / 1000 });
+            if (caractere === undefined || /^\s*$/u.test(caractere)) return fechaPalavra();
+            const faixa = faixaDe(caractere);
+            const unidade = estado.tamanho * estado.escala / 1000;
+            palavra.push({ caractere, glifo: faixa && { token, posicao, original, fonte, candidatos: fonte.candidatos(faixa), unidade } });
           });
         }
       });
