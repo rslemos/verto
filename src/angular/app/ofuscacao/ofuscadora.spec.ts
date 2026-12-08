@@ -9,7 +9,88 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { tokeniza } from "./conteudo";
 import { FonteNaoSuportada } from "./fonte";
-import { ofuscaTexto } from "./texto";
+import { Ofuscadora } from "./ofuscadora";
+
+async function pdf(preenche: (doc: PDFDocument) => void, useObjectStreams = true): Promise<File> {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  preenche(doc);
+  return new File([new Uint8Array(await doc.save({ useObjectStreams }))], "extrato.pdf", { type: "application/pdf" });
+}
+
+async function texto(blob: Blob): Promise<string> {
+  return new TextDecoder("latin1").decode(await blob.arrayBuffer());
+}
+
+async function abre(blob: Blob): Promise<PDFDocument> {
+  return PDFDocument.load(await blob.arrayBuffer(), { updateMetadata: false });
+}
+
+async function ofusca(file: File): Promise<Blob> {
+  return (await Ofuscadora.de(file)).resultadoOfuscado();
+}
+
+/** O documento montado no teste, ofuscado e lido de volta. */
+async function ofuscado(doc: PDFDocument): Promise<PDFDocument> {
+  return abre(await ofusca(new File([new Uint8Array(await doc.save())], "extrato.pdf")));
+}
+
+describe("Ofuscadora, nos metadados", () => {
+  it("embaralha título, autor, assunto e palavras-chave, mantendo o formato", async () => {
+    const original = await pdf(doc => {
+      doc.setTitle("Posição Consolidada - CPF 123.456.789-00");
+      doc.setAuthor("Fulano de Tal");
+      doc.setSubject("Conta 12345-6");
+      doc.setKeywords(["extrato", "2026"]);
+    });
+
+    const ofuscado = await abre(await ofusca(original));
+
+    expect(ofuscado.getTitle()).toMatch(/^[A-Z][a-z]{6} [A-Z][a-z]{10} - [A-Z]{3} \d{3}\.\d{3}\.\d{3}-\d{2}$/);
+    expect(ofuscado.getAuthor()).toMatch(/^[A-Z][a-z]{5} [a-z]{2} [A-Z][a-z]{2}$/);
+    expect(ofuscado.getAuthor()).not.toBe("Fulano de Tal");
+    expect(ofuscado.getSubject()).toMatch(/^[A-Z][a-z]{4} \d{5}-\d$/);
+    expect(ofuscado.getKeywords()).toMatch(/^[a-z]{7} \d{4}$/);
+  });
+
+  it("mantém o software que gerou o PDF e as datas", async () => {
+    const criacao = new Date("2026-11-03T10:20:30Z");
+    const original = await pdf(doc => {
+      doc.setCreator("Gerador de Extratos 4.2");
+      doc.setProducer("Biblioteca PDF 1.0");
+      doc.setCreationDate(criacao);
+    });
+
+    const ofuscado = await abre(await ofusca(original));
+
+    expect(ofuscado.getCreator()).toBe("Gerador de Extratos 4.2");
+    expect(ofuscado.getProducer()).toBe("Biblioteca PDF 1.0");
+    expect(ofuscado.getCreationDate()).toEqual(criacao);
+  });
+
+  it("grava com object streams quando o original usa", async () => {
+    const original = await pdf(doc => doc.setTitle("Extrato"), true);
+
+    expect(await texto(await ofusca(original))).toContain("/ObjStm");
+  });
+
+  it("grava sem object streams quando o original não usa", async () => {
+    const original = await pdf(doc => doc.setTitle("Extrato"), false);
+
+    expect(await texto(await ofusca(original))).not.toContain("/ObjStm");
+  });
+
+  it("mantém as páginas", async () => {
+    const original = await pdf(doc => doc.addPage([300, 400]));
+
+    const ofuscado = await abre(await ofusca(original));
+
+    expect(ofuscado.getPages().map(p => p.getSize())).toEqual([
+      { width: 595.28, height: 841.89 },
+      { width: 300, height: 400 },
+    ]);
+  });
+});
 
 // Fonte inventada: código → caractere e largura (milésimos). Larguras diferentes para a posição denunciar a letra.
 const GLIFOS: readonly (readonly [number, string, number])[] = [
@@ -83,13 +164,13 @@ const faixa = (c: string) => /\d/.test(c) ? "9" : /[A-Z]/.test(c) ? "A" : /[a-z]
 // "Ab 1a", uma letra por Td, cada avanço exatamente a largura da letra original
 const PALAVRAS = "BT /F1 10 Tf 0 0 Td <0001> Tj 6 0 Td <0004> Tj 5 0 Td <0007> Tj 3 0 Td <0005> Tj 5.5 0 Td <0003> Tj ET";
 
-describe("ofuscaTexto", () => {
+describe("Ofuscadora, no texto das páginas", () => {
   it("troca cada letra e dígito por outro da mesma faixa que existe na fonte, e mantém o espaço", async () => {
     const doc = await pdfCom(PALAVRAS);
 
-    ofuscaTexto(doc);
+    const resultado = await ofuscado(doc);
 
-    const texto = glifos(conteudo(doc)).map(g => g.caractere).join("");
+    const texto = glifos(conteudo(resultado)).map(g => g.caractere).join("");
     expect(Array.from(texto, faixa).join("")).toBe("Aa 9a");
     expect(texto[2]).toBe(" ");
   });
@@ -98,9 +179,9 @@ describe("ofuscaTexto", () => {
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
-      ofuscaTexto(doc);
+      const resultado = await ofuscado(doc);
 
-      const [primeira, segunda] = glifos(conteudo(doc));
+      const [primeira, segunda] = glifos(conteudo(resultado));
       const larguraNova = { A: 6, B: 7 }[primeira?.caractere as "A" | "B"];
       expect(segunda?.x).toBeCloseTo(larguraNova, 5);
     }
@@ -110,9 +191,9 @@ describe("ofuscaTexto", () => {
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
-      ofuscaTexto(doc);
+      const resultado = await ofuscado(doc);
 
-      const posicoes = glifos(conteudo(doc)).map(g => g.x);
+      const posicoes = glifos(conteudo(resultado)).map(g => g.x);
       expect(posicoes[0]).toBeCloseTo(0, 5);
       expect(posicoes[2]).toBeCloseTo(11, 5);
       expect(posicoes[3]).toBeCloseTo(14, 5);
@@ -123,10 +204,10 @@ describe("ofuscaTexto", () => {
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
-      ofuscaTexto(doc);
+      const resultado = await ofuscado(doc);
 
       // "Ab" tem 11 de largura; há trocas com a mesma largura (Ab, Ba), e a escolhida termina onde o espaço começa
-      const [, segunda, espaco] = glifos(conteudo(doc));
+      const [, segunda, espaco] = glifos(conteudo(resultado));
       const fim = (segunda?.x ?? 0) + (segunda?.caractere === "a" ? 4 : 5);
       expect(fim).toBeCloseTo(espaco?.x ?? NaN, 5);
     }
@@ -136,9 +217,9 @@ describe("ofuscaTexto", () => {
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom("BT /F1 10 Tf 12 TL 0 0 Td <0001> Tj 6 0 Td <0003> Tj T* <0002> Tj ET");
 
-      ofuscaTexto(doc);
+      const resultado = await ofuscado(doc);
 
-      const [, , terceira] = glifos(conteudo(doc));
+      const [, , terceira] = glifos(conteudo(resultado));
       expect(terceira?.x).toBeCloseTo(6, 5);
       expect(terceira?.y).toBe(-12);
     }
@@ -147,9 +228,9 @@ describe("ofuscaTexto", () => {
   it("zera o kerning entre letras trocadas no TJ e mantém o espaço entre palavras", async () => {
     const doc = await pdfCom("BT /F1 10 Tf [<0001> -40 <0003> -300 <0004>] TJ ET");
 
-    ofuscaTexto(doc);
+    const resultado = await ofuscado(doc);
 
-    expect(conteudo(doc)).toMatch(/\[<\w{4}> 0 <\w{4}> -300 <\w{4}>\] TJ/);
+    expect(conteudo(resultado)).toMatch(/\[<\w{4}> 0 <\w{4}> -300 <\w{4}>\] TJ/);
   });
 
   it("embaralha também o texto de Form XObjects", async () => {
@@ -160,13 +241,34 @@ describe("ofuscaTexto", () => {
     const recursos = doc.getPage(0).node.Resources();
     recursos?.set(PDFName.of("XObject"), doc.context.obj({ Fm1: formulario }));
 
-    ofuscaTexto(doc);
+    const resultado = await ofuscado(doc);
 
-    const stream = doc.context.lookup(formulario);
+    const stream = resultado.context.lookup(formulario);
     if (!(stream instanceof PDFRawStream)) throw new Error("formulário sumiu");
     const texto = String.fromCharCode(...decodePDFRawStream(stream).decode());
     expect(texto).toMatch(/<(000[12]){5}>/);
     expect(stream.dict.get(PDFName.of("Subtype"))?.toString()).toBe("/Form");
+  });
+
+  it("tira cada resultado do original, sem pular o que um resultado anterior já embaralhou", async () => {
+    const doc = await pdfCom("q /Fm1 Do Q");
+    const formulario = doc.context.register(doc.context.flateStream("BT /F1 10 Tf <0001> Tj 6 0 Td <0004> Tj ET", {
+      Type: "XObject", Subtype: "Form", BBox: [0, 0, 100, 100],
+    }));
+    doc.getPage(0).node.Resources()?.set(PDFName.of("XObject"), doc.context.obj({ Fm1: formulario }));
+    const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await doc.save())], "extrato.pdf"));
+    const textoDoFormulario = async () => {
+      const stream = (await abre(await ofuscadora.resultadoOfuscado())).context.lookup(formulario);
+      if (!(stream instanceof PDFRawStream)) throw new Error("formulário sumiu");
+      return String.fromCharCode(...decodePDFRawStream(stream).decode());
+    };
+
+    const original = "<0001> Tj 6 0 Td <0004> Tj";
+    await textoDoFormulario();
+    // "Ab" sai "Ab" ou "Ba" (as de largura igual), meio a meio: em 20 vezes, alguma muda
+    let mudou = false;
+    for (let vez = 0; vez < 20; vez++) mudou ||= !(await textoDoFormulario()).includes(original);
+    expect(mudou).toBe(true);
   });
 
   it("recusa fonte que não sabe ler, em vez de deixar texto sem embaralhar", async () => {
@@ -174,6 +276,6 @@ describe("ofuscaTexto", () => {
     const fontes = doc.getPage(0).node.Resources()?.lookup(PDFName.of("Font"), PDFDict);
     fontes?.set(PDFName.of("F2"), doc.context.obj({ Type: "Font", Subtype: "Type3" }));
 
-    expect(() => ofuscaTexto(doc)).toThrow(FonteNaoSuportada);
+    await expect(ofuscado(doc)).rejects.toThrow(FonteNaoSuportada);
   });
 });

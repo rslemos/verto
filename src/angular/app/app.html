@@ -17,6 +17,6 @@
   }
   @case ("ofuscacao") {
     <app-confirmation [file]="e.file" badge="Ofuscação"
-      (cancelled)="cancela()" (confirmed)="ofusca(e.file)"/>
+      (cancelled)="cancela()" (confirmed)="ofusca(e.file, e.ofuscadora)"/>
   }
 }

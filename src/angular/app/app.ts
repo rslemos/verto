@@ -9,11 +9,12 @@ import type { Extraido } from "./estencil/pipeline";
 import { reconhece } from "./estencil/pipeline";
 import { EstencilZeroForm } from "./estencil/zero-form";
 import { embaralhaNome } from "./ofuscacao/embaralha";
+import type { Ofuscadora } from "./ofuscacao/ofuscadora";
 
 type Estado =
   | { readonly etapa: "drop" }
   | { readonly etapa: "confirmacao"; readonly file: File; readonly extraido: Extraido }
-  | { readonly etapa: "ofuscacao"; readonly file: File };
+  | { readonly etapa: "ofuscacao"; readonly file: File; readonly ofuscadora: Ofuscadora };
 
 function badge(extraido: Extraido): string {
   switch (extraido.estencilId) {
@@ -40,7 +41,9 @@ export class App {
   protected async recebe(file: File): Promise<void> {
     if (this.ofuscando()) {
       this.ofuscando.set(false);
-      this.estado.set({ etapa: "ofuscacao", file });
+      // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
+      const { Ofuscadora } = await import("./ofuscacao/ofuscadora");
+      this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
       return;
     }
     const extraido = await reconhece(file);
@@ -64,14 +67,12 @@ export class App {
     }
   }
 
-  protected async ofusca(file: File): Promise<void> {
+  protected async ofusca(file: File, ofuscadora: Ofuscadora): Promise<void> {
     // impede download duplo por clique repetido em Confirmar
     if (this.salvando) return;
     this.salvando = true;
     try {
-      // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
-      const { ofusca } = await import("./ofuscacao/ofusca");
-      baixa(await ofusca(file), embaralhaNome(file.name));
+      baixa(await ofuscadora.resultadoOfuscado(), embaralhaNome(file.name));
       this.estado.set({ etapa: "drop" });
     } finally {
       this.salvando = false;
