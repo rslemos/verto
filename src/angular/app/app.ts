@@ -6,7 +6,7 @@ import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
 import type { Extraido } from "./estencil/pipeline";
-import { reconhece } from "./estencil/pipeline";
+import { extrai } from "./estencil/pipeline";
 import { EstencilZeroForm } from "./estencil/zero-form";
 import { embaralhaNome } from "./ofuscacao/embaralha";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
@@ -50,7 +50,7 @@ export class App {
       this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
       return;
     }
-    const extraido = await reconhece(file);
+    const extraido = await extrai(file);
     this.observacao.set("");
     this.estado.set({ etapa: "confirmacao", file, extraido });
   }

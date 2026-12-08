@@ -1,9 +1,10 @@
 export interface DadosExtraidos {
   readonly estencilId: string;
+  /** De 0 a 1: o quanto o arquivo parece ser do tipo do estêncil. */
+  readonly confianca: number;
 }
 
 export interface Estencil<D extends DadosExtraidos = DadosExtraidos> {
   readonly id: D["estencilId"];
-  reconhece(file: File): Promise<boolean>;
-  extrai(file: File): Promise<D>;
+  tentaExtrair(file: File): Promise<D | undefined>;
 }

@@ -4,14 +4,17 @@ import { EstencilZero } from "./zero";
 
 export type Extraido = DadosExtraidosEstencilZero;
 
-// em ordem de prioridade; o EstencilZero, que reconhece qualquer arquivo, fecha a lista
+// o EstencilZero aceita qualquer arquivo; no empate de confiança, ganha quem vem primeiro
 const ESTENCEIS: readonly Estencil<Extraido>[] = [
   new EstencilZero(),
 ];
 
-export async function reconhece(file: File): Promise<Extraido> {
+export async function extrai(file: File): Promise<Extraido> {
+  let melhor: Extraido | undefined;
   for (const estencil of ESTENCEIS) {
-    if (await estencil.reconhece(file)) return estencil.extrai(file);
+    const extraido = await estencil.tentaExtrair(file);
+    if (extraido && (!melhor || extraido.confianca > melhor.confianca)) melhor = extraido;
   }
-  throw new Error(`nenhum estencil reconheceu ${file.name}`);
+  if (!melhor) throw new Error(`nenhum estencil reconheceu ${file.name}`);
+  return melhor;
 }
