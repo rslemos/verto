@@ -49,7 +49,7 @@ Dados extraídos são intermediários (vida curta, armazenados como JSON). Os da
 - Todo o desenvolvimento da issue acontece nessa branch até o merge em `master`.
 - Antes do merge: `git rebase -x "npm test" master` para incorporar mudanças paralelas, manter histórico linear e conferir que **cada** commit da branch passa nos testes, não só o último.
 - Merge sempre com `--no-ff` (padrão do `~/.gitconfig`).
-- Nunca commitar diretamente em `master` — só via merge de branch de issue.
+- Nunca commitar diretamente em `master` — só via merge de branch de issue. Exceção: mudança pequena que não merece issue, sem planejamento (ajuste no CLAUDE.md, por exemplo), vai direto em `master`, um commit por assunto.
 - Todo trabalho em qualquer branch começa atualizando com `git rebase master` — se o merge vai aposentar algum código, esse código já deve ter sido removido antes do merge.
 
 ### Filosofia de commits
