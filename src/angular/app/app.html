@@ -12,6 +12,11 @@
         @case ("zero") {
           <app-estencil-zero-form [(observacao)]="observacao"/>
         }
+        @case ("pagamento-bndes") {
+          @defer (on immediate) {
+            <app-estencil-pagamento-bndes-form [extraido]="e.extraido" [(tipo)]="tipoDePagamento"/>
+          }
+        }
       }
     </app-confirmation>
   }

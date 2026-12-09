@@ -5,8 +5,10 @@ import { Arquivos } from "./arquivos";
 import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
+import { EstencilPagamentoBndesForm } from "./estencil/bndes/pagamento-form";
+import type { TipoDePagamento } from "./estencil/bndes/tipo-pagamento";
 import type { Extraido } from "./estencil/pipeline";
-import { reconhece } from "./estencil/pipeline";
+import { extrai } from "./estencil/pipeline";
 import { EstencilZeroForm } from "./estencil/zero-form";
 import { embaralhaNome } from "./ofuscacao/embaralha";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
@@ -21,11 +23,12 @@ type Estado =
 function badge(extraido: Extraido): string {
   switch (extraido.estencilId) {
     case "zero": return "Não reconhecido";
+    case "pagamento-bndes": return "Pagamento BNDES";
   }
 }
 
 @Component({
-  imports: [Confirmation, DropZone, EstencilZeroForm, OfuscacaoForm],
+  imports: [Confirmation, DropZone, EstencilPagamentoBndesForm, EstencilZeroForm, OfuscacaoForm],
   selector: "app-root",
   templateUrl: "./app.html",
 })
@@ -34,6 +37,7 @@ export class App {
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   protected readonly observacao = signal("");
+  protected readonly tipoDePagamento = signal<TipoDePagamento | undefined>(undefined);
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
   protected readonly preservadas = signal("");
@@ -50,8 +54,9 @@ export class App {
       this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
       return;
     }
-    const extraido = await reconhece(file);
+    const extraido = await extrai(file);
     this.observacao.set("");
+    this.tipoDePagamento.set(undefined);
     this.estado.set({ etapa: "confirmacao", file, extraido });
   }
 
@@ -63,6 +68,9 @@ export class App {
       switch (extraido.estencilId) {
         case "zero":
           await this.arquivos.salvaEstencilZero(file, this.observacao());
+          break;
+        case "pagamento-bndes":
+          await this.arquivos.salvaEstencilPagamentoBndes(file, extraido, this.tipoDePagamento());
           break;
       }
       this.estado.set({ etapa: "drop" });

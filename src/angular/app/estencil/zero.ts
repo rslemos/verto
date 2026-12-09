@@ -1,3 +1,4 @@
+import type { Documento } from "./documento";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 
@@ -8,11 +9,8 @@ export interface DadosExtraidosEstencilZero extends DadosExtraidos {
 export class EstencilZero implements Estencil<DadosExtraidosEstencilZero> {
   readonly id = "zero" as const;
 
-  async reconhece(_file: File): Promise<boolean> {
-    return true;
-  }
-
-  async extrai(_file: File): Promise<DadosExtraidosEstencilZero> {
-    return { estencilId: "zero" };
+  // aceita qualquer arquivo, mas sem nenhum indício: perde para qualquer estêncil que reconheça
+  async tentaExtrair(_documento: Documento): Promise<DadosExtraidosEstencilZero> {
+    return { estencilId: "zero", confianca: 0 };
   }
 }
