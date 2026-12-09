@@ -23,6 +23,7 @@ export interface Texto {
  * y do topo para baixo. O sistema do próprio PDF (y de baixo para cima) não passa desta camada.
  */
 export interface Pdf {
+  readonly paginas: number;
   /** Os trechos de texto da página (a partir de 1), sem os que são só espaço. */
   textos(pagina: number): Promise<readonly Texto[]>;
   fecha(): Promise<void>;
@@ -32,6 +33,10 @@ type ItemDeTexto = Extract<TextContent["items"][number], { str: string }>;
 
 class PdfDoPdfjs implements Pdf {
   constructor(private readonly documento: PDFDocumentProxy) {}
+
+  get paginas(): number {
+    return this.documento.numPages;
+  }
 
   async textos(pagina: number): Promise<readonly Texto[]> {
     const pag = await this.documento.getPage(pagina);

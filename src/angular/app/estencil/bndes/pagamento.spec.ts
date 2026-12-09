@@ -48,6 +48,14 @@ describe("EstencilPagamentoBndes", () => {
     }
   });
 
+  it.skipIf(contracheques.length === 0).each(contracheques)("junta as rubricas de todas as páginas da amostra %s", async amostra => {
+    await using documento = new DocumentoAberto(new File([await readFile(`${AMOSTRAS}/${amostra}`)], amostra));
+    const paginas = (await documento.comoPdf())?.paginas ?? 0;
+    const extraido = await new EstencilPagamentoBndes().tentaExtrair(documento);
+    const paginasDasRubricas = new Set(extraido?.rubricas.map(rubrica => rubrica.codigo?.pagina));
+    expect([...paginasDasRubricas]).toEqual(Array.from({ length: paginas }, (_, i) => i + 1));
+  });
+
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {
     expect(await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`))).toBeUndefined();
   });

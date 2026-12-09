@@ -112,11 +112,14 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
     const textos = await pdf.textos(1);
     const confianca = fracaoDeRotulos(textos, ROTULOS);
     if (confianca < CONFIANCA_MINIMA) return undefined;
+    const paginas = [textos];
+    for (let pagina = 2; pagina <= pdf.paginas; pagina++) paginas.push(await pdf.textos(pagina));
     return {
       estencilId: "pagamento-bndes",
       confianca,
       cabecalho: mapeia(CABECALHO, rotulo => abaixoDoRotulo(textos, rotulo)),
-      rubricas: linhasDaTabela(textos, RUBRICAS),
+      // a tabela continua de uma página para a outra
+      rubricas: paginas.flatMap(textosDaPagina => linhasDaTabela(textosDaPagina, RUBRICAS)),
     };
   }
 }

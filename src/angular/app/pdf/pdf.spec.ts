@@ -24,4 +24,18 @@ describe("Pdf", () => {
       await pdf.fecha();
     }
   });
+
+  it("conta as páginas e dá o texto de cada uma", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage().drawText("Primeira");
+    doc.addPage().drawText("Segunda");
+    const pdf = await abre(await doc.save());
+    if (!pdf) throw new Error("não abriu o PDF");
+    try {
+      expect(pdf.paginas).toBe(2);
+      expect((await pdf.textos(2)).map(t => [t.texto, t.pagina])).toEqual([["Segunda", 2]]);
+    } finally {
+      await pdf.fecha();
+    }
+  });
 });
