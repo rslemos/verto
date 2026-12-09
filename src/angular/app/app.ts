@@ -69,6 +69,9 @@ export class App {
         case "zero":
           await this.arquivos.salvaEstencilZero(file, this.observacao());
           break;
+        case "pagamento-bndes":
+          await this.arquivos.salvaEstencilPagamentoBndes(file, extraido, this.tipoDePagamento());
+          break;
       }
       this.estado.set({ etapa: "drop" });
     } finally {

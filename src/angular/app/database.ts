@@ -19,7 +19,7 @@ export class DbError extends Error {
   }
 }
 
-interface Queryable {
+export interface Queryable {
   query(sql: string, params?: readonly DbValue[]): Promise<DbRow[]>;
   execute(sql: string, params?: readonly DbValue[]): Promise<number>;
 }
