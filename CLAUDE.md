@@ -101,11 +101,13 @@ id SERIAL PRIMARY KEY,
 
 ## Código morto
 
-**Qualquer código que não consiga ser executado em produção tem que ser apagado** — sem exceções. Isso inclui:
+**Qualquer código que não consiga ser executado em produção tem que ser apagado** — sem exceções no merge. Isso inclui:
 
 - Código comentado ou desligado com `if (false)` ou construção semelhante.
 - Callers cujo único alvo foi removido (se não há outros chamadores, o caller vai junto).
 - Imports de símbolos que não são mais usados.
+
+Entre commits da branch, código ainda sem uso é tolerável se a distância até o commit que o usa for curta. Mesmo assim, código novo nasce de preferência com seu primeiro uso em produção: fatie verticalmente, não em "componente isolado → serviço isolado → integra tudo no fim". Testes não contam como uso.
 
 **Sem feature flags.** Feature flag é código morto disfarçado. Se uma feature não está pronta para produção, ela fica na branch até estar. Nenhuma feature flag deve existir no repositório.
 
