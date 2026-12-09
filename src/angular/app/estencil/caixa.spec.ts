@@ -6,6 +6,7 @@ import { abaixoDoRotulo } from "./caixa";
 import { fracaoDeRotulos } from "./caixa";
 import { linhasDaTabela } from "./caixa";
 import { rotulosDaTabela } from "./caixa";
+import { semRotulo } from "./caixa";
 import type { TabelaFixa } from "./caixa";
 
 function texto(texto: string, x: number, y: number): Texto {
@@ -57,6 +58,16 @@ describe("abaixoDoRotulo", () => {
 
   it("não dá valor de uma caixa vazia", () => {
     expect(abaixoDoRotulo([texto("Fulano", 5, 115)], NOME)).toBeUndefined();
+  });
+});
+
+describe("semRotulo", () => {
+  it("dá todos os textos da caixa, juntos", () => {
+    expect(semRotulo([texto("1.234,56", 5, 5), texto("-", 30, 5)], [0, 0, 100, 20])?.texto).toBe("1.234,56 -");
+  });
+
+  it("não dá valor de uma caixa vazia", () => {
+    expect(semRotulo([texto("1.234,56", 5, 105)], [0, 0, 100, 20])).toBeUndefined();
   });
 });
 

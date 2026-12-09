@@ -35,6 +35,11 @@ export function abaixoDoRotulo(textos: readonly Texto[], rotulo: Rotulo): Texto 
   return junta(resto.filter(t => t.y >= primeiro.y + primeiro.altura / 2));
 }
 
+/** O valor de um campo sem rótulo: todos os textos da caixa, juntos num só. */
+export function semRotulo(textos: readonly Texto[], caixa: Caixa): Texto | undefined {
+  return junta(naCaixa(textos, caixa));
+}
+
 function junta(textos: readonly Texto[]): Texto | undefined {
   const [primeiro, ...resto] = [...textos].sort((a, b) => a.y - b.y || a.x - b.x);
   if (!primeiro) return undefined;

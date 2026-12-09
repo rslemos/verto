@@ -1,10 +1,12 @@
 import type { Texto } from "../../pdf/pdf";
 import { mapeia } from "../../util/objeto";
 import { abaixoDoRotulo } from "../caixa";
+import type { Caixa } from "../caixa";
 import { linhasDaTabela } from "../caixa";
 import type { Rotulo } from "../caixa";
 import { fracaoDeRotulos } from "../caixa";
 import { rotulosDaTabela } from "../caixa";
+import { semRotulo } from "../caixa";
 import type { TabelaFixa } from "../caixa";
 import type { Documento } from "../documento";
 import type { DadosExtraidos } from "../estencil";
@@ -41,10 +43,36 @@ export interface Rubrica {
   readonly descontos: Texto | undefined;
 }
 
+/** Os totais da tabela de rubricas, na linha do "Total". */
+export interface Totais {
+  readonly proventos: Texto | undefined;
+  readonly descontos: Texto | undefined;
+}
+
+/** A linha logo abaixo da tabela. */
+export interface Previsoes {
+  readonly proximoAdiantamento: Texto | undefined;
+  readonly remuneracaoContratual: Texto | undefined;
+  readonly fgtsADepositar: Texto | undefined;
+  readonly pagamentoLiquido: Texto | undefined;
+}
+
+/** As bases de cálculo, no quadro de baixo. */
+export interface Bases {
+  readonly ir: Texto | undefined;
+  readonly inss: Texto | undefined;
+  readonly fgts: Texto | undefined;
+  readonly associacoes: Texto | undefined;
+  readonly fapes: Texto | undefined;
+}
+
 export interface DadosExtraidosPagamentoBndes extends DadosExtraidos {
   readonly estencilId: "pagamento-bndes";
   readonly cabecalho: Cabecalho;
   readonly rubricas: readonly Rubrica[];
+  readonly totais: Totais;
+  readonly previsoes: Previsoes;
+  readonly bases: Bases;
 }
 
 // todos com o rótulo em cima; Competência e Data Pagamento são do pdf2xlsx.py, os outros das linhas da página
@@ -83,21 +111,39 @@ const RUBRICAS: TabelaFixa<keyof Rubrica> = {
   linhas: { topo: 230, altura: 14, quantidade: 22 },
 };
 
-// rótulos dos campos que ainda não são extraídos; caixas do pdf2xlsx.py
-const OUTROS_ROTULOS: readonly Rotulo[] = [
-  { texto: "Total", caixa: [42, 540, 339, 562] },
-  { texto: "Prev do Próx Adto de Salário", caixa: [43, 560, 193, 595] },
-  { texto: "Rem. Contratual", caixa: [193, 560, 338, 595] },
-  { texto: "FGTS a depositar", caixa: [338, 560, 445, 595] },
-  { texto: "Pagamento Líquido", caixa: [445, 560, 552, 595] },
-  { texto: "Base IR", caixa: [43, 605, 145, 643] },
-  { texto: "Base INSS", caixa: [145, 605, 247, 643] },
-  { texto: "Base FGTS", caixa: [247, 605, 349, 643] },
-  { texto: "Base Associações", caixa: [349, 605, 451, 643] },
-  { texto: "Base FAPES", caixa: [451, 605, 553, 643] },
-];
+// daqui para baixo, caixas do pdf2xlsx.py
 
-const ROTULOS: readonly Rotulo[] = [...Object.values(CABECALHO), ...rotulosDaTabela(RUBRICAS), ...OUTROS_ROTULOS];
+// a linha do total só tem o rótulo à esquerda; os valores, sem rótulo, são os totais
+const TOTAL: Rotulo = { texto: "Total", caixa: [42, 540, 339, 562] };
+
+const TOTAIS: { readonly [C in keyof Totais]: Caixa } = {
+  proventos: [339, 540, 446, 562],
+  descontos: [446, 540, 553, 562],
+};
+
+const PREVISOES: { readonly [C in keyof Previsoes]: Rotulo } = {
+  proximoAdiantamento: { texto: "Prev do Próx Adto de Salário", caixa: [43, 560, 193, 595] },
+  remuneracaoContratual: { texto: "Rem. Contratual", caixa: [193, 560, 338, 595] },
+  fgtsADepositar: { texto: "FGTS a depositar", caixa: [338, 560, 445, 595] },
+  pagamentoLiquido: { texto: "Pagamento Líquido", caixa: [445, 560, 552, 595] },
+};
+
+// o pdf2xlsx.py lia INSS e FGTS com o rótulo à esquerda, mas nas amostras todos estão com o rótulo em cima
+const BASES: { readonly [C in keyof Bases]: Rotulo } = {
+  ir: { texto: "Base IR", caixa: [43, 605, 145, 643] },
+  inss: { texto: "Base INSS", caixa: [145, 605, 247, 643] },
+  fgts: { texto: "Base FGTS", caixa: [247, 605, 349, 643] },
+  associacoes: { texto: "Base Associações", caixa: [349, 605, 451, 643] },
+  fapes: { texto: "Base FAPES", caixa: [451, 605, 553, 643] },
+};
+
+const ROTULOS: readonly Rotulo[] = [
+  ...Object.values(CABECALHO),
+  ...rotulosDaTabela(RUBRICAS),
+  TOTAL,
+  ...Object.values(PREVISOES),
+  ...Object.values(BASES),
+];
 
 // abaixo disso, coincidência: um PDF qualquer com "Total" no lugar certo não é contracheque
 const CONFIANCA_MINIMA = 0.5;
@@ -120,6 +166,9 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
       cabecalho: mapeia(CABECALHO, rotulo => abaixoDoRotulo(textos, rotulo)),
       // a tabela continua de uma página para a outra
       rubricas: paginas.flatMap(textosDaPagina => linhasDaTabela(textosDaPagina, RUBRICAS)),
+      totais: mapeia(TOTAIS, caixa => semRotulo(textos, caixa)),
+      previsoes: mapeia(PREVISOES, rotulo => abaixoDoRotulo(textos, rotulo)),
+      bases: mapeia(BASES, rotulo => abaixoDoRotulo(textos, rotulo)),
     };
   }
 }

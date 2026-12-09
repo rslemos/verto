@@ -56,6 +56,15 @@ describe("EstencilPagamentoBndes", () => {
     expect([...paginasDasRubricas]).toEqual(Array.from({ length: paginas }, (_, i) => i + 1));
   });
 
+  it.skipIf(contracheques.length === 0).each(contracheques)("extrai totais, previsões e bases da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido).toBeDefined();
+    const valores = { ...extraido?.totais, ...extraido?.previsoes, ...extraido?.bases };
+    expect(Object.keys(valores)).toHaveLength(11);
+    // a ofuscação troca os dígitos, mas não o formato
+    for (const [campo, valor] of Object.entries(valores)) expect(valor?.texto, campo).toMatch(/^\d{1,3}(\.\d{3})*,\d\d$/);
+  });
+
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {
     expect(await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`))).toBeUndefined();
   });
