@@ -17,6 +17,8 @@
     "experimentalDecorators": true,
     "importHelpers": true,
     "target": "ES2022",
+    // o padrão do target, mais o `using` (Symbol.dispose/asyncDispose), que Electron e Node já têm
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "ESNext.Disposable"],
     "module": "preserve"
   },
   "angularCompilerOptions": {

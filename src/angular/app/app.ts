@@ -21,6 +21,7 @@ type Estado =
 function badge(extraido: Extraido): string {
   switch (extraido.estencilId) {
     case "zero": return "Não reconhecido";
+    case "pagamento-bndes": return "Pagamento BNDES";
   }
 }
 
