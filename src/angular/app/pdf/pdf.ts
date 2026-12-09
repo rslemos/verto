@@ -2,17 +2,60 @@ import { getDocument } from "pdfjs-dist";
 import { GlobalWorkerOptions } from "pdfjs-dist";
 import { InvalidPDFException } from "pdfjs-dist";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { TextContent } from "pdfjs-dist/types/src/display/api";
 
 // copiado pelo build como asset (angular.json)
 GlobalWorkerOptions.workerSrc = "pdfjs/pdf.worker.min.mjs";
 
-export type Pdf = PDFDocumentProxy;
+/** Um trecho de texto da página e a caixa que ele ocupa. */
+export interface Texto {
+  readonly texto: string;
+  /** A partir de 1. */
+  readonly pagina: number;
+  readonly x: number;
+  readonly y: number;
+  readonly largura: number;
+  readonly altura: number;
+}
+
+/**
+ * O PDF lido. Tudo o que sai daqui vem medido como no pdfplumber e na tela: em pontos, x da esquerda para a direita,
+ * y do topo para baixo. O sistema do próprio PDF (y de baixo para cima) não passa desta camada.
+ */
+export interface Pdf {
+  /** Os trechos de texto da página (a partir de 1), sem os que são só espaço. */
+  textos(pagina: number): Promise<readonly Texto[]>;
+  fecha(): Promise<void>;
+}
+
+type ItemDeTexto = Extract<TextContent["items"][number], { str: string }>;
+
+class PdfDoPdfjs implements Pdf {
+  constructor(private readonly documento: PDFDocumentProxy) {}
+
+  async textos(pagina: number): Promise<readonly Texto[]> {
+    const pag = await this.documento.getPage(pagina);
+    const viewport = pag.getViewport({ scale: 1 });
+    const { items } = await pag.getTextContent();
+    return items
+      .filter((item): item is ItemDeTexto => "str" in item && item.str.trim() !== "")
+      .map(item => {
+        // o pdfjs dá a linha de base, com y de baixo para cima; o viewport vira para o topo
+        const [x, base] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+        return { texto: item.str.trim(), pagina, x, y: base - item.height, largura: item.width, altura: item.height };
+      });
+  }
+
+  fecha(): Promise<void> {
+    return this.documento.loadingTask.destroy();
+  }
+}
 
 /** O PDF lido, ou `undefined` se os bytes não formam um PDF (inclusive PDF quebrado). */
 export async function abre(bytes: Uint8Array): Promise<Pdf | undefined> {
   const tarefa = getDocument({ data: bytes });
   try {
-    return await tarefa.promise;
+    return new PdfDoPdfjs(await tarefa.promise);
   } catch (erro) {
     // a tarefa que falha não se fecha sozinha: sem isso, cada arquivo que não é PDF deixa um worker vivo
     await tarefa.destroy();

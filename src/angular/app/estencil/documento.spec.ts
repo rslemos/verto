@@ -23,7 +23,8 @@ describe("DocumentoAberto", () => {
 
   it("lê o PDF", async () => {
     await using documento = new DocumentoAberto(arquivo(new Uint8Array(await bytesDePdf())));
-    expect((await documento.comoPdf())?.numPages).toBe(1);
+    const textos = await (await documento.comoPdf())?.textos(1);
+    expect(textos?.map(t => t.texto)).toEqual(["um PDF qualquer"]);
   });
 
   it("lê o PDF uma vez só, por mais que seja pedido", async () => {

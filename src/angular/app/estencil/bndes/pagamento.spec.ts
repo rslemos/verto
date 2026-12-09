@@ -1,0 +1,44 @@
+import { readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { PDFDocument } from "pdf-lib";
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import { DocumentoAberto } from "../documento";
+import { EstencilPagamentoBndes } from "./pagamento";
+
+// amostras locais, fora do repositório até a ofuscação ser segura: amostras/pagamento-bndes/ tem contracheques,
+// e todo outro PDF debaixo de amostras/ é de outro tipo
+const AMOSTRAS = "amostras";
+const DESTE_ESTENCIL = "pagamento-bndes/";
+const amostras = (await readdir(AMOSTRAS, { recursive: true }).catch(() => [])).filter(f => f.endsWith(".pdf"));
+const contracheques = amostras.filter(f => f.startsWith(DESTE_ESTENCIL));
+const outros = amostras.filter(f => !f.startsWith(DESTE_ESTENCIL));
+
+async function tentaExtrair(bytes: Uint8Array) {
+  await using documento = new DocumentoAberto(new File([new Uint8Array(bytes)], "extrato.pdf"));
+  // o await é necessário: sem ele, o documento fecha antes de o estêncil terminar de ler
+  return await new EstencilPagamentoBndes().tentaExtrair(documento);
+}
+
+describe("EstencilPagamentoBndes", () => {
+  it.skipIf(contracheques.length === 0).each(contracheques)("reconhece a amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido?.confianca).toBeGreaterThan(0);
+  });
+
+  it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {
+    expect(await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`))).toBeUndefined();
+  });
+
+  it("não reconhece um PDF que só por acaso tem um rótulo no lugar", async () => {
+    const doc = await PDFDocument.create();
+    // "Total" dentro da caixa do total, que vai de 540 a 562 a partir do topo de uma página A4 (842)
+    doc.addPage([595, 842]).drawText("Total", { x: 50, y: 842 - 555, size: 9 });
+    expect(await tentaExtrair(await doc.save())).toBeUndefined();
+  });
+
+  it("não reconhece um arquivo que não é PDF", async () => {
+    expect(await tentaExtrair(new TextEncoder().encode("Competência Data Pagamento"))).toBeUndefined();
+  });
+});

@@ -23,7 +23,7 @@ export class DocumentoAberto implements Documento, AsyncDisposable {
 
   async [Symbol.asyncDispose](): Promise<void> {
     // sem isso, cada PDF deixa um worker vivo
-    await (await this.pdf)?.loadingTask.destroy();
+    await (await this.pdf)?.fecha();
   }
 }
 
