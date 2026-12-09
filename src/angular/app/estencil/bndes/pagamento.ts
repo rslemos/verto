@@ -1,8 +1,11 @@
 import type { Texto } from "../../pdf/pdf";
 import { mapeia } from "../../util/objeto";
 import { abaixoDoRotulo } from "../caixa";
+import { linhasDaTabela } from "../caixa";
 import type { Rotulo } from "../caixa";
 import { fracaoDeRotulos } from "../caixa";
+import { rotulosDaTabela } from "../caixa";
+import type { TabelaFixa } from "../caixa";
 import type { Documento } from "../documento";
 import type { DadosExtraidos } from "../estencil";
 import type { Estencil } from "../estencil";
@@ -28,9 +31,20 @@ export interface Cabecalho {
   readonly dataPagamento: Texto | undefined;
 }
 
+/** Uma linha da tabela de rubricas, como lida. */
+export interface Rubrica {
+  readonly codigo: Texto | undefined;
+  readonly descricao: Texto | undefined;
+  readonly retro: Texto | undefined;
+  readonly quantidade: Texto | undefined;
+  readonly proventos: Texto | undefined;
+  readonly descontos: Texto | undefined;
+}
+
 export interface DadosExtraidosPagamentoBndes extends DadosExtraidos {
   readonly estencilId: "pagamento-bndes";
   readonly cabecalho: Cabecalho;
+  readonly rubricas: readonly Rubrica[];
 }
 
 // todos com o rótulo em cima; Competência e Data Pagamento são do pdf2xlsx.py, os outros das linhas da página
@@ -54,15 +68,23 @@ const CABECALHO: { readonly [C in keyof Cabecalho]: Rotulo } = {
   dataPagamento: { texto: "Data Pagamento", caixa: [445, 182, 552, 210] },
 };
 
-// rótulos dos campos que ainda não são extraídos; caixas do pdf2xlsx.py, com as colunas da tabela sendo as larguras
-// [38, 158, 40, 61, 107, 107] acumuladas a partir de 42
+// a TabelaPadrao do pdf2xlsx.py: as colunas são as larguras [38, 158, 40, 61, 107, 107] acumuladas a partir de 42; as
+// linhas, [20, 1, *[14] * 22, 2, 22] a partir de 209 (cabeçalho, fio, 22 linhas de dados, fio, total)
+const RUBRICAS: TabelaFixa<keyof Rubrica> = {
+  colunas: {
+    codigo: { rotulo: "Cód.", x0: 42, x1: 80 },
+    descricao: { rotulo: "Descrição", x0: 80, x1: 238 },
+    retro: { rotulo: "Retro", x0: 238, x1: 278 },
+    quantidade: { rotulo: "Quant.", x0: 278, x1: 339 },
+    proventos: { rotulo: "Proventos", x0: 339, x1: 446 },
+    descontos: { rotulo: "Descontos", x0: 446, x1: 553 },
+  },
+  cabecalho: { topo: 209, base: 229 },
+  linhas: { topo: 230, altura: 14, quantidade: 22 },
+};
+
+// rótulos dos campos que ainda não são extraídos; caixas do pdf2xlsx.py
 const OUTROS_ROTULOS: readonly Rotulo[] = [
-  { texto: "Cód.", caixa: [42, 209, 80, 229] },
-  { texto: "Descrição", caixa: [80, 209, 238, 229] },
-  { texto: "Retro", caixa: [238, 209, 278, 229] },
-  { texto: "Quant.", caixa: [278, 209, 339, 229] },
-  { texto: "Proventos", caixa: [339, 209, 446, 229] },
-  { texto: "Descontos", caixa: [446, 209, 553, 229] },
   { texto: "Total", caixa: [42, 540, 339, 562] },
   { texto: "Prev do Próx Adto de Salário", caixa: [43, 560, 193, 595] },
   { texto: "Rem. Contratual", caixa: [193, 560, 338, 595] },
@@ -75,7 +97,7 @@ const OUTROS_ROTULOS: readonly Rotulo[] = [
   { texto: "Base FAPES", caixa: [451, 605, 553, 643] },
 ];
 
-const ROTULOS: readonly Rotulo[] = [...Object.values(CABECALHO), ...OUTROS_ROTULOS];
+const ROTULOS: readonly Rotulo[] = [...Object.values(CABECALHO), ...rotulosDaTabela(RUBRICAS), ...OUTROS_ROTULOS];
 
 // abaixo disso, coincidência: um PDF qualquer com "Total" no lugar certo não é contracheque
 const CONFIANCA_MINIMA = 0.5;
@@ -90,6 +112,11 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
     const textos = await pdf.textos(1);
     const confianca = fracaoDeRotulos(textos, ROTULOS);
     if (confianca < CONFIANCA_MINIMA) return undefined;
-    return { estencilId: "pagamento-bndes", confianca, cabecalho: mapeia(CABECALHO, rotulo => abaixoDoRotulo(textos, rotulo)) };
+    return {
+      estencilId: "pagamento-bndes",
+      confianca,
+      cabecalho: mapeia(CABECALHO, rotulo => abaixoDoRotulo(textos, rotulo)),
+      rubricas: linhasDaTabela(textos, RUBRICAS),
+    };
   }
 }

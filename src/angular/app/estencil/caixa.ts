@@ -1,4 +1,5 @@
 import type { Texto } from "../pdf/pdf";
+import { mapeia } from "../util/objeto";
 
 /** Retângulo da página como no pdf2xlsx.py (pdfplumber): x0, topo, x1, base, em pontos a partir do canto de cima. */
 export type Caixa = readonly [x0: number, topo: number, x1: number, base: number];
@@ -49,4 +50,29 @@ function junta(textos: readonly Texto[]): Texto | undefined {
       altura: Math.max(junto.y + junto.altura, t.y + t.altura) - y,
     };
   }, primeiro);
+}
+
+/** Tabela de grade fixa: o cabeçalho com o rótulo de cada coluna, e as linhas de dados, todas da mesma altura. */
+export interface TabelaFixa<C extends string> {
+  readonly colunas: { readonly [K in C]: { readonly rotulo: string; readonly x0: number; readonly x1: number } };
+  readonly cabecalho: { readonly topo: number; readonly base: number };
+  readonly linhas: { readonly topo: number; readonly altura: number; readonly quantidade: number };
+}
+
+/** Uma linha da tabela, como lida: o texto de cada coluna e onde ele está no PDF. */
+export type LinhaDaTabela<C extends string> = { readonly [K in C]: Texto | undefined };
+
+/** Os rótulos do cabeçalho da tabela, cada um na caixa da sua coluna. */
+export function rotulosDaTabela<C extends string>(tabela: TabelaFixa<C>): Rotulo[] {
+  const { topo, base } = tabela.cabecalho;
+  return Object.values<TabelaFixa<C>["colunas"][C]>(tabela.colunas)
+    .map(({ rotulo, x0, x1 }) => ({ texto: rotulo, caixa: [x0, topo, x1, base] }));
+}
+
+/** As linhas da tabela que têm algum texto, de cima para baixo. */
+export function linhasDaTabela<C extends string>(textos: readonly Texto[], tabela: TabelaFixa<C>): LinhaDaTabela<C>[] {
+  const { topo, altura, quantidade } = tabela.linhas;
+  return Array.from({ length: quantidade }, (_, i) => topo + i * altura)
+    .map(y => mapeia(tabela.colunas, ({ x0, x1 }) => junta(naCaixa(textos, [x0, y, x1, y + altura]))))
+    .filter(linha => Object.values<Texto | undefined>(linha).some(celula => celula !== undefined));
 }

@@ -4,6 +4,9 @@ import { it } from "vitest";
 import type { Texto } from "../pdf/pdf";
 import { abaixoDoRotulo } from "./caixa";
 import { fracaoDeRotulos } from "./caixa";
+import { linhasDaTabela } from "./caixa";
+import { rotulosDaTabela } from "./caixa";
+import type { TabelaFixa } from "./caixa";
 
 function texto(texto: string, x: number, y: number): Texto {
   return { texto, pagina: 1, x, y, largura: 20, altura: 10 };
@@ -54,5 +57,37 @@ describe("abaixoDoRotulo", () => {
 
   it("não dá valor de uma caixa vazia", () => {
     expect(abaixoDoRotulo([texto("Fulano", 5, 115)], NOME)).toBeUndefined();
+  });
+});
+
+describe("tabela fixa", () => {
+  const TABELA: TabelaFixa<"codigo" | "valor"> = {
+    colunas: {
+      codigo: { rotulo: "Cód.", x0: 0, x1: 50 },
+      valor: { rotulo: "Valor", x0: 50, x1: 150 },
+    },
+    cabecalho: { topo: 0, base: 20 },
+    linhas: { topo: 20, altura: 15, quantidade: 3 },
+  };
+
+  it("dá o rótulo de cada coluna na caixa dela, dentro do cabeçalho", () => {
+    expect(rotulosDaTabela(TABELA)).toEqual([
+      { texto: "Cód.", caixa: [0, 0, 50, 20] },
+      { texto: "Valor", caixa: [50, 0, 150, 20] },
+    ]);
+  });
+
+  it("dá cada linha com o texto de cada coluna", () => {
+    const linhas = linhasDaTabela([texto("A1", 5, 22), texto("10,00", 80, 22), texto("B2", 5, 37)], TABELA);
+    expect(linhas.map(l => [l.codigo?.texto, l.valor?.texto])).toEqual([["A1", "10,00"], ["B2", undefined]]);
+  });
+
+  it("pula as linhas vazias, sem perder as de baixo", () => {
+    const linhas = linhasDaTabela([texto("A1", 5, 22), texto("C3", 5, 52)], TABELA);
+    expect(linhas.map(l => l.codigo?.texto)).toEqual(["A1", "C3"]);
+  });
+
+  it("não lê o cabeçalho nem o que está abaixo da última linha", () => {
+    expect(linhasDaTabela([texto("Cód.", 5, 2), texto("Total", 5, 70)], TABELA)).toEqual([]);
   });
 });

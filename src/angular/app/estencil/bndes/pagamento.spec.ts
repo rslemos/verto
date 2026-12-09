@@ -37,6 +37,17 @@ describe("EstencilPagamentoBndes", () => {
     expect(extraido?.cabecalho.dataPagamento?.texto).toMatch(/^\d\d\.\d\d\.\d{4}$/);
   });
 
+  it.skipIf(contracheques.length === 0).each(contracheques)("extrai as rubricas da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido?.rubricas.length).toBeGreaterThan(0);
+    for (const rubrica of extraido?.rubricas ?? []) {
+      expect(rubrica.codigo).toBeDefined();
+      expect(rubrica.descricao).toBeDefined();
+      // toda rubrica é provento ou desconto, nunca os dois
+      expect([rubrica.proventos, rubrica.descontos].filter(valor => valor !== undefined)).toHaveLength(1);
+    }
+  });
+
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {
     expect(await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`))).toBeUndefined();
   });
