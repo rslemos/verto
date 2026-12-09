@@ -116,4 +116,5 @@ Entre commits da branch, código ainda sem uso é tolerável se a distância at�
 - Sem comentários óbvios — só o "porquê" não-óbvio.
 - Sem `console.log` em código de produção (scripts de PoC são exceção).
 - scripts em `scripts/` não fazem parte da aplicação (às vezes são PoCs de desenvolvimento; mas provavelmente vão sumir antes do merge).
+- Reatividade e assincronia, nesta ordem de preferência: signals (e derivados: `computed`, `input`, `model`…) antes de tudo; Observable que emite um valor só vira Promise; Promise com `async`/`await`, não `.then`.
 - Português nos nomes de domínio (variáveis de negócio, comentários), inglês nas estruturas técnicas — siga o que já existe no arquivo.
