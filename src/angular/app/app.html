@@ -13,7 +13,9 @@
           <app-estencil-zero-form [(observacao)]="observacao"/>
         }
         @case ("pagamento-bndes") {
-          <app-estencil-pagamento-bndes-form [extraido]="e.extraido" [(tipo)]="tipoDePagamento"/>
+          @defer (on immediate) {
+            <app-estencil-pagamento-bndes-form [extraido]="e.extraido" [(tipo)]="tipoDePagamento"/>
+          }
         }
       }
     </app-confirmation>
