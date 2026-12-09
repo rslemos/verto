@@ -23,3 +23,30 @@ export function fracaoDeRotulos(textos: readonly Texto[], rotulos: readonly Rotu
   const achados = rotulos.filter(r => naCaixa(textos, r.caixa).some(t => t.texto === r.texto));
   return achados.length / rotulos.length;
 }
+
+/**
+ * O valor de um campo com o rótulo em cima: os textos da caixa abaixo da linha do rótulo, juntos num só. A linha do
+ * rótulo é a primeira da caixa, esteja ou não escrita como o esperado.
+ */
+export function abaixoDoRotulo(textos: readonly Texto[], rotulo: Rotulo): Texto | undefined {
+  const [primeiro, ...resto] = [...naCaixa(textos, rotulo.caixa)].sort((a, b) => a.y - b.y);
+  if (!primeiro) return undefined;
+  return junta(resto.filter(t => t.y >= primeiro.y + primeiro.altura / 2));
+}
+
+function junta(textos: readonly Texto[]): Texto | undefined {
+  const [primeiro, ...resto] = [...textos].sort((a, b) => a.y - b.y || a.x - b.x);
+  if (!primeiro) return undefined;
+  return resto.reduce((junto, t) => {
+    const x = Math.min(junto.x, t.x);
+    const y = Math.min(junto.y, t.y);
+    return {
+      texto: `${junto.texto} ${t.texto}`,
+      pagina: junto.pagina,
+      x,
+      y,
+      largura: Math.max(junto.x + junto.largura, t.x + t.largura) - x,
+      altura: Math.max(junto.y + junto.altura, t.y + t.altura) - y,
+    };
+  }, primeiro);
+}

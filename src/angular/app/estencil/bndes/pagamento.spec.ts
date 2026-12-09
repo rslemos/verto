@@ -27,6 +27,16 @@ describe("EstencilPagamentoBndes", () => {
     expect(extraido?.confianca).toBeGreaterThan(0);
   });
 
+  it.skipIf(contracheques.length === 0).each(contracheques)("extrai todo o cabeçalho da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido).toBeDefined();
+    const vazios = Object.entries(extraido?.cabecalho ?? {}).filter(([, valor]) => !valor?.texto).map(([campo]) => campo);
+    expect(vazios).toEqual([]);
+    // a ofuscação troca os dígitos, mas não o formato
+    expect(extraido?.cabecalho.competencia?.texto).toMatch(/^\d\d\.\d\d\.\d{4}$/);
+    expect(extraido?.cabecalho.dataPagamento?.texto).toMatch(/^\d\d\.\d\d\.\d{4}$/);
+  });
+
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {
     expect(await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`))).toBeUndefined();
   });

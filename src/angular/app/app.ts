@@ -5,6 +5,7 @@ import { Arquivos } from "./arquivos";
 import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
+import { EstencilPagamentoBndesForm } from "./estencil/bndes/pagamento-form";
 import type { Extraido } from "./estencil/pipeline";
 import { extrai } from "./estencil/pipeline";
 import { EstencilZeroForm } from "./estencil/zero-form";
@@ -26,7 +27,7 @@ function badge(extraido: Extraido): string {
 }
 
 @Component({
-  imports: [Confirmation, DropZone, EstencilZeroForm, OfuscacaoForm],
+  imports: [Confirmation, DropZone, EstencilPagamentoBndesForm, EstencilZeroForm, OfuscacaoForm],
   selector: "app-root",
   templateUrl: "./app.html",
 })

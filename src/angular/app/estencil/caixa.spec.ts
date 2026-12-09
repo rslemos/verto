@@ -2,6 +2,7 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import type { Texto } from "../pdf/pdf";
+import { abaixoDoRotulo } from "./caixa";
 import { fracaoDeRotulos } from "./caixa";
 
 function texto(texto: string, x: number, y: number): Texto {
@@ -28,5 +29,30 @@ describe("fracaoDeRotulos", () => {
 
   it("conta o texto que sai da caixa mas tem o centro dentro", () => {
     expect(fracaoDeRotulos([texto("Nome", 90, 45), texto("Total", 10, 110)], ROTULOS)).toBe(1);
+  });
+});
+
+describe("abaixoDoRotulo", () => {
+  const NOME = { texto: "Nome", caixa: [0, 0, 200, 30] } as const;
+
+  it("dá o texto da linha abaixo do rótulo", () => {
+    expect(abaixoDoRotulo([texto("Nome", 5, 2), texto("Fulano", 5, 15)], NOME)?.texto).toBe("Fulano");
+  });
+
+  it("dá o valor mesmo quando o rótulo está escrito de outro jeito", () => {
+    expect(abaixoDoRotulo([texto("Nmoe", 5, 2), texto("Fulano", 5, 15)], NOME)?.texto).toBe("Fulano");
+  });
+
+  it("junta numa caixa só os pedaços do valor, na ordem de leitura", () => {
+    const valor = abaixoDoRotulo([texto("Nome", 5, 2), texto("Silva", 60, 15), texto("Fulano", 5, 15)], NOME);
+    expect(valor).toEqual({ texto: "Fulano Silva", pagina: 1, x: 5, y: 15, largura: 75, altura: 10 });
+  });
+
+  it("não dá valor quando só há o rótulo", () => {
+    expect(abaixoDoRotulo([texto("Nome", 5, 2)], NOME)).toBeUndefined();
+  });
+
+  it("não dá valor de uma caixa vazia", () => {
+    expect(abaixoDoRotulo([texto("Fulano", 5, 115)], NOME)).toBeUndefined();
   });
 });
