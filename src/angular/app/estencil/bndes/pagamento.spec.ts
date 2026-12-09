@@ -30,17 +30,17 @@ describe("EstencilPagamentoBndes", () => {
   it.skipIf(contracheques.length === 0).each(contracheques)("extrai todo o cabeçalho da amostra %s", async amostra => {
     const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
     expect(extraido).toBeDefined();
-    const vazios = Object.entries(extraido?.cabecalho ?? {}).filter(([, valor]) => !valor?.texto).map(([campo]) => campo);
+    const vazios = Object.entries(extraido?.fisico.cabecalho ?? {}).filter(([, valor]) => !valor?.texto).map(([campo]) => campo);
     expect(vazios).toEqual([]);
     // a ofuscação troca os dígitos, mas não o formato
-    expect(extraido?.cabecalho.competencia?.texto).toMatch(/^\d\d\.\d\d\.\d{4}$/);
-    expect(extraido?.cabecalho.dataPagamento?.texto).toMatch(/^\d\d\.\d\d\.\d{4}$/);
+    expect(extraido?.fisico.cabecalho.competencia?.texto).toMatch(/^\d\d\.\d\d\.\d{4}$/);
+    expect(extraido?.fisico.cabecalho.dataPagamento?.texto).toMatch(/^\d\d\.\d\d\.\d{4}$/);
   });
 
   it.skipIf(contracheques.length === 0).each(contracheques)("extrai as rubricas da amostra %s", async amostra => {
     const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
-    expect(extraido?.rubricas.length).toBeGreaterThan(0);
-    for (const rubrica of extraido?.rubricas ?? []) {
+    expect(extraido?.fisico.rubricas.length).toBeGreaterThan(0);
+    for (const rubrica of extraido?.fisico.rubricas ?? []) {
       expect(rubrica.codigo).toBeDefined();
       expect(rubrica.descricao).toBeDefined();
       // toda rubrica é provento ou desconto, nunca os dois
@@ -52,17 +52,27 @@ describe("EstencilPagamentoBndes", () => {
     await using documento = new DocumentoAberto(new File([await readFile(`${AMOSTRAS}/${amostra}`)], amostra));
     const paginas = (await documento.comoPdf())?.paginas ?? 0;
     const extraido = await new EstencilPagamentoBndes().tentaExtrair(documento);
-    const paginasDasRubricas = new Set(extraido?.rubricas.map(rubrica => rubrica.codigo?.pagina));
+    const paginasDasRubricas = new Set(extraido?.fisico.rubricas.map(rubrica => rubrica.codigo?.pagina));
     expect([...paginasDasRubricas]).toEqual(Array.from({ length: paginas }, (_, i) => i + 1));
   });
 
   it.skipIf(contracheques.length === 0).each(contracheques)("extrai totais, previsões e bases da amostra %s", async amostra => {
     const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
     expect(extraido).toBeDefined();
-    const valores = { ...extraido?.totais, ...extraido?.previsoes, ...extraido?.bases };
+    const valores = { ...extraido?.fisico.totais, ...extraido?.fisico.previsoes, ...extraido?.fisico.bases };
     expect(Object.keys(valores)).toHaveLength(11);
     // a ofuscação troca os dígitos, mas não o formato
     for (const [campo, valor] of Object.entries(valores)) expect(valor?.texto, campo).toMatch(/^\d{1,3}(\.\d{3})*,\d\d$/);
+  });
+
+  it.skipIf(contracheques.length === 0).each(contracheques)("resume a amostra %s seguindo o físico pelo mesmo caminho", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido).toBeDefined();
+    expect(extraido?.resumo.cabecalho.nome).toBe(extraido?.fisico.cabecalho.nome?.texto);
+    expect(extraido?.resumo.rubricas).toHaveLength(extraido?.fisico.rubricas.length ?? -1);
+    extraido?.fisico.rubricas.forEach((rubrica, i) => {
+      expect(extraido.resumo.rubricas[i]?.proventos).toBe(rubrica.proventos?.texto ?? null);
+    });
   });
 
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {

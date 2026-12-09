@@ -11,6 +11,8 @@ import type { TabelaFixa } from "../caixa";
 import type { Documento } from "../documento";
 import type { DadosExtraidos } from "../estencil";
 import type { Estencil } from "../estencil";
+import { resumo } from "../resumo";
+import type { Resumo } from "../resumo";
 
 /** Cada campo do cabeçalho, como lido: o texto e onde ele está no PDF. */
 export interface Cabecalho {
@@ -66,13 +68,19 @@ export interface Bases {
   readonly fapes: Texto | undefined;
 }
 
-export interface DadosExtraidosPagamentoBndes extends DadosExtraidos {
-  readonly estencilId: "pagamento-bndes";
+/** O contracheque como lido: cada valor com o texto e onde ele está no PDF. */
+export interface Fisico {
   readonly cabecalho: Cabecalho;
   readonly rubricas: readonly Rubrica[];
   readonly totais: Totais;
   readonly previsoes: Previsoes;
   readonly bases: Bases;
+}
+
+export interface DadosExtraidosPagamentoBndes extends DadosExtraidos {
+  readonly estencilId: "pagamento-bndes";
+  readonly resumo: Resumo<Fisico>;
+  readonly fisico: Fisico;
 }
 
 // todos com o rótulo em cima; Competência e Data Pagamento são do pdf2xlsx.py, os outros das linhas da página
@@ -160,9 +168,7 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
     if (confianca < CONFIANCA_MINIMA) return undefined;
     const paginas = [textos];
     for (let pagina = 2; pagina <= pdf.paginas; pagina++) paginas.push(await pdf.textos(pagina));
-    return {
-      estencilId: "pagamento-bndes",
-      confianca,
+    const fisico: Fisico = {
       cabecalho: mapeia(CABECALHO, rotulo => abaixoDoRotulo(textos, rotulo)),
       // a tabela continua de uma página para a outra
       rubricas: paginas.flatMap(textosDaPagina => linhasDaTabela(textosDaPagina, RUBRICAS)),
@@ -170,5 +176,6 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
       previsoes: mapeia(PREVISOES, rotulo => abaixoDoRotulo(textos, rotulo)),
       bases: mapeia(BASES, rotulo => abaixoDoRotulo(textos, rotulo)),
     };
+    return { estencilId: "pagamento-bndes", confianca, resumo: resumo(fisico), fisico };
   }
 }
