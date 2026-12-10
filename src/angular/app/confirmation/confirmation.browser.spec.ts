@@ -1,0 +1,70 @@
+import { Component } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import { page } from "vitest/browser";
+import { Confirmation } from "./confirmation";
+
+// como o app usa a confirmação: com o formulário do estêncil projetado dentro
+@Component({
+  imports: [Confirmation],
+  template: `
+    <app-confirmation [file]="file" badge="Pagamento BNDES" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
+      <p>formulário do estêncil</p>
+    </app-confirmation>
+  `,
+})
+class Hospedeiro {
+  file = new File(["%PDF-1.7"], "contracheque.pdf", { type: "application/pdf" });
+  confirmou = false;
+  cancelou = false;
+}
+
+function monta(file?: File) {
+  const fixture = TestBed.createComponent(Hospedeiro);
+  if (file) fixture.componentInstance.file = file;
+  fixture.detectChanges();
+  return { hospedeiro: fixture.componentInstance, tela: page.elementLocator(fixture.nativeElement) };
+}
+
+describe("Confirmation", () => {
+  it("mostra o nome, o tamanho e o tipo do arquivo, e o estêncil que o reconheceu", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByText("contracheque.pdf")).toBeVisible();
+    await expect.element(tela.getByText("8 bytes")).toBeVisible();
+    await expect.element(tela.getByText("application/pdf")).toBeVisible();
+    await expect.element(tela.getByText("Pagamento BNDES")).toBeVisible();
+  });
+
+  it("diz quando o tipo do arquivo é desconhecido", async () => {
+    const { tela } = monta(new File(["x"], "sem-extensao"));
+
+    await expect.element(tela.getByText("tipo desconhecido")).toBeVisible();
+  });
+
+  it("mostra o formulário do estêncil", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByText("formulário do estêncil")).toBeVisible();
+  });
+
+  it("avisa quando quem importa confirma", async () => {
+    const { hospedeiro, tela } = monta();
+
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    expect(hospedeiro.confirmou).toBe(true);
+    expect(hospedeiro.cancelou).toBe(false);
+  });
+
+  it("avisa quando quem importa cancela", async () => {
+    const { hospedeiro, tela } = monta();
+
+    await tela.getByRole("button", { name: "Cancelar" }).click();
+
+    expect(hospedeiro.cancelou).toBe(true);
+    expect(hospedeiro.confirmou).toBe(false);
+  });
+});

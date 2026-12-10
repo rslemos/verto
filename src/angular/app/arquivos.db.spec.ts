@@ -6,42 +6,10 @@ import { it } from "vitest";
 import type { DbRow } from "../../electron/api";
 import type { Postgres } from "../../electron/postgres";
 import { postgresDeTeste } from "../../testing/banco";
+import { CONTRACHEQUE } from "../../testing/contracheque";
 import { Arquivos } from "./arquivos";
-import type { DadosExtraidosPagamentoBndes } from "./estencil/bndes/pagamento";
-import type { Fisico } from "./estencil/bndes/pagamento";
-import { resumo } from "./estencil/resumo";
-import type { Texto } from "./pdf/pdf";
 
 const JANELA = 1;
-
-function texto(texto: string): Texto {
-  return { texto, pagina: 1, x: 10, y: 20, largura: 30, altura: 9 };
-}
-
-// um contracheque inventado, com o mínimo que o estêncil extrairia
-const FISICO: Fisico = {
-  cabecalho: {
-    empresa: undefined, cnpj: undefined, pagina: undefined, predio: undefined, lotacao: undefined, plano: undefined,
-    matricula: undefined, nome: texto("Fulano de Tal"), cargo: undefined, funcao: undefined, admissao: undefined,
-    dependentesIr: undefined, banco: undefined, agencia: undefined, conta: undefined, competencia: texto("01.03.2026"),
-    dataPagamento: texto("20.03.2026"),
-  },
-  rubricas: [
-    { codigo: texto("Q001"), descricao: texto("Salário"), retro: undefined, quantidade: undefined,
-      proventos: texto("1.000,00"), descontos: undefined },
-  ],
-  totais: { proventos: texto("1.000,00"), descontos: undefined },
-  previsoes: { proximoAdiantamento: undefined, remuneracaoContratual: undefined, fgtsADepositar: undefined,
-    pagamentoLiquido: texto("1.000,00") },
-  bases: { ir: undefined, inss: undefined, fgts: undefined, associacoes: undefined, fapes: undefined },
-};
-
-const EXTRAIDO: DadosExtraidosPagamentoBndes = {
-  estencilId: "pagamento-bndes",
-  confianca: 1,
-  resumo: resumo(FISICO),
-  fisico: FISICO,
-};
 
 describe("Arquivos", () => {
   let postgres: Postgres;
@@ -84,24 +52,24 @@ describe("Arquivos", () => {
   });
 
   it("grava o arquivo, o tipo e o extraído do pagamento do BNDES", async () => {
-    await arquivos.salvaEstencilPagamentoBndes(new File(["x"], "contracheque.pdf"), EXTRAIDO, "mensal");
+    await arquivos.salvaEstencilPagamentoBndes(new File(["x"], "contracheque.pdf"), CONTRACHEQUE, "mensal");
 
     expect(await consulta("SELECT nome, estencil FROM arquivo")).toEqual([
       { nome: "contracheque.pdf", estencil: "pagamento-bndes" },
     ]);
     const [linha] = await consulta("SELECT tipo, json_extraido FROM estencil_pagamento_bndes");
     expect(linha?.["tipo"]).toBe("mensal");
-    expect(JSON.parse(String(linha?.["json_extraido"]))).toEqual(JSON.parse(JSON.stringify(EXTRAIDO)));
+    expect(JSON.parse(String(linha?.["json_extraido"]))).toEqual(JSON.parse(JSON.stringify(CONTRACHEQUE)));
   });
 
   it("grava o pagamento sem tipo quando ninguém o informa", async () => {
-    await arquivos.salvaEstencilPagamentoBndes(new File(["x"], "contracheque.pdf"), EXTRAIDO, undefined);
+    await arquivos.salvaEstencilPagamentoBndes(new File(["x"], "contracheque.pdf"), CONTRACHEQUE, undefined);
 
     expect(await consulta("SELECT tipo FROM estencil_pagamento_bndes")).toEqual([{ tipo: null }]);
   });
 
   it("recusa um tipo de pagamento que não existe", async () => {
-    await arquivos.salvaEstencilPagamentoBndes(new File(["x"], "contracheque.pdf"), EXTRAIDO, undefined);
+    await arquivos.salvaEstencilPagamentoBndes(new File(["x"], "contracheque.pdf"), CONTRACHEQUE, undefined);
 
     await expect(consulta("UPDATE estencil_pagamento_bndes SET tipo = 'bonus'")).rejects.toThrow();
   });
