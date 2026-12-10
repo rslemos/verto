@@ -118,7 +118,32 @@
                   "outputDir": "reports/tests"
                 }
               ]
+            ],
+            "exclude": [
+              "**/*.browser.spec.ts"
             ]
+          },
+          "configurations": {
+            "browser": {
+              "runnerConfig": "vitest-browser.config.mts",
+              "browsers": [
+                "chromiumHeadless"
+              ],
+              "browserViewport": "1920x1080",
+              "include": [
+                "**/*.browser.spec.ts"
+              ],
+              "exclude": [],
+              "reporters": [
+                "default",
+                [
+                  "html",
+                  {
+                    "outputDir": "reports/tests-browser"
+                  }
+                ]
+              ]
+            }
           }
         }
       }

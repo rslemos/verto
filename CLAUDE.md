@@ -58,10 +58,10 @@ Cada commit deve ser **completo e mínimo**: o repositório compila e os testes 
 
 ## Testes
 
-Vitest pelo builder de testes do Angular (`ng test`), em jsdom.
+Vitest pelo builder de testes do Angular (`ng test`): em jsdom, e os testes de componente num Chromium de verdade.
 
-- `npm test` roda todos os testes uma vez; `npm run test:watch` roda de novo a cada mudança; `npm run test:report` abre o relatório HTML da última execução.
-- O tipo do teste vai no sufixo, conforme o que ele precisa para rodar: `x.spec.ts` não precisa de nada externo (`npm run test:unit`); `x.db.spec.ts` precisa de PostgreSQL (`npm run test:db`).
+- `npm test` roda todos os testes uma vez; `npm run test:watch` roda de novo a cada mudança; `npm run test:report` abre o relatório HTML da última execução (`npm run test:report:browser`, o dos testes de componente).
+- O tipo do teste vai no sufixo, conforme o que ele precisa para rodar: `x.spec.ts` não precisa de nada externo (`npm run test:unit`); `x.db.spec.ts` precisa de PostgreSQL (`npm run test:db`); `x.browser.spec.ts` precisa de navegador (`npm run test:browser`).
 - O teste fica ao lado do código: `x.spec.ts` junto de `x.ts`.
 - Nome de teste em português, descrevendo o comportamento observável, não a implementação (`"desfaz a transação e relança o erro quando o trabalho falha"`).
 - Imports explícitos de `vitest` (`describe`, `it`, `expect`…), sem globais.
@@ -75,6 +75,15 @@ Rodam contra PostgreSQL de verdade, sem simular o banco. `postgresDeTeste()` (em
 - Teste que passa apaga o seu banco; teste que falha o deixa para investigação, com o nome na mensagem de erro.
 - Cada execução começa apagando as sobras da anterior.
 - Só bancos `verto_test_*` podem ser apagados pelos testes.
+
+### Testes de componente
+
+Toda tela que nasceu de uma issue ou de um caso de uso planejado tem teste de componente.
+
+- Rodam no Chromium do Playwright, sem janela, numa tela 1920×1080. O navegador é baixado uma vez por máquina: `npx playwright install chromium`.
+- O teste monta um hospedeiro que usa o componente como a aplicação usa, e confere o que aparece e o que o componente entrega a quem o usa.
+- Elementos são achados pelo papel acessível ou pelo texto (`getByRole`, `getByText`), nunca pela estrutura HTML; cliques e teclado são de verdade; `expect.element` espera o elemento, sem `sleep`.
+- Teste que falha deixa um screenshot da tela em `.vitest/`, fora do git.
 
 ## Banco de dados
 
