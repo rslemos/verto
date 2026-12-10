@@ -43,6 +43,14 @@ Cada stencil:
 
 Dados extraídos são intermediários (vida curta, armazenados como JSON). Os dados líquidos (normalizados, perenes) vão para tabelas próprias.
 
+## Issues
+
+A issue é a memória que passa de uma sessão para a outra: quem começa a trabalhar nela lê o corpo e os comentários (`gh issue view N --comments`).
+
+- Ideia nova vira issue de alto nível com o rótulo `wip`: a ideia e as decisões já tomadas, sem detalhes de implementação.
+- Ao pegar uma issue `wip`, discute-se e planeja-se; o plano vai para o corpo da issue, e só então ela perde o `wip` (não no merge).
+- Detalhe que muda no caminho vai editando o corpo; decisão que fecha outros caminhos vai como comentário, para ficar na história.
+
 ## Fluxo de desenvolvimento Git
 
 - Cada issue tem sua própria branch: `issue-N` ou `issue-N-slug-curto`.
