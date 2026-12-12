@@ -63,9 +63,14 @@ function larguraCid(w: PDFArray | undefined): Map<number, number> {
   return larguras;
 }
 
-function monta(bytesPorCodigo: 1 | 2, caracteres: Map<number, string>, largura: (codigo: number) => number): Fonte {
+function monta(
+  bytesPorCodigo: 1 | 2,
+  caracteres: Map<number, string>,
+  largura: (codigo: number) => number,
+  trocaveis: Map<number, string> = caracteres,
+): Fonte {
   const porFaixa = new Map<Faixa, number[]>();
-  for (const [codigo, caractere] of caracteres) {
+  for (const [codigo, caractere] of trocaveis) {
     const faixa = faixaDe(caractere);
     if (faixa) porFaixa.set(faixa, [...(porFaixa.get(faixa) ?? []), codigo]);
   }
@@ -91,14 +96,32 @@ function type0(dict: PDFDict): Fonte {
   return monta(2, leToUnicode(cmap), cid => larguras.get(cid) ?? padrao);
 }
 
-/** Fonte simples sem ToUnicode: nas codificações padrão, dígitos e letras ASCII têm o próprio código. */
-function caracteresAscii(): Map<number, string> {
-  const caracteres = new Map<number, string>();
-  for (let codigo = 0x30; codigo <= 0x7a; codigo++) {
-    const c = String.fromCharCode(codigo);
-    if (faixaDe(c)) caracteres.set(codigo, c);
-  }
-  return caracteres;
+// O que cada codificação nomeada põe em cada código (PDF 32000-1, anexo D), no nome que o TextDecoder conhece.
+const DECODIFICADORES: Readonly<Partial<Record<string, string>>> = {
+  "/WinAnsiEncoding": "windows-1252",
+  "/MacRomanEncoding": "macintosh",
+};
+
+/**
+ * Fonte simples sem ToUnicode: o caractere vem da codificação nomeada. Nas outras (a padrão, a embutida), só dígitos e
+ * letras ASCII têm o próprio código.
+ */
+function caracteresDaCodificacao(codificacao: string | undefined): Map<number, string> {
+  const decodificador = codificacao === undefined ? undefined : DECODIFICADORES[codificacao];
+  const codigos = Array.from({ length: 0x100 }, (_, codigo) => codigo);
+  if (decodificador === undefined)
+    return ascii(new Map(codigos.map(codigo => [codigo, String.fromCharCode(codigo)])));
+  // codificações de um byte: o n-ésimo caractere é o do código n
+  const texto = new TextDecoder(decodificador).decode(Uint8Array.from(codigos));
+  return new Map(codigos.map(codigo => [codigo, texto.charAt(codigo)]));
+}
+
+/**
+ * Só letras e dígitos ASCII entram no sorteio: com os acentos da codificação inteira (ÿ, š, ð…), mais da metade das
+ * letras sorteadas sairia acentuada.
+ */
+function ascii(caracteres: Map<number, string>): Map<number, string> {
+  return new Map([...caracteres].filter(([, c]) => /^[0-9A-Za-z]$/.test(c)));
 }
 
 function simples(dict: PDFDict): Fonte {
@@ -113,8 +136,10 @@ function simples(dict: PDFDict): Fonte {
   const larguras = numeros(widths);
   const descritor = dict.lookupMaybe(nome("FontDescriptor"), PDFDict);
   const faltando = descritor ? numero(descritor, "MissingWidth", 0) : 0;
-  const caracteres = cmap === undefined ? caracteresAscii() : leToUnicode(cmap);
-  return monta(1, caracteres, codigo => larguras[codigo - primeiro] ?? faltando);
+  const largura = (codigo: number) => larguras[codigo - primeiro] ?? faltando;
+  if (cmap !== undefined) return monta(1, leToUnicode(cmap), largura);
+  const caracteres = caracteresDaCodificacao(dict.lookupMaybe(nome("Encoding"), PDFName)?.asString());
+  return monta(1, caracteres, largura, ascii(caracteres));
 }
 
 export function leFonte(dict: PDFDict): Fonte {

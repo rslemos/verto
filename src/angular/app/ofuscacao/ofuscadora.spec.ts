@@ -386,3 +386,42 @@ describe("Ofuscadora, no texto das páginas", () => {
     await expect(ofuscado(doc)).rejects.toThrow(FonteNaoSuportada);
   });
 });
+
+/** Uma página com a fonte simples WinAnsi sem ToUnicode (como a Helvetica dos contracheques), todas as letras de 0,5. */
+async function pdfComWinAnsi(conteudo: string): Promise<PDFDocument> {
+  const doc = await PDFDocument.create();
+  const pagina = doc.addPage();
+  const fonte = doc.context.register(doc.context.obj({
+    Type: "Font", Subtype: "Type1", BaseFont: "Helvetica", Encoding: "WinAnsiEncoding",
+    FirstChar: 0, Widths: Array<number>(256).fill(500),
+  }));
+  pagina.node.set(PDFName.of("Resources"), doc.context.obj({ Font: { F1: fonte } }));
+  pagina.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(conteudo)));
+  return doc;
+}
+
+/** O texto das strings do conteúdo, um caractere WinAnsi por byte. */
+function textoWinAnsi(doc: PDFDocument): string {
+  const bytes = tokeniza(Uint8Array.from(conteudo(doc), c => c.charCodeAt(0))).flatMap(t => t.tipo === "string" ? [...t.bytes] : []);
+  return new TextDecoder("windows-1252").decode(Uint8Array.from(bytes));
+}
+
+describe("Ofuscadora, fonte simples sem ToUnicode", () => {
+  it("deixa como está a palavra acentuada da whitelist", async () => {
+    const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (Período: Crédito) Tj ET");
+
+    const resultado = await ofuscado(doc, new Set(["período", "crédito"]));
+
+    expect(textoWinAnsi(resultado)).toBe("Período: Crédito");
+  });
+
+  it("embaralha a palavra acentuada inteira, trocando os acentos por letras sem acento", async () => {
+    for (let vez = 0; vez < 20; vez++) {
+      const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (Período DESCRIÇÃO) Tj ET");
+
+      const resultado = await ofuscado(doc, new Set(["per", "odo", "descri", "o"]));
+
+      expect(textoWinAnsi(resultado)).toMatch(/^[A-Z][a-z]{6} [A-Z]{9}$/);
+    }
+  });
+});
