@@ -24,6 +24,12 @@ const FISICO: Fisico = {
   ],
   totais: { proventos: texto("3.000,00"), descontos: texto("400,00") },
   valorLiquido: texto("2.600,00"),
+  recibo: {
+    empresa: texto("Empresa Inventada S.A."), matricula: texto("0000123"), lotacao: texto("Departamento Fictício"),
+    dataComunicacao: texto("02.01.2026"), nome: texto("Fulano de Tal"), periodoAquisitivo: texto("01.03.2024 a 28.02.2025"),
+    periodosConcedidos: texto("02.02.2026 a 21.02.2026"),
+    situacao: texto("Recibo de quitação de férias registrado eletronicamente pelo empregado em 05.01.2026"),
+  },
 };
 
 /** Um comprovante de férias inventado, como o estêncil de férias do BNDES o extrairia. */

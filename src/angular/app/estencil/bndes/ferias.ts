@@ -47,12 +47,26 @@ export interface Totais {
   readonly descontos: Texto | undefined;
 }
 
+/** O recibo de quitação, embaixo do comprovante: repete parte do cabeçalho e diz se o recibo já foi dado. */
+export interface Recibo {
+  readonly empresa: Texto | undefined;
+  readonly matricula: Texto | undefined;
+  readonly lotacao: Texto | undefined;
+  readonly dataComunicacao: Texto | undefined;
+  readonly nome: Texto | undefined;
+  readonly periodoAquisitivo: Texto | undefined;
+  readonly periodosConcedidos: Texto | undefined;
+  /** A frase do recibo: "pendente", ou "registrado eletronicamente pelo empregado em" uma data. */
+  readonly situacao: Texto | undefined;
+}
+
 /** O comprovante de férias como lido: cada valor com o texto e onde ele está no PDF. */
 export interface Fisico {
   readonly cabecalho: Cabecalho;
   readonly rubricas: readonly Rubrica[];
   readonly totais: Totais;
   readonly valorLiquido: Texto | undefined;
+  readonly recibo: Recibo;
 }
 
 export interface DadosExtraidosFeriasBndes extends DadosExtraidos {
@@ -110,6 +124,24 @@ const TOTAIS: { readonly [C in keyof Totais]: Caixa } = {
 const VALOR_LIQUIDO: Rotulo = { texto: "Valor Liquido", caixa: [28, 584, 323, 615] };
 const VALOR_LIQUIDO_SEM_ROTULO: Caixa = [323, 584, 539, 615];
 
+// o recibo é das amostras: o pdf2xlsx.py não o lia
+
+// o nome da empresa, sem rótulo, abre o recibo
+const EMPRESA_DO_RECIBO: Caixa = [28, 655, 539, 680];
+
+const QUITACAO: Rotulo = { texto: "QUITAÇÃO DE FÉRIAS", caixa: [28, 682, 539, 705] };
+
+const RECIBO: { readonly [C in Exclude<keyof Recibo, "empresa" | "situacao">]: Rotulo } = {
+  matricula: { texto: "Matricula", caixa: [28, 705, 199, 733] },
+  lotacao: { texto: "Lotação", caixa: [199, 705, 368, 733] },
+  dataComunicacao: { texto: "Data da Comunicação", caixa: [368, 705, 539, 733] },
+  nome: { texto: "Nome", caixa: [28, 733, 539, 758] },
+  periodoAquisitivo: { texto: "Período Aquisitivo", caixa: [28, 758, 199, 782] },
+  periodosConcedidos: { texto: PERIODOS_CONCEDIDOS, caixa: [199, 758, 539, 782] },
+};
+
+const SITUACAO_DO_RECIBO: Caixa = [28, 782, 539, 800];
+
 const ROTULOS: readonly Rotulo[] = [
   { texto: "Comunicação e Comprovante de Férias", caixa: [150, 36, 450, 60] },
   ...Object.values(CABECALHO),
@@ -117,13 +149,8 @@ const ROTULOS: readonly Rotulo[] = [
   ...rotulosDaTabela(RUBRICAS),
   TOTAL,
   VALOR_LIQUIDO,
-  { texto: "QUITAÇÃO DE FÉRIAS", caixa: [28, 682, 539, 705] },
-  { texto: "Matricula", caixa: [28, 705, 199, 733] },
-  { texto: "Lotação", caixa: [199, 705, 368, 733] },
-  { texto: "Data da Comunicação", caixa: [368, 705, 539, 733] },
-  { texto: "Nome", caixa: [28, 733, 539, 758] },
-  { texto: "Período Aquisitivo", caixa: [28, 758, 199, 782] },
-  { texto: PERIODOS_CONCEDIDOS, caixa: [199, 758, 539, 782] },
+  QUITACAO,
+  ...Object.values(RECIBO),
 ];
 
 // abaixo disso, coincidência: um PDF qualquer com "Total" no lugar certo não é comprovante de férias
@@ -144,6 +171,11 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes> 
       rubricas: linhasDaTabela(textos, RUBRICAS),
       totais: mapeia(TOTAIS, caixa => semRotulo(textos, caixa)),
       valorLiquido: semRotulo(textos, VALOR_LIQUIDO_SEM_ROTULO),
+      recibo: {
+        empresa: semRotulo(textos, EMPRESA_DO_RECIBO),
+        ...mapeia(RECIBO, rotulo => abaixoDoRotulo(textos, rotulo)),
+        situacao: semRotulo(textos, SITUACAO_DO_RECIBO),
+      },
     };
     return { estencilId: "ferias-bndes", confianca, resumo: resumo(fisico), fisico };
   }

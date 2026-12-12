@@ -4,6 +4,7 @@ import { PDFDocument } from "pdf-lib";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
+import type { Texto } from "../../pdf/pdf";
 import { DocumentoAberto } from "../documento";
 import { EstencilFeriasBndes } from "./ferias";
 
@@ -17,6 +18,16 @@ const outros = amostras.filter(f => !f.startsWith(DESTE_ESTENCIL));
 
 const DATA = /^\d\d\.\d\d\.\d{4}$/;
 const PERIODO = /^\d\d\.\d\d\.\d{4} a \d\d\.\d\d\.\d{4}$/;
+
+// os comprovantes antigos trazem os períodos em branco: ou vêm os dois, ou nenhum
+function confereOsPeriodos(aquisitivo: Texto | undefined, concedidos: Texto | undefined): void {
+  if (aquisitivo === undefined) {
+    expect(concedidos).toBeUndefined();
+  } else {
+    expect(aquisitivo.texto).toMatch(PERIODO);
+    expect(concedidos?.texto).toMatch(PERIODO);
+  }
+}
 
 async function tentaExtrair(bytes: Uint8Array) {
   await using documento = new DocumentoAberto(new File([new Uint8Array(bytes)], "ferias.pdf"));
@@ -40,13 +51,7 @@ describe("EstencilFeriasBndes", () => {
     // a ofuscação troca os dígitos, mas não o formato
     expect(extraido?.fisico.cabecalho.dataEmissao?.texto).toMatch(DATA);
     expect(extraido?.fisico.cabecalho.dataCredito?.texto).toMatch(DATA);
-    // os comprovantes antigos trazem os períodos em branco: ou vêm os dois, ou nenhum
-    if (periodoAquisitivo === undefined) {
-      expect(periodosConcedidos).toBeUndefined();
-    } else {
-      expect(periodoAquisitivo.texto).toMatch(PERIODO);
-      expect(periodosConcedidos?.texto).toMatch(PERIODO);
-    }
+    confereOsPeriodos(periodoAquisitivo, periodosConcedidos);
   });
 
   it.skipIf(comprovantes.length === 0).each(comprovantes)("extrai as rubricas da amostra %s", async amostra => {
@@ -67,6 +72,19 @@ describe("EstencilFeriasBndes", () => {
     expect(Object.keys(valores)).toHaveLength(3);
     // a ofuscação troca os dígitos, mas não o formato
     for (const [campo, valor] of Object.entries(valores)) expect(valor?.texto, campo).toMatch(/^\d{1,3}(\.\d{3})*,\d\d$/);
+  });
+
+  it.skipIf(comprovantes.length === 0).each(comprovantes)("extrai o recibo de quitação da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido).toBeDefined();
+    const { periodoAquisitivo, periodosConcedidos, ...resto } = extraido?.fisico.recibo ?? {};
+    const vazios = Object.entries(resto).filter(([, valor]) => !valor?.texto).map(([campo]) => campo);
+    expect(vazios).toEqual([]);
+    expect(extraido?.fisico.recibo.empresa?.texto).toBe(extraido?.fisico.cabecalho.empresa?.texto);
+    expect(extraido?.fisico.recibo.dataComunicacao?.texto).toMatch(DATA);
+    expect(extraido?.fisico.recibo.situacao?.texto)
+      .toMatch(/^Recibo de quitação de férias (pendente|registrado eletronicamente pelo empregado em \d\d\.\d\d\.\d{4})$/);
+    confereOsPeriodos(periodoAquisitivo, periodosConcedidos);
   });
 
   it.skipIf(comprovantes.length === 0).each(comprovantes)("resume a amostra %s seguindo o físico pelo mesmo caminho", async amostra => {
