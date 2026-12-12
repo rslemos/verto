@@ -49,6 +49,36 @@ describe("EstencilFeriasBndes", () => {
     }
   });
 
+  it.skipIf(comprovantes.length === 0).each(comprovantes)("extrai as rubricas da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido?.fisico.rubricas.length).toBeGreaterThan(0);
+    for (const rubrica of extraido?.fisico.rubricas ?? []) {
+      expect(rubrica.codigo).toBeDefined();
+      expect(rubrica.descricao).toBeDefined();
+      // toda rubrica é provento ou desconto, nunca os dois
+      expect([rubrica.proventos, rubrica.descontos].filter(valor => valor !== undefined)).toHaveLength(1);
+    }
+  });
+
+  it.skipIf(comprovantes.length === 0).each(comprovantes)("extrai os totais e o valor líquido da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido).toBeDefined();
+    const valores = { ...extraido?.fisico.totais, valorLiquido: extraido?.fisico.valorLiquido };
+    expect(Object.keys(valores)).toHaveLength(3);
+    // a ofuscação troca os dígitos, mas não o formato
+    for (const [campo, valor] of Object.entries(valores)) expect(valor?.texto, campo).toMatch(/^\d{1,3}(\.\d{3})*,\d\d$/);
+  });
+
+  it.skipIf(comprovantes.length === 0).each(comprovantes)("resume a amostra %s seguindo o físico pelo mesmo caminho", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido).toBeDefined();
+    expect(extraido?.resumo.cabecalho.nome).toBe(extraido?.fisico.cabecalho.nome?.texto);
+    expect(extraido?.resumo.rubricas).toHaveLength(extraido?.fisico.rubricas.length ?? -1);
+    extraido?.fisico.rubricas.forEach((rubrica, i) => {
+      expect(extraido.resumo.rubricas[i]?.proventos).toBe(rubrica.proventos?.texto ?? null);
+    });
+  });
+
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {
     expect(await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`))).toBeUndefined();
   });

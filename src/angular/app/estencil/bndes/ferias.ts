@@ -1,9 +1,12 @@
 import type { Texto } from "../../pdf/pdf";
 import { mapeia } from "../../util/objeto";
 import { abaixoDoRotulo } from "../caixa";
+import type { Caixa } from "../caixa";
 import { fracaoDeRotulos } from "../caixa";
+import { linhasDaTabela } from "../caixa";
 import type { Rotulo } from "../caixa";
 import { rotulosDaTabela } from "../caixa";
+import { semRotulo } from "../caixa";
 import type { TabelaFixa } from "../caixa";
 import type { Documento } from "../documento";
 import type { DadosExtraidos } from "../estencil";
@@ -29,9 +32,27 @@ export interface Cabecalho {
   readonly periodosConcedidos: Texto | undefined;
 }
 
+/** Uma linha da tabela de rubricas, como lida. */
+export interface Rubrica {
+  readonly codigo: Texto | undefined;
+  readonly descricao: Texto | undefined;
+  readonly quantidade: Texto | undefined;
+  readonly proventos: Texto | undefined;
+  readonly descontos: Texto | undefined;
+}
+
+/** Os totais da tabela de rubricas, na linha do "Total". */
+export interface Totais {
+  readonly proventos: Texto | undefined;
+  readonly descontos: Texto | undefined;
+}
+
 /** O comprovante de férias como lido: cada valor com o texto e onde ele está no PDF. */
 export interface Fisico {
   readonly cabecalho: Cabecalho;
+  readonly rubricas: readonly Rubrica[];
+  readonly totais: Totais;
+  readonly valorLiquido: Texto | undefined;
 }
 
 export interface DadosExtraidosFeriasBndes extends DadosExtraidos {
@@ -63,7 +84,7 @@ const CABECALHO: { readonly [C in keyof Cabecalho]: Rotulo } = {
 
 // a TabelaFerias do pdf2xlsx.py: as colunas são as larguras [67, 159, 69, 107, 107] acumuladas a partir de 28; as
 // linhas, [21, *[14.2] * 20, 24] a partir de 255 (cabeçalho, 20 linhas de dados, total)
-const RUBRICAS: TabelaFixa<"codigo" | "descricao" | "quantidade" | "proventos" | "descontos"> = {
+const RUBRICAS: TabelaFixa<keyof Rubrica> = {
   colunas: {
     codigo: { rotulo: "Cód.", x0: 28, x1: 95 },
     descricao: { rotulo: "Descrição", x0: 95, x1: 254 },
@@ -75,13 +96,27 @@ const RUBRICAS: TabelaFixa<"codigo" | "descricao" | "quantidade" | "proventos" |
   linhas: { topo: 276, altura: 14.2, quantidade: 20 },
 };
 
+// daqui para baixo, caixas do pdf2xlsx.py
+
+// a linha do total só tem o rótulo à esquerda; os valores, sem rótulo, são os totais
+const TOTAL: Rotulo = { texto: "Total", caixa: [28, 560, 323, 584] };
+
+const TOTAIS: { readonly [C in keyof Totais]: Caixa } = {
+  proventos: [323, 560, 430, 584],
+  descontos: [430, 560, 539, 584],
+};
+
+// o rótulo, à esquerda, sem acento no PDF; o valor, na coluna dos descontos
+const VALOR_LIQUIDO: Rotulo = { texto: "Valor Liquido", caixa: [28, 584, 323, 615] };
+const VALOR_LIQUIDO_SEM_ROTULO: Caixa = [323, 584, 539, 615];
+
 const ROTULOS: readonly Rotulo[] = [
   { texto: "Comunicação e Comprovante de Férias", caixa: [150, 36, 450, 60] },
   ...Object.values(CABECALHO),
   { texto: "COMPROVANTE DE PAGAMENTO / DESCONTOS", caixa: [28, 236, 539, 255] },
   ...rotulosDaTabela(RUBRICAS),
-  { texto: "Total", caixa: [28, 560, 323, 584] },
-  { texto: "Valor Liquido", caixa: [28, 584, 323, 615] },
+  TOTAL,
+  VALOR_LIQUIDO,
   { texto: "QUITAÇÃO DE FÉRIAS", caixa: [28, 682, 539, 705] },
   { texto: "Matricula", caixa: [28, 705, 199, 733] },
   { texto: "Lotação", caixa: [199, 705, 368, 733] },
@@ -106,6 +141,9 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes> 
     if (confianca < CONFIANCA_MINIMA) return undefined;
     const fisico: Fisico = {
       cabecalho: mapeia(CABECALHO, rotulo => abaixoDoRotulo(textos, rotulo)),
+      rubricas: linhasDaTabela(textos, RUBRICAS),
+      totais: mapeia(TOTAIS, caixa => semRotulo(textos, caixa)),
+      valorLiquido: semRotulo(textos, VALOR_LIQUIDO_SEM_ROTULO),
     };
     return { estencilId: "ferias-bndes", confianca, resumo: resumo(fisico), fisico };
   }

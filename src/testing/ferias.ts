@@ -7,7 +7,7 @@ function texto(texto: string): Texto {
   return { texto, pagina: 1, x: 10, y: 20, largura: 30, altura: 9 };
 }
 
-// inventado, com alguns campos que o estêncil não leu
+// inventado: um provento e um desconto, e alguns campos que o estêncil não leu
 const FISICO: Fisico = {
   cabecalho: {
     dataEmissao: texto("02.01.2026"), empresa: texto("Empresa Inventada S.A."), pagina: texto("1"),
@@ -16,6 +16,14 @@ const FISICO: Fisico = {
     conta: texto("98765-4"), dataCredito: texto("30.01.2026"), periodoAquisitivo: texto("01.03.2024 a 28.02.2025"),
     periodosConcedidos: texto("02.02.2026 a 21.02.2026"),
   },
+  rubricas: [
+    { codigo: texto("Q100"), descricao: texto("Férias"), quantidade: texto("20,00"), proventos: texto("3.000,00"),
+      descontos: undefined },
+    { codigo: texto("Q900"), descricao: texto("IRRF (férias)"), quantidade: undefined, proventos: undefined,
+      descontos: texto("400,00") },
+  ],
+  totais: { proventos: texto("3.000,00"), descontos: texto("400,00") },
+  valorLiquido: texto("2.600,00"),
 };
 
 /** Um comprovante de férias inventado, como o estêncil de férias do BNDES o extrairia. */
