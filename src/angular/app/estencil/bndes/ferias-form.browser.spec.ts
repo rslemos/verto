@@ -22,10 +22,43 @@ function monta() {
 }
 
 describe("EstencilFeriasBndesForm", () => {
-  it("mostra o JSON do extraído", async () => {
+  it("mostra a data do crédito e o valor líquido", async () => {
     const tela = monta();
 
+    await expect.element(tela.getByText("30.01.2026")).toBeVisible();
+    await expect.element(tela.getByText("2.600,00")).toBeVisible();
+  });
+
+  it("mostra uma linha por rubrica, com os totais no rodapé", async () => {
+    const tela = monta();
+
+    await expect.element(tela.getByRole("row", { name: "Q100 Férias 20,00 3.000,00" })).toBeVisible();
+    await expect.element(tela.getByRole("row", { name: "Q900 IRRF (férias) 400,00" })).toBeVisible();
+    await expect.element(tela.getByRole("row", { name: "Total 3.000,00 400,00" })).toBeVisible();
+  });
+
+  it("mostra férias, recibo de quitação, empregado, empresa e conta", async () => {
+    const tela = monta();
+
+    await expect.element(tela.getByRole("heading", { name: "Férias" })).toBeVisible();
+    await expect.element(tela.getByRole("heading", { name: "Recibo de quitação" })).toBeVisible();
+    await expect.element(tela.getByRole("heading", { name: "Empregado" })).toBeVisible();
+    await expect.element(tela.getByRole("heading", { name: "Empresa e conta" })).toBeVisible();
+    await expect.element(tela.getByText("02.02.2026 a 21.02.2026")).toBeVisible();
+    await expect.element(tela.getByText(/registrado eletronicamente pelo empregado em 05\.01\.2026/)).toBeVisible();
+    await expect.element(tela.getByText("Fulano de Tal")).toBeVisible();
+    await expect.element(tela.getByText("Empresa Inventada S.A.")).toBeVisible();
+  });
+
+  it("troca o comprovante pelo JSON do extraído, e volta", async () => {
+    const tela = monta();
+    const depuracao = tela.getByTitle("Ver JSON");
+
+    await depuracao.click();
     await expect.element(tela.getByText(/"fisico"/)).toBeVisible();
-    await expect.element(tela.getByText(/"Fulano de Tal"/)).toBeVisible();
+    await expect.element(tela.getByRole("table")).not.toBeInTheDocument();
+
+    await depuracao.click();
+    await expect.element(tela.getByRole("table")).toBeVisible();
   });
 });
