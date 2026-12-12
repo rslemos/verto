@@ -1,6 +1,7 @@
 import { Component } from "@angular/core";
 import { input } from "@angular/core";
 import type { Pdf } from "../pdf/pdf";
+import type { Texto } from "../pdf/pdf";
 import { VisualizadorPdf } from "../pdf/visualizador";
 
 /** O leiaute de um formulário de confirmação: o conteúdo de um lado e, se houver, o PDF do outro, meio a meio. */
@@ -12,7 +13,7 @@ import { VisualizadorPdf } from "../pdf/visualizador";
       <ng-content/>
     </div>
     @if (pdf(); as pdf) {
-      <app-visualizador-pdf [pdf]="pdf"/>
+      <app-visualizador-pdf [pdf]="pdf" [destaques]="destaques()"/>
     }
   `,
   styles: [`
@@ -43,4 +44,5 @@ import { VisualizadorPdf } from "../pdf/visualizador";
 export class LadoALado {
   /** Sem ele, o conteúdo ocupa tudo. */
   readonly pdf = input<Pdf>();
+  readonly destaques = input<readonly Texto[]>([]);
 }

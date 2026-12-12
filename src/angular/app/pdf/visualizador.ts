@@ -1,5 +1,7 @@
 import { afterNextRender } from "@angular/core";
+import { afterRenderEffect } from "@angular/core";
 import { Component } from "@angular/core";
+import { computed } from "@angular/core";
 import { DestroyRef } from "@angular/core";
 import { effect } from "@angular/core";
 import { ElementRef } from "@angular/core";
@@ -10,8 +12,10 @@ import { viewChild } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatIconButton } from "@angular/material/button";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFPageView } from "pdfjs-dist/web/pdf_viewer.mjs";
 import type { PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import type { Pdf } from "./pdf";
+import type { Texto } from "./pdf";
 
 /** O PDF desenhado página a página, com o texto selecionável, e uma barra para a escala. */
 @Component({
@@ -28,6 +32,10 @@ import type { Pdf } from "./pdf";
     <div class="area">
       <div #container class="container">
         <div class="pdfViewer"></div>
+        @for (r of retangulos(); track $index) {
+          <div class="destaque" [style.left.px]="r.left" [style.top.px]="r.top"
+            [style.width.px]="r.width" [style.height.px]="r.height"></div>
+        }
       </div>
     </div>
   `,
@@ -73,10 +81,21 @@ import type { Pdf } from "./pdf";
       inset: 0;
       overflow: auto;
     }
+
+    .destaque {
+      position: absolute;
+      z-index: 10;
+      pointer-events: none;
+      background-color: rgb(255 200 0 / .35);
+      outline: 2px solid rgb(230 160 0);
+      border-radius: 2px;
+    }
   `],
 })
 export class VisualizadorPdf {
   readonly pdf = input.required<Pdf>();
+  /** As regiões a destacar, nas medidas do `Texto`. */
+  readonly destaques = input<readonly Texto[]>([]);
 
   protected readonly escala = signal(100);
   protected readonly pagina = signal(1);
@@ -86,6 +105,28 @@ export class VisualizadorPdf {
 
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>("container");
 
+  // as páginas mudam de lugar e tamanho com a escala: a escala entra só para recalcular
+  protected readonly retangulos = computed(() => {
+    const viewer = this.viewer();
+    this.escala();
+    if (!viewer) return [];
+    return this.destaques().flatMap(t => {
+      // o pdfjs declara o getPageView sem tipos
+      const pagina: PDFPageView | undefined = viewer.getPageView(t.pagina - 1);
+      if (!pagina) return [];
+      const div = pagina.div;
+      // o viewport já leva a escala e a conversão de pontos para pixels de CSS
+      const escala = pagina.viewport.scale;
+      const borda = div.clientLeft;
+      return [{
+        left: div.offsetLeft + borda + t.x * escala,
+        top: div.offsetTop + borda + t.y * escala,
+        width: t.largura * escala,
+        height: t.altura * escala,
+      }];
+    });
+  });
+
   constructor() {
     const destroyRef = inject(DestroyRef);
     const desligado = new AbortController();
@@ -94,6 +135,10 @@ export class VisualizadorPdf {
       this.viewer()?.setDocument(null);
     });
     afterNextRender(() => this.cria(desligado.signal));
+    afterRenderEffect(() => {
+      if (this.retangulos().length === 0) return;
+      this.container().nativeElement.querySelector(".destaque")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
     effect(() => {
       const viewer = this.viewer();
       if (!viewer || !this.documentoPdfjs) return;

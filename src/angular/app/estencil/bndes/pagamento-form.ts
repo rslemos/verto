@@ -11,6 +11,7 @@ import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
 import { LadoALado } from "../../confirmation/lado-a-lado";
 import type { Pdf } from "../../pdf/pdf";
+import type { Texto } from "../../pdf/pdf";
 import type { Campo } from "./campo";
 import type { Bases } from "./pagamento";
 import type { Cabecalho } from "./pagamento";
@@ -60,7 +61,7 @@ const BASES: readonly Campo<Bases>[] = [
   imports: [JsonPipe, LadoALado, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect],
   template: `
     @let r = resumo();
-    <app-lado-a-lado [pdf]="pdf()">
+    <app-lado-a-lado [pdf]="pdf()" [destaques]="destaques()">
     <div class="comprovante">
     <section class="topo">
       <div class="destaque" [class.oculto]="depurando()">
@@ -100,7 +101,7 @@ const BASES: readonly Campo<Bases>[] = [
         </thead>
         <tbody>
           @for (rubrica of r.rubricas; track $index) {
-            <tr>
+            <tr (mouseenter)="destaca($index)" (mouseleave)="destaca(undefined)">
               <td class="codigo">{{ rubrica.codigo }}</td>
               <td>{{ rubrica.descricao }}</td>
               <td class="numero">{{ rubrica.retro }}</td>
@@ -175,9 +176,19 @@ export class EstencilPagamentoBndesForm {
   readonly tipo = model<TipoDePagamento | undefined>(undefined);
   protected readonly resumo = computed(() => this.extraido().resumo);
   protected readonly depurando = signal(false);
+  protected readonly destaques = signal<readonly Texto[]>([]);
   protected readonly tipos = TIPOS_DE_PAGAMENTO;
   protected readonly previsoes = PREVISOES;
   protected readonly bases = BASES;
   protected readonly empregado = EMPREGADO;
   protected readonly empresaEConta = EMPRESA_E_CONTA;
+
+  protected destaca(indice: number | undefined): void {
+    const rubrica = indice === undefined ? undefined : this.extraido().fisico.rubricas[indice];
+    const textos = rubrica
+      ? [rubrica.codigo, rubrica.descricao, rubrica.retro, rubrica.quantidade, rubrica.proventos, rubrica.descontos]
+        .filter((t): t is Texto => t !== undefined)
+      : [];
+    this.destaques.set(textos);
+  }
 }
