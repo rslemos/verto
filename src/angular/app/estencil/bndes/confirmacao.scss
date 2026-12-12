@@ -1,0 +1,115 @@
+// o leiaute comum às confirmações dos comprovantes do BNDES
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  font: var(--mat-sys-body-medium);
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+
+.destaque {
+  display: flex;
+  flex-direction: column;
+}
+
+.nome, dt, th, h3 {
+  color: var(--color-text-secondary);
+}
+
+.destaque .valor {
+  font: var(--mat-sys-headline-small);
+}
+
+// some sem tirar o lugar, para o que vem ao lado não pular
+.oculto {
+  visibility: hidden;
+}
+
+.depuracao {
+  filter: grayscale(1);
+  opacity: .5;
+}
+
+.depuracao.ligada {
+  filter: none;
+  opacity: 1;
+}
+
+pre {
+  margin: 0;
+  font-size: 12px;
+}
+
+.numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rubricas {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.rubricas th, .rubricas td {
+  padding: 6px 12px;
+  text-align: left;
+}
+
+.rubricas th.numero, .rubricas td.numero {
+  text-align: right;
+}
+
+.rubricas thead th {
+  font-weight: 600;
+  border-bottom: 2px solid var(--color-border);
+}
+
+.rubricas tbody tr:nth-child(even) {
+  background-color: var(--color-surface-header);
+}
+
+.rubricas tfoot th, .rubricas tfoot td {
+  font-weight: 600;
+  border-top: 2px solid var(--color-border);
+}
+
+.rubricas tfoot td {
+  color: var(--color-text);
+}
+
+.codigo {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.quadros {
+  display: grid;
+  // os números numa linha, os dados das pessoas na de baixo
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 32px;
+}
+
+h3 {
+  margin: 0 0 8px;
+  font: var(--mat-sys-title-small);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+dd {
+  margin: 0;
+}

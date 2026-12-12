@@ -7,6 +7,7 @@ import type { DbRow } from "../../electron/api";
 import type { Postgres } from "../../electron/postgres";
 import { postgresDeTeste } from "../../testing/banco";
 import { CONTRACHEQUE } from "../../testing/contracheque";
+import { FERIAS } from "../../testing/ferias";
 import { Arquivos } from "./arquivos";
 
 const JANELA = 1;
@@ -72,5 +73,15 @@ describe("Arquivos", () => {
     await arquivos.salvaEstencilPagamentoBndes(new File(["x"], "contracheque.pdf"), CONTRACHEQUE, undefined);
 
     await expect(consulta("UPDATE estencil_pagamento_bndes SET tipo = 'bonus'")).rejects.toThrow();
+  });
+
+  it("grava o arquivo e o extraído das férias do BNDES", async () => {
+    await arquivos.salvaEstencilFeriasBndes(new File(["x"], "ferias.pdf"), FERIAS);
+
+    expect(await consulta("SELECT nome, estencil FROM arquivo")).toEqual([
+      { nome: "ferias.pdf", estencil: "ferias-bndes" },
+    ]);
+    const [linha] = await consulta("SELECT json_extraido FROM estencil_ferias_bndes");
+    expect(JSON.parse(String(linha?.["json_extraido"]))).toEqual(JSON.parse(JSON.stringify(FERIAS)));
   });
 });

@@ -9,15 +9,13 @@ import { MatFormField } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
+import type { Campo } from "./campo";
 import type { Bases } from "./pagamento";
 import type { Cabecalho } from "./pagamento";
 import type { DadosExtraidosPagamentoBndes } from "./pagamento";
 import type { Previsoes } from "./pagamento";
 import { TIPOS_DE_PAGAMENTO } from "./tipo-pagamento";
 import type { TipoDePagamento } from "./tipo-pagamento";
-
-/** Um campo a mostrar: o nome amigável e a chave dele no resumo. */
-type Campo<T> = readonly [nome: string, chave: keyof T];
 
 // a página sai: ela muda de página para página e não diz nada do pagamento
 const EMPREGADO: readonly Campo<Cabecalho>[] = [
@@ -157,125 +155,11 @@ const BASES: readonly Campo<Bases>[] = [
       </section>
     }
   `,
+  styleUrl: "./confirmacao.scss",
   styles: [`
-    :host {
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-      width: 100%;
-      max-width: 960px;
-      margin: 0 auto;
-      font: var(--mat-sys-body-medium);
-    }
-
-    .topo {
-      display: flex;
-      align-items: center;
-      gap: 40px;
-    }
-
-    .destaque {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .nome, dt, th, h3 {
-      color: var(--color-text-secondary);
-    }
-
-    .destaque .valor {
-      font: var(--mat-sys-headline-small);
-    }
-
     mat-form-field {
       width: 260px;
       margin-left: auto;
-    }
-
-    // some sem tirar o lugar, para o select e o botão não pularem
-    .oculto {
-      visibility: hidden;
-    }
-
-    .depuracao {
-      filter: grayscale(1);
-      opacity: .5;
-    }
-
-    .depuracao.ligada {
-      filter: none;
-      opacity: 1;
-    }
-
-    pre {
-      margin: 0;
-      font-size: 12px;
-    }
-
-    .numero {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    .rubricas {
-      border-collapse: collapse;
-      width: 100%;
-    }
-
-    .rubricas th, .rubricas td {
-      padding: 6px 12px;
-      text-align: left;
-    }
-
-    .rubricas th.numero, .rubricas td.numero {
-      text-align: right;
-    }
-
-    .rubricas thead th {
-      font-weight: 600;
-      border-bottom: 2px solid var(--color-border);
-    }
-
-    .rubricas tbody tr:nth-child(even) {
-      background-color: var(--color-surface-header);
-    }
-
-    .rubricas tfoot th, .rubricas tfoot td {
-      font-weight: 600;
-      border-top: 2px solid var(--color-border);
-    }
-
-    .rubricas tfoot td {
-      color: var(--color-text);
-    }
-
-    .codigo {
-      color: var(--color-text-secondary);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .quadros {
-      display: grid;
-      // os números numa linha, os dados das pessoas na de baixo
-      grid-template-columns: 1fr 1fr;
-      gap: 16px 32px;
-    }
-
-    h3 {
-      margin: 0 0 8px;
-      font: var(--mat-sys-title-small);
-    }
-
-    dl {
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      gap: 4px 16px;
-      margin: 0;
-    }
-
-    dd {
-      margin: 0;
     }
   `],
 })

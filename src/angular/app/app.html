@@ -17,6 +17,11 @@
             <app-estencil-pagamento-bndes-form [extraido]="e.extraido" [(tipo)]="tipoDePagamento"/>
           }
         }
+        @case ("ferias-bndes") {
+          @defer (on immediate) {
+            <app-estencil-ferias-bndes-form [extraido]="e.extraido"/>
+          }
+        }
       }
     </app-confirmation>
   }

@@ -5,6 +5,7 @@ import { Arquivos } from "./arquivos";
 import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
+import { EstencilFeriasBndesForm } from "./estencil/bndes/ferias-form";
 import { EstencilPagamentoBndesForm } from "./estencil/bndes/pagamento-form";
 import type { TipoDePagamento } from "./estencil/bndes/tipo-pagamento";
 import type { Extraido } from "./estencil/pipeline";
@@ -24,11 +25,12 @@ function badge(extraido: Extraido): string {
   switch (extraido.estencilId) {
     case "zero": return "Não reconhecido";
     case "pagamento-bndes": return "Pagamento BNDES";
+    case "ferias-bndes": return "Férias BNDES";
   }
 }
 
 @Component({
-  imports: [Confirmation, DropZone, EstencilPagamentoBndesForm, EstencilZeroForm, OfuscacaoForm],
+  imports: [Confirmation, DropZone, EstencilFeriasBndesForm, EstencilPagamentoBndesForm, EstencilZeroForm, OfuscacaoForm],
   selector: "app-root",
   templateUrl: "./app.html",
 })
@@ -71,6 +73,9 @@ export class App {
           break;
         case "pagamento-bndes":
           await this.arquivos.salvaEstencilPagamentoBndes(file, extraido, this.tipoDePagamento());
+          break;
+        case "ferias-bndes":
+          await this.arquivos.salvaEstencilFeriasBndes(file, extraido);
           break;
       }
       this.estado.set({ etapa: "drop" });

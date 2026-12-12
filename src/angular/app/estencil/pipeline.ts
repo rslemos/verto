@@ -1,3 +1,4 @@
+import { EstencilFeriasBndes } from "./bndes/ferias";
 import { EstencilPagamentoBndes } from "./bndes/pagamento";
 import { DocumentoAberto } from "./documento";
 import type { Estencil } from "./estencil";
@@ -8,6 +9,7 @@ import { EstencilZero } from "./zero";
 const ESTENCEIS = [
   new EstencilZero(),
   new EstencilPagamentoBndes(),
+  new EstencilFeriasBndes(),
 ] as const satisfies readonly Estencil[];
 
 /** O extraído de um estêncil, tirado do que o `tentaExtrair` dele devolve. */
