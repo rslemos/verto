@@ -5,6 +5,7 @@ import { output } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatChip } from "@angular/material/chips";
 import { MatChipSet } from "@angular/material/chips";
+import type { Badge } from "./badge";
 import { formatSize } from "./format-size";
 
 @Component({
@@ -20,7 +21,12 @@ import { formatSize } from "./format-size";
         </div>
       </div>
       <mat-chip-set>
-        <mat-chip><span class="dot"></span>{{ badge() }}</mat-chip>
+        <mat-chip>
+          @if (icone(); as i) {
+            <img class="icone" [src]="i.icone" [alt]="i.alt"/>
+          }
+          {{ badge().texto }}
+        </mat-chip>
       </mat-chip-set>
     </header>
 
@@ -85,13 +91,10 @@ import { formatSize } from "./format-size";
       min-width: 0;
     }
 
-    .dot {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      margin-right: 6px;
-      border-radius: 50%;
-      background-color: var(--color-text-muted);
+    .icone {
+      height: 18px;
+      margin-right: 8px;
+      vertical-align: middle;
     }
 
     footer {
@@ -105,9 +108,13 @@ import { formatSize } from "./format-size";
 })
 export class Confirmation {
   readonly file = input.required<File>();
-  readonly badge = input.required<string>();
+  readonly badge = input.required<Badge>();
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
 
   protected readonly size = computed(() => formatSize(this.file().size));
+  protected readonly icone = computed(() => {
+    const badge = this.badge();
+    return "icone" in badge ? badge : undefined;
+  });
 }
