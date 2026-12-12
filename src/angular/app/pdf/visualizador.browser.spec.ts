@@ -1,0 +1,96 @@
+import { Component } from "@angular/core";
+import { signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { PDFDocument } from "pdf-lib";
+import { afterEach } from "vitest";
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import { page } from "vitest/browser";
+import { abre } from "./pdf";
+import type { Pdf } from "./pdf";
+import { VisualizadorPdf } from "./visualizador";
+
+async function pdfDeDuasPaginas(): Promise<Pdf> {
+  const doc = await PDFDocument.create();
+  doc.addPage().drawText("primeira página", { x: 50, y: 700 });
+  doc.addPage().drawText("segunda página", { x: 50, y: 700 });
+  const pdf = await abre(await doc.save());
+  if (!pdf) throw new Error("o pdf-lib não gerou um PDF");
+  return pdf;
+}
+
+// como a confirmação usa o visualizador: numa coluna de altura definida
+@Component({
+  imports: [VisualizadorPdf],
+  template: `
+    @if (pdf(); as pdf) {
+      <app-visualizador-pdf [pdf]="pdf" style="height: 800px; width: 600px"/>
+    }
+  `,
+})
+class Hospedeiro {
+  readonly pdf = signal<Pdf | undefined>(undefined);
+}
+
+const abertos: Pdf[] = [];
+
+afterEach(async () => {
+  await Promise.all(abertos.splice(0).map(pdf => pdf.fecha()));
+});
+
+async function monta() {
+  const pdf = await pdfDeDuasPaginas();
+  abertos.push(pdf);
+  const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentInstance.pdf.set(pdf);
+  fixture.detectChanges();
+  return page.elementLocator(fixture.nativeElement);
+}
+
+function escala(texto: string | null): number {
+  const numero = Number(texto?.replace("%", ""));
+  if (Number.isNaN(numero)) throw new Error(`escala ilegível: ${texto}`);
+  return numero;
+}
+
+describe("VisualizadorPdf", () => {
+  it("mostra o texto do PDF", async () => {
+    const tela = await monta();
+
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+  });
+
+  it("diz em que página se está e quantas o PDF tem", async () => {
+    const tela = await monta();
+
+    await expect.element(tela.getByText("Página 1 de 2")).toBeVisible();
+  });
+
+  it("aumenta e diminui a escala", async () => {
+    const tela = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const inicial = escala(atual.element().textContent);
+
+    await tela.getByRole("button", { name: "Aumentar" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(inicial);
+
+    await tela.getByRole("button", { name: "Diminuir" }).click();
+    await tela.getByRole("button", { name: "Diminuir" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(inicial);
+  });
+
+  it("volta a ajustar o PDF à largura", async () => {
+    const tela = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const ajustada = escala(atual.element().textContent);
+    await tela.getByRole("button", { name: "Aumentar" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(ajustada);
+
+    await tela.getByRole("button", { name: "Ajustar à largura" }).click();
+
+    await expect.poll(() => escala(atual.element().textContent)).toBe(ajustada);
+  });
+});
