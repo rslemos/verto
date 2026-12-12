@@ -2,6 +2,7 @@ import { Component } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
 import { Arquivos } from "./arquivos";
+import type { Badge } from "./confirmation/badge";
 import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
@@ -21,11 +22,13 @@ type Estado =
   | { readonly etapa: "confirmacao"; readonly file: File; readonly extraido: Extraido }
   | { readonly etapa: "ofuscacao"; readonly file: File; readonly ofuscadora: Ofuscadora };
 
-function badge(extraido: Extraido): string {
+const BNDES = { icone: "bndes.svg", alt: "BNDES" } as const;
+
+function badge(extraido: Extraido): Badge {
   switch (extraido.estencilId) {
-    case "zero": return "Não reconhecido";
-    case "pagamento-bndes": return "Pagamento BNDES";
-    case "ferias-bndes": return "Férias BNDES";
+    case "zero": return { texto: "Não reconhecido" };
+    case "pagamento-bndes": return { ...BNDES, texto: "Pagamento" };
+    case "ferias-bndes": return { ...BNDES, texto: "Férias" };
   }
 }
 

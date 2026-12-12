@@ -4,26 +4,29 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
+import type { Badge } from "./badge";
 import { Confirmation } from "./confirmation";
 
 // como o app usa a confirmação: com o formulário do estêncil projetado dentro
 @Component({
   imports: [Confirmation],
   template: `
-    <app-confirmation [file]="file" badge="Pagamento BNDES" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
+    <app-confirmation [file]="file" [badge]="badge" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
       <p>formulário do estêncil</p>
     </app-confirmation>
   `,
 })
 class Hospedeiro {
   file = new File(["%PDF-1.7"], "contracheque.pdf", { type: "application/pdf" });
+  badge: Badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
   confirmou = false;
   cancelou = false;
 }
 
-function monta(file?: File) {
+function monta({ file, badge }: { file?: File; badge?: Badge } = {}) {
   const fixture = TestBed.createComponent(Hospedeiro);
   if (file) fixture.componentInstance.file = file;
+  if (badge) fixture.componentInstance.badge = badge;
   fixture.detectChanges();
   return { hospedeiro: fixture.componentInstance, tela: page.elementLocator(fixture.nativeElement) };
 }
@@ -35,11 +38,24 @@ describe("Confirmation", () => {
     await expect.element(tela.getByText("contracheque.pdf")).toBeVisible();
     await expect.element(tela.getByText("8 bytes")).toBeVisible();
     await expect.element(tela.getByText("application/pdf")).toBeVisible();
-    await expect.element(tela.getByText("Pagamento BNDES")).toBeVisible();
+    await expect.element(tela.getByText("Pagamento")).toBeVisible();
+  });
+
+  it("mostra o ícone do estêncil com o seu texto alternativo", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByRole("img", { name: "BNDES" })).toBeVisible();
+  });
+
+  it("mostra só o texto quando o estêncil não tem ícone", async () => {
+    const { tela } = monta({ badge: { texto: "Não reconhecido" } });
+
+    await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
+    expect(tela.getByRole("img").query()).toBeNull();
   });
 
   it("diz quando o tipo do arquivo é desconhecido", async () => {
-    const { tela } = monta(new File(["x"], "sem-extensao"));
+    const { tela } = monta({ file: new File(["x"], "sem-extensao") });
 
     await expect.element(tela.getByText("tipo desconhecido")).toBeVisible();
   });
