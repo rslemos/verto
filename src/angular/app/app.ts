@@ -17,6 +17,7 @@ import { embaralhaNome } from "./ofuscacao/embaralha";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
 import type { Ofuscadora } from "./ofuscacao/ofuscadora";
 import { lePreservadas } from "./ofuscacao/preservadas";
+import type { Pdf } from "./pdf/pdf";
 
 type Estado =
   | { readonly etapa: "drop" }
@@ -25,6 +26,8 @@ type Estado =
     readonly file: File;
     /** Aberto enquanto a confirmação está na tela. */
     readonly documento: DocumentoAberto;
+    /** `undefined` se o arquivo não é PDF. */
+    readonly pdf: Pdf | undefined;
     readonly extraido: Extraido;
   }
   | { readonly etapa: "ofuscacao"; readonly file: File; readonly ofuscadora: Ofuscadora };
@@ -68,15 +71,17 @@ export class App {
     }
     const documento = new DocumentoAberto(file);
     let extraido: Extraido;
+    let pdf: Pdf | undefined;
     try {
       extraido = await extrai(documento);
+      pdf = await documento.comoPdf();
     } catch (erro) {
       await documento[Symbol.asyncDispose]();
       throw erro;
     }
     this.observacao.set("");
     this.tipoDePagamento.set(undefined);
-    this.estado.set({ etapa: "confirmacao", file, documento, extraido });
+    this.estado.set({ etapa: "confirmacao", file, documento, pdf, extraido });
   }
 
   protected async confirma(file: File, extraido: Extraido): Promise<void> {

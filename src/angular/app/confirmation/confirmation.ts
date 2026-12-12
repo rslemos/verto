@@ -78,13 +78,12 @@ import { formatSize } from "./format-size";
       color: var(--color-text-secondary);
     }
 
+    // o leiaute e a rolagem ficam com o formulário (LadoALado)
     main {
       flex: 1;
       min-height: 0;
       display: flex;
       flex-direction: column;
-      padding: 20px;
-      overflow: auto;
     }
 
     .metadata {

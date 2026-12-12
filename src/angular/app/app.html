@@ -10,16 +10,20 @@
       (cancelled)="cancela()" (confirmed)="confirma(e.file, e.extraido)">
       @switch (e.extraido.estencilId) {
         @case ("zero") {
-          <app-estencil-zero-form [(observacao)]="observacao"/>
+          <app-estencil-zero-form [(observacao)]="observacao" [pdf]="e.pdf"/>
         }
         @case ("pagamento-bndes") {
-          @defer (on immediate) {
-            <app-estencil-pagamento-bndes-form [extraido]="e.extraido" [(tipo)]="tipoDePagamento"/>
+          @if (e.pdf; as pdf) {
+            @defer (on immediate) {
+              <app-estencil-pagamento-bndes-form [extraido]="e.extraido" [pdf]="pdf" [(tipo)]="tipoDePagamento"/>
+            }
           }
         }
         @case ("ferias-bndes") {
-          @defer (on immediate) {
-            <app-estencil-ferias-bndes-form [extraido]="e.extraido"/>
+          @if (e.pdf; as pdf) {
+            @defer (on immediate) {
+              <app-estencil-ferias-bndes-form [extraido]="e.extraido" [pdf]="pdf"/>
+            }
           }
         }
       }

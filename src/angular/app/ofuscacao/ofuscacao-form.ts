@@ -4,11 +4,13 @@ import { MatFormField } from "@angular/material/form-field";
 import { MatHint } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
+import { LadoALado } from "../confirmation/lado-a-lado";
 
 @Component({
   selector: "app-ofuscacao-form",
-  imports: [MatFormField, MatHint, MatLabel, MatInput],
+  imports: [LadoALado, MatFormField, MatHint, MatLabel, MatInput],
   template: `
+    <app-lado-a-lado>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Palavras preservadas</mat-label>
       <textarea #campo matInput rows="8"
@@ -16,8 +18,15 @@ import { MatInput } from "@angular/material/input";
         (input)="preservadas.set(campo.value)"></textarea>
       <mat-hint>Separadas por espaço; sem diferença de maiúsculas, ignorando pontuação. Rótulos do documento, nunca dados.</mat-hint>
     </mat-form-field>
+    </app-lado-a-lado>
   `,
   styles: [`
+    :host {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+
     mat-form-field {
       width: 100%;
     }

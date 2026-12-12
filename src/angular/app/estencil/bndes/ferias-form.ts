@@ -4,6 +4,8 @@ import { computed } from "@angular/core";
 import { input } from "@angular/core";
 import { signal } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
+import { LadoALado } from "../../confirmation/lado-a-lado";
+import type { Pdf } from "../../pdf/pdf";
 import type { Campo } from "./campo";
 import type { Cabecalho } from "./ferias";
 import type { DadosExtraidosFeriasBndes } from "./ferias";
@@ -39,9 +41,11 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
 
 @Component({
   selector: "app-estencil-ferias-bndes-form",
-  imports: [JsonPipe, MatIconButton],
+  imports: [JsonPipe, LadoALado, MatIconButton],
   template: `
     @let r = resumo();
+    <app-lado-a-lado [pdf]="pdf()">
+    <div class="comprovante">
     <section class="topo">
       <div class="destaque" [class.oculto]="depurando()">
         <span class="nome">Data do crédito</span>
@@ -127,6 +131,8 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
         </div>
       </section>
     }
+    </div>
+    </app-lado-a-lado>
   `,
   styleUrl: "./confirmacao.scss",
   styles: [`
@@ -137,6 +143,7 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
 })
 export class EstencilFeriasBndesForm {
   readonly extraido = input.required<DadosExtraidosFeriasBndes>();
+  readonly pdf = input.required<Pdf>();
   protected readonly resumo = computed(() => this.extraido().resumo);
   protected readonly depurando = signal(false);
   protected readonly ferias = FERIAS;

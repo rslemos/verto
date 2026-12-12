@@ -1,5 +1,11 @@
 // o leiaute comum às confirmações dos comprovantes do BNDES
 :host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.comprovante {
   display: flex;
   flex-direction: column;
   gap: 24px;
