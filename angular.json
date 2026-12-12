@@ -59,7 +59,12 @@
               }
             ],
             "styles": [
-              "src/angular/styles.scss"
+              "src/angular/styles.scss",
+              {
+                "input": "node_modules/pdfjs-dist/web/pdf_viewer.css",
+                "bundleName": "pdf-viewer",
+                "inject": false
+              }
             ],
             "allowedCommonJsDependencies": [
               "pako"
