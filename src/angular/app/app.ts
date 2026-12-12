@@ -9,6 +9,7 @@ import { DropZone } from "./drop-zone/drop-zone";
 import { EstencilFeriasBndesForm } from "./estencil/bndes/ferias-form";
 import { EstencilPagamentoBndesForm } from "./estencil/bndes/pagamento-form";
 import type { TipoDePagamento } from "./estencil/bndes/tipo-pagamento";
+import { DocumentoAberto } from "./estencil/documento";
 import type { Extraido } from "./estencil/pipeline";
 import { extrai } from "./estencil/pipeline";
 import { EstencilZeroForm } from "./estencil/zero-form";
@@ -19,7 +20,13 @@ import { lePreservadas } from "./ofuscacao/preservadas";
 
 type Estado =
   | { readonly etapa: "drop" }
-  | { readonly etapa: "confirmacao"; readonly file: File; readonly extraido: Extraido }
+  | {
+    readonly etapa: "confirmacao";
+    readonly file: File;
+    /** Aberto enquanto a confirmação está na tela. */
+    readonly documento: DocumentoAberto;
+    readonly extraido: Extraido;
+  }
   | { readonly etapa: "ofuscacao"; readonly file: File; readonly ofuscadora: Ofuscadora };
 
 const BNDES = { icone: "bndes.svg", alt: "BNDES" } as const;
@@ -59,10 +66,17 @@ export class App {
       this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
       return;
     }
-    const extraido = await extrai(file);
+    const documento = new DocumentoAberto(file);
+    let extraido: Extraido;
+    try {
+      extraido = await extrai(documento);
+    } catch (erro) {
+      await documento[Symbol.asyncDispose]();
+      throw erro;
+    }
     this.observacao.set("");
     this.tipoDePagamento.set(undefined);
-    this.estado.set({ etapa: "confirmacao", file, extraido });
+    this.estado.set({ etapa: "confirmacao", file, documento, extraido });
   }
 
   protected async confirma(file: File, extraido: Extraido): Promise<void> {
@@ -81,7 +95,7 @@ export class App {
           await this.arquivos.salvaEstencilFeriasBndes(file, extraido);
           break;
       }
-      this.estado.set({ etapa: "drop" });
+      await this.volta();
     } finally {
       this.salvando = false;
     }
@@ -100,7 +114,14 @@ export class App {
     }
   }
 
-  protected cancela(): void {
+  protected async cancela(): Promise<void> {
+    await this.volta();
+  }
+
+  /** Volta à área de soltar, fechando o documento que a confirmação mantinha aberto. */
+  private async volta(): Promise<void> {
+    const estado = this.estado();
     this.estado.set({ etapa: "drop" });
+    if (estado.etapa === "confirmacao") await estado.documento[Symbol.asyncDispose]();
   }
 }
