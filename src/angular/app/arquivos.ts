@@ -2,6 +2,7 @@ import { Injectable } from "@angular/core";
 import { inject } from "@angular/core";
 import { Database } from "./database";
 import type { Queryable } from "./database";
+import type { DadosExtraidosFeriasBndes } from "./estencil/bndes/ferias";
 import type { DadosExtraidosPagamentoBndes } from "./estencil/bndes/pagamento";
 import type { TipoDePagamento } from "./estencil/bndes/tipo-pagamento";
 
@@ -29,6 +30,16 @@ export class Arquivos {
       await tx.execute(
         "INSERT INTO estencil_pagamento_bndes (arquivo_id, tipo, json_extraido) VALUES ($1, $2, $3)",
         [id, tipo ?? null, JSON.stringify(extraido)],
+      );
+    });
+  }
+
+  async salvaEstencilFeriasBndes(file: File, extraido: DadosExtraidosFeriasBndes): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const id = await this.salvaArquivo(tx, file, extraido.estencilId);
+      await tx.execute(
+        "INSERT INTO estencil_ferias_bndes (arquivo_id, json_extraido) VALUES ($1, $2)",
+        [id, JSON.stringify(extraido)],
       );
     });
   }

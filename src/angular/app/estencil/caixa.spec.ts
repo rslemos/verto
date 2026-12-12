@@ -31,6 +31,13 @@ describe("fracaoDeRotulos", () => {
     expect(fracaoDeRotulos([texto("nome", 10, 10), texto("Total:", 10, 110)], ROTULOS)).toBe(0);
   });
 
+  it("conta o rótulo escrito de qualquer um dos jeitos que ele aceita", () => {
+    const variantes = [{ texto: ["Período Concedido", "Período(s) Concedido(s)"], caixa: [0, 0, 100, 50] }] as const;
+    expect(fracaoDeRotulos([texto("Período Concedido", 10, 10)], variantes)).toBe(1);
+    expect(fracaoDeRotulos([texto("Período(s) Concedido(s)", 10, 10)], variantes)).toBe(1);
+    expect(fracaoDeRotulos([texto("Períodos Concedidos", 10, 10)], variantes)).toBe(0);
+  });
+
   it("conta o texto que sai da caixa mas tem o centro dentro", () => {
     expect(fracaoDeRotulos([texto("Nome", 90, 45), texto("Total", 10, 110)], ROTULOS)).toBe(1);
   });

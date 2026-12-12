@@ -4,9 +4,9 @@ import { mapeia } from "../util/objeto";
 /** Retângulo da página como no pdf2xlsx.py (pdfplumber): x0, topo, x1, base, em pontos a partir do canto de cima. */
 export type Caixa = readonly [x0: number, topo: number, x1: number, base: number];
 
-/** Um texto fixo do formulário e a caixa onde ele deve estar. */
+/** Um texto fixo do formulário e a caixa onde ele deve estar. Com mais de um texto, vale qualquer um deles. */
 export interface Rotulo {
-  readonly texto: string;
+  readonly texto: string | readonly string[];
   readonly caixa: Caixa;
 }
 
@@ -21,7 +21,7 @@ export function naCaixa(textos: readonly Texto[], [x0, topo, x1, base]: Caixa): 
 
 /** A fração dos rótulos que estão nas caixas deles. */
 export function fracaoDeRotulos(textos: readonly Texto[], rotulos: readonly Rotulo[]): number {
-  const achados = rotulos.filter(r => naCaixa(textos, r.caixa).some(t => t.texto === r.texto));
+  const achados = rotulos.filter(r => naCaixa(textos, r.caixa).some(t => [r.texto].flat().includes(t.texto)));
   return achados.length / rotulos.length;
 }
 

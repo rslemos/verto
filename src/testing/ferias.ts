@@ -1,0 +1,27 @@
+import type { DadosExtraidosFeriasBndes } from "../angular/app/estencil/bndes/ferias";
+import type { Fisico } from "../angular/app/estencil/bndes/ferias";
+import { resumo } from "../angular/app/estencil/resumo";
+import type { Texto } from "../angular/app/pdf/pdf";
+
+function texto(texto: string): Texto {
+  return { texto, pagina: 1, x: 10, y: 20, largura: 30, altura: 9 };
+}
+
+// inventado, com alguns campos que o estêncil não leu
+const FISICO: Fisico = {
+  cabecalho: {
+    dataEmissao: texto("02.01.2026"), empresa: texto("Empresa Inventada S.A."), pagina: texto("1"),
+    nome: texto("Fulano de Tal"), matricula: texto("0000123"), lotacao: texto("Departamento Fictício"),
+    cargo: texto("Analista"), plano: undefined, funcao: undefined, banco: texto("Banco Fictício S.A."),
+    conta: texto("98765-4"), dataCredito: texto("30.01.2026"), periodoAquisitivo: texto("01.03.2024 a 28.02.2025"),
+    periodosConcedidos: texto("02.02.2026 a 21.02.2026"),
+  },
+};
+
+/** Um comprovante de férias inventado, como o estêncil de férias do BNDES o extrairia. */
+export const FERIAS: DadosExtraidosFeriasBndes = {
+  estencilId: "ferias-bndes",
+  confianca: 1,
+  resumo: resumo(FISICO),
+  fisico: FISICO,
+};
