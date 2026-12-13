@@ -66,7 +66,7 @@ describe("Confirmation", () => {
     await expect.element(tela.getByText("formulário do estêncil")).toBeVisible();
   });
 
-  it("avisa quando quem importa confirma", async () => {
+  it("avisa quando o usuário confirma", async () => {
     const { hospedeiro, tela } = monta();
 
     await tela.getByRole("button", { name: "Confirmar" }).click();
@@ -75,7 +75,7 @@ describe("Confirmation", () => {
     expect(hospedeiro.cancelou).toBe(false);
   });
 
-  it("avisa quando quem importa cancela", async () => {
+  it("avisa quando o usuário cancela", async () => {
     const { hospedeiro, tela } = monta();
 
     await tela.getByRole("button", { name: "Cancelar" }).click();

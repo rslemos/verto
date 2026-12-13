@@ -1,4 +1,4 @@
-/** O tipo do pagamento, que o contracheque não informa: quem importa é que diz, se quiser. */
+/** O tipo do pagamento, que o contracheque não informa: o usuário é que diz, se quiser. */
 export const TIPOS_DE_PAGAMENTO = [
   { valor: "mensal", descricao: "Mensal" },
   { valor: "adiantamento", descricao: "Adiantamento" },
