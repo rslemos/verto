@@ -42,7 +42,7 @@ function badge(extraido: Extraido): Badge {
 export class App {
   private readonly arquivos = inject(Arquivos);
   private readonly zero = new EstencilZero();
-  private readonly pipeline = new Pipeline<Extraido>(ESTENCEIS, this.zero);
+  private readonly pipeline = new Pipeline<Extraido>(inject(ESTENCEIS), this.zero);
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   protected readonly observacao = signal("");

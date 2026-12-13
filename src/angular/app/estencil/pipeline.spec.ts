@@ -59,7 +59,7 @@ describe("Pipeline", () => {
 
   it("deixa com o estêncil zero um arquivo que nenhum outro estêncil reconhece", async () => {
     const zero = TestBed.runInInjectionContext(() => new EstencilZero());
-    const extraido = await new Pipeline<Extraido>(ESTENCEIS, zero).extrai(arquivo);
+    const extraido = await new Pipeline<Extraido>(TestBed.inject(ESTENCEIS), zero).extrai(arquivo);
     expect(extraido.estencilId).toBe("zero");
   });
 });
