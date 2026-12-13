@@ -32,7 +32,7 @@
   @case ("ofuscacao") {
     <app-confirmation [file]="e.file" [badge]="{ texto: 'Ofuscação' }"
       (cancelled)="cancela()" (confirmed)="ofusca(e.file, e.ofuscadora)">
-      <app-ofuscacao-form [(preservadas)]="preservadas"/>
+      <app-ofuscacao-form [(preservadas)]="preservadas" [(areas)]="areas" [ofuscadora]="e.ofuscadora" [original]="e.original"/>
     </app-confirmation>
   }
 }

@@ -16,8 +16,8 @@ import { EstencilZeroForm } from "./estencil/zero-form";
 import { embaralhaNome } from "./ofuscacao/embaralha";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
 import type { Ofuscadora } from "./ofuscacao/ofuscadora";
-import { lePreservadas } from "./ofuscacao/preservadas";
 import type { Pdf } from "./pdf/pdf";
+import type { Retangulo } from "./pdf/visualizador";
 
 type Estado =
   | { readonly etapa: "drop" }
@@ -30,7 +30,14 @@ type Estado =
     readonly pdf: Pdf | undefined;
     readonly extraido: Extraido;
   }
-  | { readonly etapa: "ofuscacao"; readonly file: File; readonly ofuscadora: Ofuscadora };
+  | {
+    readonly etapa: "ofuscacao";
+    readonly file: File;
+    readonly ofuscadora: Ofuscadora;
+    /** Aberto enquanto a ofuscação está na tela. */
+    readonly documento: DocumentoAberto;
+    readonly original: Pdf | undefined;
+  };
 
 const BNDES = { icone: "bndes.svg", alt: "BNDES" } as const;
 
@@ -56,6 +63,7 @@ export class App {
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
   protected readonly preservadas = signal("");
+  protected readonly areas = signal<readonly Retangulo[]>([]);
   private salvando = false;
 
   protected readonly badge = badge;
@@ -66,7 +74,10 @@ export class App {
       this.preservadas.set("");
       // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
       const { Ofuscadora } = await import("./ofuscacao/ofuscadora");
-      this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
+      this.areas.set([]);
+      const documento = new DocumentoAberto(file);
+      const original = await documento.comoPdf();
+      this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file), documento, original });
       return;
     }
     const documento = new DocumentoAberto(file);
@@ -111,9 +122,9 @@ export class App {
     if (this.salvando) return;
     this.salvando = true;
     try {
-      ofuscadora.config = { preservadas: lePreservadas(this.preservadas()) };
+      // a configuração é do formulário, que a mantém em dia para a prévia
       baixa(await ofuscadora.resultadoOfuscado(), embaralhaNome(file.name));
-      this.estado.set({ etapa: "drop" });
+      await this.volta();
     } finally {
       this.salvando = false;
     }
@@ -127,6 +138,6 @@ export class App {
   private async volta(): Promise<void> {
     const estado = this.estado();
     this.estado.set({ etapa: "drop" });
-    if (estado.etapa === "confirmacao") await estado.documento[Symbol.asyncDispose]();
+    if (estado.etapa !== "drop") await estado.documento[Symbol.asyncDispose]();
   }
 }
