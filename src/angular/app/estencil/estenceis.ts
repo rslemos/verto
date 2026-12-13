@@ -4,14 +4,10 @@ import { EstencilPagamentoBndes } from "./bndes/pagamento";
 import type { Estencil } from "./estencil";
 
 // a fábrica roda no contexto de injeção, e assim cada estêncil pode injetar o que precisa (o banco, por exemplo)
-function estenceis() {
-  return [
+export const ESTENCEIS = new InjectionToken<readonly Estencil[]>("ESTENCEIS", {
+  providedIn: "root",
+  factory: () => [
     new EstencilPagamentoBndes(),
     new EstencilFeriasBndes(),
-  ] as const satisfies readonly Estencil[];
-}
-
-export const ESTENCEIS = new InjectionToken<ReturnType<typeof estenceis>>("ESTENCEIS", {
-  providedIn: "root",
-  factory: estenceis,
+  ],
 });
