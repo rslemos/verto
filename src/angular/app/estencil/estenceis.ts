@@ -1,12 +1,9 @@
 import { EstencilFeriasBndes } from "./bndes/ferias";
 import { EstencilPagamentoBndes } from "./bndes/pagamento";
 import type { Estencil } from "./estencil";
-import { EstencilZero } from "./zero";
+import type { EstencilZero } from "./zero";
 
-// no empate de confiança ganha quem vem primeiro: o EstencilZero, que aceita qualquer arquivo com confiança 0,
-// fica na frente para que só um estêncil com algum indício passe dele
 export const ESTENCEIS = [
-  new EstencilZero(),
   new EstencilPagamentoBndes(),
   new EstencilFeriasBndes(),
 ] as const satisfies readonly Estencil[];
@@ -14,5 +11,5 @@ export const ESTENCEIS = [
 /** O extraído de um estêncil, tirado do que o `tentaExtrair` dele devolve. */
 type ExtraidoDe<E extends Estencil> = NonNullable<Awaited<ReturnType<E["tentaExtrair"]>>>;
 
-/** Os extraídos de todos os estênceis da lista: entrar ou sair dela já muda este tipo. */
-export type Extraido = ExtraidoDe<(typeof ESTENCEIS)[number]>;
+/** Os extraídos de todos os estênceis da lista e do zero: entrar ou sair da lista já muda este tipo. */
+export type Extraido = ExtraidoDe<(typeof ESTENCEIS)[number] | EstencilZero>;

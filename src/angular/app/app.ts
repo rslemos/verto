@@ -12,6 +12,7 @@ import type { TipoDePagamento } from "./estencil/bndes/tipo-pagamento";
 import type { Extraido } from "./estencil/estenceis";
 import { ESTENCEIS } from "./estencil/estenceis";
 import { Pipeline } from "./estencil/pipeline";
+import { EstencilZero } from "./estencil/zero";
 import { EstencilZeroForm } from "./estencil/zero-form";
 import { embaralhaNome } from "./ofuscacao/embaralha";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
@@ -40,7 +41,7 @@ function badge(extraido: Extraido): Badge {
 })
 export class App {
   private readonly arquivos = inject(Arquivos);
-  private readonly pipeline = new Pipeline<Extraido>(ESTENCEIS);
+  private readonly pipeline = new Pipeline<Extraido>(ESTENCEIS, new EstencilZero());
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   protected readonly observacao = signal("");
