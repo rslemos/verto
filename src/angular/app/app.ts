@@ -6,8 +6,8 @@ import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
 import { EstencilFeriasBndesForm } from "./estencil/bndes/ferias-form";
+import type { ComplementoPagamentoBndes } from "./estencil/bndes/pagamento";
 import { EstencilPagamentoBndesForm } from "./estencil/bndes/pagamento-form";
-import type { TipoDePagamento } from "./estencil/bndes/tipo-pagamento";
 import type { Extraido } from "./estencil/estenceis";
 import { ESTENCEIS } from "./estencil/estenceis";
 import { Pipeline } from "./estencil/pipeline";
@@ -46,7 +46,7 @@ export class App {
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   protected readonly complementoZero = signal<ComplementoEstencilZero>({ observacao: "" });
-  protected readonly tipoDePagamento = signal<TipoDePagamento | undefined>(undefined);
+  protected readonly complementoPagamento = signal<ComplementoPagamentoBndes>({ tipo: undefined });
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
   protected readonly preservadas = signal("");
@@ -65,7 +65,7 @@ export class App {
     }
     const extraido = await this.pipeline.extrai(file);
     this.complementoZero.set({ observacao: "" });
-    this.tipoDePagamento.set(undefined);
+    this.complementoPagamento.set({ tipo: undefined });
     this.estado.set({ etapa: "confirmacao", file, extraido });
   }
 
@@ -81,7 +81,7 @@ export class App {
           await this.zero.salva(file, extraido, this.complementoZero());
           break;
         case "pagamento-bndes":
-          await pagamento.salva(file, extraido, { tipo: this.tipoDePagamento() });
+          await pagamento.salva(file, extraido, this.complementoPagamento());
           break;
         case "ferias-bndes":
           await ferias.salva(file, extraido, {});

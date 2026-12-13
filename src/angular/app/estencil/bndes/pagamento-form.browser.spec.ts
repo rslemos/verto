@@ -5,16 +5,16 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { CONTRACHEQUE } from "../../../../testing/contracheque";
+import type { ComplementoPagamentoBndes } from "./pagamento";
 import { EstencilPagamentoBndesForm } from "./pagamento-form";
-import type { TipoDePagamento } from "./tipo-pagamento";
 
 @Component({
   imports: [EstencilPagamentoBndesForm],
-  template: `<app-estencil-pagamento-bndes-form [extraido]="extraido" [(tipo)]="tipo"/>`,
+  template: `<app-estencil-pagamento-bndes-form [extraido]="extraido" [(complemento)]="complemento"/>`,
 })
 class Hospedeiro {
   readonly extraido = CONTRACHEQUE;
-  tipo: TipoDePagamento | undefined = undefined;
+  complemento: ComplementoPagamentoBndes = { tipo: undefined };
 }
 
 function monta() {
@@ -59,12 +59,12 @@ describe("EstencilPagamentoBndesForm", () => {
     await tipo.click();
     // a lista de opções abre fora do formulário, por cima da página
     await page.getByRole("option", { name: "Mensal" }).click();
-    expect(hospedeiro.tipo).toBe("mensal");
+    expect(hospedeiro.complemento).toEqual({ tipo: "mensal" });
     await expect.element(tela.getByRole("combobox", { name: "Tipo do pagamento" })).toHaveTextContent("Mensal");
 
     await tipo.click();
     await page.getByRole("option", { name: "—" }).click();
-    expect(hospedeiro.tipo).toBeUndefined();
+    expect(hospedeiro.complemento).toEqual({ tipo: undefined });
   });
 
   it("troca o contracheque pelo JSON do extraído, e volta", async () => {

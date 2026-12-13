@@ -14,7 +14,7 @@
         }
         @case ("pagamento-bndes") {
           @defer (on immediate) {
-            <app-estencil-pagamento-bndes-form [extraido]="e.extraido" [(tipo)]="tipoDePagamento"/>
+            <app-estencil-pagamento-bndes-form [extraido]="e.extraido" [(complemento)]="complementoPagamento"/>
           }
         }
         @case ("ferias-bndes") {
