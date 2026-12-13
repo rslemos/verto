@@ -10,7 +10,7 @@
       (cancelled)="cancela()" (confirmed)="confirma(e.file, e.extraido)">
       @switch (e.extraido.estencilId) {
         @case ("zero") {
-          <app-estencil-zero-form [(observacao)]="observacao"/>
+          <app-estencil-zero-form [(complemento)]="complementoZero"/>
         }
         @case ("pagamento-bndes") {
           @defer (on immediate) {

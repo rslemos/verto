@@ -3,6 +3,7 @@ import { model } from "@angular/core";
 import { MatFormField } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
+import type { ComplementoEstencilZero } from "./zero";
 
 @Component({
   selector: "app-estencil-zero-form",
@@ -11,8 +12,8 @@ import { MatInput } from "@angular/material/input";
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Observação</mat-label>
       <textarea #campo matInput rows="8"
-        [value]="observacao()"
-        (input)="observacao.set(campo.value)"></textarea>
+        [value]="complemento().observacao"
+        (input)="complemento.set({ observacao: campo.value })"></textarea>
     </mat-form-field>
   `,
   styles: [`
@@ -22,5 +23,5 @@ import { MatInput } from "@angular/material/input";
   `],
 })
 export class EstencilZeroForm {
-  readonly observacao = model("");
+  readonly complemento = model.required<ComplementoEstencilZero>();
 }
