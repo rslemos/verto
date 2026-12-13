@@ -20,9 +20,13 @@ class EstencilFalso implements Estencil {
     return this.confianca === undefined ? undefined : { estencilId: this.id, confianca: this.confianca };
   }
 
-  // o Pipeline nunca chama o complementoInicial nem o salva
+  // só para cumprir a interface Estencil: o teste do Pipeline não usa estes métodos
   complementoInicial(): object {
     return {};
+  }
+
+  async formulario(): Promise<never> {
+    throw new Error("o Pipeline não apresenta fichas");
   }
 
   async salva(): Promise<void> {}
@@ -38,6 +42,10 @@ class SubstitutoFalso implements Substituto {
 
   complementoInicial(): object {
     return {};
+  }
+
+  async formulario(): Promise<never> {
+    throw new Error("o Pipeline não apresenta fichas");
   }
 
   async salva(): Promise<void> {}

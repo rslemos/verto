@@ -28,6 +28,10 @@ export class EstencilZero implements Substituto<DadosExtraidosEstencilZero, Comp
     return { observacao: "" };
   }
 
+  async formulario() {
+    return (await import("./zero-form")).EstencilZeroForm;
+  }
+
   async salva(
     arquivo: File,
     extraido: DadosExtraidosEstencilZero,

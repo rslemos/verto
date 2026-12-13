@@ -194,6 +194,10 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
     return { tipo: undefined };
   }
 
+  async formulario() {
+    return (await import("./pagamento-form")).EstencilPagamentoBndesForm;
+  }
+
   async salva(
     arquivo: File,
     extraido: DadosExtraidosPagamentoBndes,

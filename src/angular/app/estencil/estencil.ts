@@ -1,5 +1,6 @@
-import type { InputSignal } from "@angular/core";
-import type { ModelSignal } from "@angular/core";
+import type { Signal } from "@angular/core";
+import type { Type } from "@angular/core";
+import type { WritableSignal } from "@angular/core";
 import type { Documento } from "./documento";
 
 export interface DadosExtraidos {
@@ -24,6 +25,8 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
   tentaExtrair(documento: Documento): Promise<D | undefined>;
   /** O complemento mostrado pelo form antes de o usuário mexer. */
   complementoInicial(): C;
+  /** Carrega o form do estêncil só quando ele é usado: o form não entra no pacote inicial do app. */
+  formulario(): Promise<Type<Formulario<D, C>>>;
   salva(arquivo: File, extraido: D, complemento: C): Promise<void>;
 }
 
@@ -33,8 +36,13 @@ export interface Substituto<D extends DadosExtraidos = DadosExtraidos, C extends
   tentaExtrair(documento: Documento): Promise<D>;
 }
 
-/** O contrato de todo form de estêncil: mostra o extraído e entrega o complemento editado pelo usuário. */
+/**
+ * O contrato de todo form de estêncil: mostra o extraído e entrega o complemento editado pelo usuário.
+ * No form, o extraido é um input, e o complemento é um model. O contrato usa Signal e WritableSignal por causa da
+ * lista de estênceis. Essa lista mistura estênceis com extraídos diferentes. Com InputSignal e ModelSignal, o
+ * TypeScript recusaria o form de um extraído específico no lugar do form de um extraído qualquer.
+ */
 export interface Formulario<D extends DadosExtraidos, C extends object> {
-  readonly extraido: InputSignal<D>;
-  readonly complemento: ModelSignal<C>;
+  readonly extraido: Signal<D>;
+  readonly complemento: WritableSignal<C>;
 }

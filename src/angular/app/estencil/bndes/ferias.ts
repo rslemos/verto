@@ -192,6 +192,10 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes, 
     return {};
   }
 
+  async formulario() {
+    return (await import("./ferias-form")).EstencilFeriasBndesForm;
+  }
+
   async salva(
     arquivo: File,
     extraido: DadosExtraidosFeriasBndes,
