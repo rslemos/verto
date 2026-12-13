@@ -9,8 +9,9 @@ import { DropZone } from "./drop-zone/drop-zone";
 import { EstencilFeriasBndesForm } from "./estencil/bndes/ferias-form";
 import { EstencilPagamentoBndesForm } from "./estencil/bndes/pagamento-form";
 import type { TipoDePagamento } from "./estencil/bndes/tipo-pagamento";
-import type { Extraido } from "./estencil/pipeline";
-import { extrai } from "./estencil/pipeline";
+import type { Extraido } from "./estencil/estenceis";
+import { ESTENCEIS } from "./estencil/estenceis";
+import { Pipeline } from "./estencil/pipeline";
 import { EstencilZeroForm } from "./estencil/zero-form";
 import { embaralhaNome } from "./ofuscacao/embaralha";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
@@ -39,6 +40,7 @@ function badge(extraido: Extraido): Badge {
 })
 export class App {
   private readonly arquivos = inject(Arquivos);
+  private readonly pipeline = new Pipeline<Extraido>(ESTENCEIS);
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   protected readonly observacao = signal("");
@@ -59,7 +61,7 @@ export class App {
       this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
       return;
     }
-    const extraido = await extrai(file);
+    const extraido = await this.pipeline.extrai(file);
     this.observacao.set("");
     this.tipoDePagamento.set(undefined);
     this.estado.set({ etapa: "confirmacao", file, extraido });
