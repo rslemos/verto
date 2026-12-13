@@ -4,14 +4,11 @@ import { signal } from "@angular/core";
 import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
-import { EstencilFeriasBndesForm } from "./estencil/bndes/ferias-form";
-import { EstencilPagamentoBndesForm } from "./estencil/bndes/pagamento-form";
-import type { Extraido } from "./estencil/estenceis";
+import { ApresentaFicha } from "./estencil/apresenta-ficha";
 import { ESTENCEIS } from "./estencil/estenceis";
-import type { Badge } from "./estencil/estencil";
+import type { Ficha } from "./estencil/ficha";
 import { Pipeline } from "./estencil/pipeline";
 import { EstencilZero } from "./estencil/zero";
-import { EstencilZeroForm } from "./estencil/zero-form";
 import { embaralhaNome } from "./ofuscacao/embaralha";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
 import type { Ofuscadora } from "./ofuscacao/ofuscadora";
@@ -19,38 +16,22 @@ import { lePreservadas } from "./ofuscacao/preservadas";
 
 type Estado =
   | { readonly etapa: "drop" }
-  | { readonly etapa: "confirmacao"; readonly file: File; readonly extraido: Extraido }
+  | { readonly etapa: "confirmacao"; readonly file: File; readonly ficha: Ficha }
   | { readonly etapa: "ofuscacao"; readonly file: File; readonly ofuscadora: Ofuscadora };
 
 @Component({
-  imports: [Confirmation, DropZone, EstencilFeriasBndesForm, EstencilPagamentoBndesForm, EstencilZeroForm, OfuscacaoForm],
+  imports: [Confirmation, DropZone, ApresentaFicha, OfuscacaoForm],
   selector: "app-root",
   templateUrl: "./app.html",
 })
 export class App {
-  private readonly estenceis = inject(ESTENCEIS);
-  // posições fixas da lista ESTENCEIS: se a ordem mudar, o compilador acusa o tipo errado do extraído
-  private readonly pagamento = this.estenceis[0];
-  private readonly ferias = this.estenceis[1];
-  private readonly zero = new EstencilZero();
-  private readonly pipeline = new Pipeline<Extraido>(this.estenceis, this.zero);
+  private readonly pipeline = new Pipeline(inject(ESTENCEIS), new EstencilZero());
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
-  protected readonly complementoZero = signal(this.zero.complementoInicial());
-  protected readonly complementoPagamento = signal(this.pagamento.complementoInicial());
-  protected readonly complementoFerias = signal(this.ferias.complementoInicial());
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
   protected readonly preservadas = signal("");
   private salvando = false;
-
-  protected badge(extraido: Extraido): Badge {
-    switch (extraido.estencilId) {
-      case "zero": return this.zero.badge;
-      case "pagamento-bndes": return this.pagamento.badge;
-      case "ferias-bndes": return this.ferias.badge;
-    }
-  }
 
   protected async recebe(file: File): Promise<void> {
     if (this.ofuscando()) {
@@ -61,29 +42,16 @@ export class App {
       this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
       return;
     }
-    const extraido = await this.pipeline.extrai(file);
-    this.complementoZero.set(this.zero.complementoInicial());
-    this.complementoPagamento.set(this.pagamento.complementoInicial());
-    this.complementoFerias.set(this.ferias.complementoInicial());
-    this.estado.set({ etapa: "confirmacao", file, extraido });
+    const ficha = await this.pipeline.extrai(file);
+    this.estado.set({ etapa: "confirmacao", file, ficha });
   }
 
-  protected async confirma(file: File, extraido: Extraido): Promise<void> {
+  protected async confirma(file: File, ficha: Ficha): Promise<void> {
     // impede gravação dupla por clique repetido em Confirmar
     if (this.salvando) return;
     this.salvando = true;
     try {
-      switch (extraido.estencilId) {
-        case "zero":
-          await this.zero.salva(file, extraido, this.complementoZero());
-          break;
-        case "pagamento-bndes":
-          await this.pagamento.salva(file, extraido, this.complementoPagamento());
-          break;
-        case "ferias-bndes":
-          await this.ferias.salva(file, extraido, this.complementoFerias());
-          break;
-      }
+      await ficha.salva(file);
       this.estado.set({ etapa: "drop" });
     } finally {
       this.salvando = false;
