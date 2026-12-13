@@ -166,7 +166,7 @@ export interface ComplementoPagamentoBndes {
 }
 
 /** Demonstrativo de pagamento do BNDES, exceto férias, que têm outro formulário. */
-export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoBndes> {
+export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoBndes, ComplementoPagamentoBndes> {
   readonly id = "pagamento-bndes" as const;
   private readonly db = inject(Database);
 

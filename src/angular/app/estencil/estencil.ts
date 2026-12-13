@@ -6,12 +6,19 @@ export interface DadosExtraidos {
   readonly confianca: number;
 }
 
-export interface Estencil<D extends DadosExtraidos = DadosExtraidos> {
+/**
+ * Reconhece um tipo de documento, extrai os dados dele e os salva.
+ * - `D`: os dados extraídos do documento.
+ * - `C`: o complemento, isto é, as informações extras dadas pelo usuário.
+ */
+export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends object = object> {
   readonly id: D["estencilId"];
   tentaExtrair(documento: Documento): Promise<D | undefined>;
+  salva(arquivo: File, extraido: D, complemento: C): Promise<void>;
 }
 
 /** Fica com o arquivo que nenhum estêncil reconhece: por isso reconhece qualquer um. */
-export interface Substituto<D extends DadosExtraidos = DadosExtraidos> extends Estencil<D> {
+export interface Substituto<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
+  extends Estencil<D, C> {
   tentaExtrair(documento: Documento): Promise<D>;
 }

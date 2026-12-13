@@ -3,22 +3,22 @@ import { beforeEach } from "vitest";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import type { DbRow } from "../../electron/api";
-import { bancoNaJanela } from "../../testing/banco";
-import { FERIAS } from "../../testing/ferias";
-import { Arquivos } from "./arquivos";
+import type { DbRow } from "../../../../electron/api";
+import { bancoNaJanela } from "../../../../testing/banco";
+import { FERIAS } from "../../../../testing/ferias";
+import { EstencilFeriasBndes } from "./ferias";
 
-describe("Arquivos", () => {
+describe("EstencilFeriasBndes", () => {
   let consulta: (sql: string) => Promise<DbRow[]>;
-  let arquivos: Arquivos;
+  let ferias: EstencilFeriasBndes;
 
   beforeEach(async () => {
     consulta = await bancoNaJanela();
-    arquivos = TestBed.inject(Arquivos);
+    ferias = TestBed.runInInjectionContext(() => new EstencilFeriasBndes());
   });
 
-  it("grava o arquivo e o extraído das férias do BNDES", async () => {
-    await arquivos.salvaEstencilFeriasBndes(new File(["x"], "ferias.pdf"), FERIAS);
+  it("grava o arquivo e o extraído", async () => {
+    await ferias.salva(new File(["x"], "ferias.pdf"), FERIAS, {});
 
     expect(await consulta("SELECT nome, estencil FROM arquivo")).toEqual([
       { nome: "ferias.pdf", estencil: "ferias-bndes" },

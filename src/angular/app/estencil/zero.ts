@@ -14,7 +14,7 @@ export interface ComplementoEstencilZero {
   readonly observacao: string;
 }
 
-export class EstencilZero implements Substituto<DadosExtraidosEstencilZero> {
+export class EstencilZero implements Substituto<DadosExtraidosEstencilZero, ComplementoEstencilZero> {
   readonly id = "zero" as const;
   private readonly db = inject(Database);
 

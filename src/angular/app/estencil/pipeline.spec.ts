@@ -17,6 +17,9 @@ class EstencilFalso implements Estencil {
   async tentaExtrair(): Promise<DadosExtraidos | undefined> {
     return this.confianca === undefined ? undefined : { estencilId: this.id, confianca: this.confianca };
   }
+
+  // o Pipeline nunca chama o salva
+  async salva(): Promise<void> {}
 }
 
 class SubstitutoFalso implements Substituto {
@@ -25,6 +28,8 @@ class SubstitutoFalso implements Substituto {
   async tentaExtrair(): Promise<DadosExtraidos> {
     return { estencilId: this.id, confianca: 0 };
   }
+
+  async salva(): Promise<void> {}
 }
 
 const substituto = new SubstitutoFalso();

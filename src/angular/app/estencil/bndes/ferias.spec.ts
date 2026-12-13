@@ -1,3 +1,4 @@
+import { TestBed } from "@angular/core/testing";
 import { readdir } from "node:fs/promises";
 import { readFile } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
@@ -29,10 +30,13 @@ function confereOsPeriodos(aquisitivo: Texto | undefined, concedidos: Texto | un
   }
 }
 
+// o construtor do estêncil injeta o banco e por isso precisa do contexto de injeção, mesmo que a leitura não use o banco
+const estencil = () => TestBed.runInInjectionContext(() => new EstencilFeriasBndes());
+
 async function tentaExtrair(bytes: Uint8Array) {
   await using documento = new DocumentoAberto(new File([new Uint8Array(bytes)], "ferias.pdf"));
   // o await é necessário: sem ele, o documento fecha antes de o estêncil terminar de ler
-  return await new EstencilFeriasBndes().tentaExtrair(documento);
+  return await estencil().tentaExtrair(documento);
 }
 
 describe("EstencilFeriasBndes", () => {

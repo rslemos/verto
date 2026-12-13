@@ -1,7 +1,6 @@
 import { Component } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
-import { Arquivos } from "./arquivos";
 import type { Badge } from "./confirmation/badge";
 import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
@@ -40,7 +39,6 @@ function badge(extraido: Extraido): Badge {
   templateUrl: "./app.html",
 })
 export class App {
-  private readonly arquivos = inject(Arquivos);
   private readonly estenceis = inject(ESTENCEIS);
   private readonly zero = new EstencilZero();
   private readonly pipeline = new Pipeline<Extraido>(this.estenceis, this.zero);
@@ -76,7 +74,7 @@ export class App {
     this.salvando = true;
     try {
       // posições fixas da lista ESTENCEIS: se a ordem mudar, o compilador acusa o tipo errado do extraído
-      const [pagamento] = this.estenceis;
+      const [pagamento, ferias] = this.estenceis;
       switch (extraido.estencilId) {
         case "zero":
           await this.zero.salva(file, extraido, { observacao: this.observacao() });
@@ -85,7 +83,7 @@ export class App {
           await pagamento.salva(file, extraido, { tipo: this.tipoDePagamento() });
           break;
         case "ferias-bndes":
-          await this.arquivos.salvaEstencilFeriasBndes(file, extraido);
+          await ferias.salva(file, extraido, {});
           break;
       }
       this.estado.set({ etapa: "drop" });
