@@ -1,21 +1,18 @@
 import { TestBed } from "@angular/core/testing";
-import { readdir } from "node:fs/promises";
 import { readFile } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import type { Texto } from "../../pdf/pdf";
+import { amostrasDe } from "../../../../testing/amostras";
+import { confereGabarito } from "../../../../testing/amostras";
+import { leAmostra } from "../../../../testing/amostras";
 import { DocumentoAberto } from "../documento";
 import { EstencilFeriasBndes } from "./ferias";
 
-// amostras locais, fora do repositório até a ofuscação ser segura: amostras/ferias-bndes/ tem comprovantes de férias,
-// e todo outro PDF debaixo de amostras/ é de outro tipo
 const AMOSTRAS = "amostras";
-const DESTE_ESTENCIL = "ferias-bndes/";
-const amostras = (await readdir(AMOSTRAS, { recursive: true }).catch(() => [])).filter(f => f.endsWith(".pdf"));
-const comprovantes = amostras.filter(f => f.startsWith(DESTE_ESTENCIL));
-const outros = amostras.filter(f => !f.startsWith(DESTE_ESTENCIL));
+const { deste: comprovantes, outras: outros } = amostrasDe("ferias-bndes");
 
 const DATA = /^\d\d\.\d\d\.\d{4}$/;
 const PERIODO = /^\d\d\.\d\d\.\d{4} a \d\d\.\d\d\.\d{4}$/;
@@ -40,6 +37,10 @@ async function tentaExtrair(bytes: Uint8Array) {
 }
 
 describe("EstencilFeriasBndes", () => {
+  it.skipIf(comprovantes.length === 0).each(comprovantes)("extrai da amostra %s o que diz o gabarito", async amostra => {
+    await confereGabarito(amostra, await tentaExtrair(await leAmostra(amostra)));
+  });
+
   // inclusive nos comprovantes antigos, que dizem "Período Concedido", no singular
   it.skipIf(comprovantes.length === 0).each(comprovantes)("acha todos os rótulos da amostra %s", async amostra => {
     const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));

@@ -1,20 +1,17 @@
 import { TestBed } from "@angular/core/testing";
-import { readdir } from "node:fs/promises";
 import { readFile } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
+import { amostrasDe } from "../../../../testing/amostras";
+import { confereGabarito } from "../../../../testing/amostras";
+import { leAmostra } from "../../../../testing/amostras";
 import { DocumentoAberto } from "../documento";
 import { EstencilPagamentoBndes } from "./pagamento";
 
-// amostras locais, fora do repositório até a ofuscação ser segura: amostras/pagamento-bndes/ tem contracheques,
-// e todo outro PDF debaixo de amostras/ é de outro tipo
 const AMOSTRAS = "amostras";
-const DESTE_ESTENCIL = "pagamento-bndes/";
-const amostras = (await readdir(AMOSTRAS, { recursive: true }).catch(() => [])).filter(f => f.endsWith(".pdf"));
-const contracheques = amostras.filter(f => f.startsWith(DESTE_ESTENCIL));
-const outros = amostras.filter(f => !f.startsWith(DESTE_ESTENCIL));
+const { deste: contracheques, outras: outros } = amostrasDe("pagamento-bndes");
 
 // o construtor do estêncil injeta o banco e por isso precisa do contexto de injeção, mesmo que a leitura não use o banco
 const estencil = () => TestBed.runInInjectionContext(() => new EstencilPagamentoBndes());
@@ -26,6 +23,10 @@ async function tentaExtrair(bytes: Uint8Array) {
 }
 
 describe("EstencilPagamentoBndes", () => {
+  it.skipIf(contracheques.length === 0).each(contracheques)("extrai da amostra %s o que diz o gabarito", async amostra => {
+    await confereGabarito(amostra, await tentaExtrair(await leAmostra(amostra)));
+  });
+
   it.skipIf(contracheques.length === 0).each(contracheques)("reconhece a amostra %s", async amostra => {
     const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
     expect(extraido?.confianca).toBeGreaterThan(0);
