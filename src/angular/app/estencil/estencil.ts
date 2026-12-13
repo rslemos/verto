@@ -14,6 +14,8 @@ export interface DadosExtraidos {
 export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends object = object> {
   readonly id: D["estencilId"];
   tentaExtrair(documento: Documento): Promise<D | undefined>;
+  /** O complemento mostrado pelo form antes de o usuário mexer. */
+  complementoInicial(): C;
   salva(arquivo: File, extraido: D, complemento: C): Promise<void>;
 }
 

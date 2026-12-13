@@ -187,6 +187,10 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes, 
     return { estencilId: "ferias-bndes", confianca, resumo: resumo(fisico), fisico };
   }
 
+  complementoInicial(): ComplementoFeriasBndes {
+    return {};
+  }
+
   async salva(
     arquivo: File,
     extraido: DadosExtraidosFeriasBndes,
