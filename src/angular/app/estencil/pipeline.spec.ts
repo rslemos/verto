@@ -1,3 +1,4 @@
+import { TestBed } from "@angular/core/testing";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
@@ -16,6 +17,9 @@ class EstencilFalso implements Estencil {
   async tentaExtrair(): Promise<DadosExtraidos | undefined> {
     return this.confianca === undefined ? undefined : { estencilId: this.id, confianca: this.confianca };
   }
+
+  // o Pipeline nunca chama o salva
+  async salva(): Promise<void> {}
 }
 
 class SubstitutoFalso implements Substituto {
@@ -24,6 +28,8 @@ class SubstitutoFalso implements Substituto {
   async tentaExtrair(): Promise<DadosExtraidos> {
     return { estencilId: this.id, confianca: 0 };
   }
+
+  async salva(): Promise<void> {}
 }
 
 const substituto = new SubstitutoFalso();
@@ -57,7 +63,8 @@ describe("Pipeline", () => {
   });
 
   it("deixa com o estêncil zero um arquivo que nenhum outro estêncil reconhece", async () => {
-    const extraido = await new Pipeline<Extraido>(ESTENCEIS, new EstencilZero()).extrai(arquivo);
+    const zero = TestBed.runInInjectionContext(() => new EstencilZero());
+    const extraido = await new Pipeline<Extraido>(TestBed.inject(ESTENCEIS), zero).extrai(arquivo);
     expect(extraido.estencilId).toBe("zero");
   });
 });

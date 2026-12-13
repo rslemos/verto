@@ -5,6 +5,7 @@ import { Client } from "pg";
 import { inject } from "vitest";
 import { onTestFailed } from "vitest";
 import { onTestFinished } from "vitest";
+import type { DbRow } from "../electron/api";
 import { connectPostgres } from "../electron/postgres";
 import type { Postgres } from "../electron/postgres";
 
@@ -103,4 +104,24 @@ export async function bancoDeTeste(): Promise<string> {
 export async function postgresDeTeste(): Promise<Postgres> {
   // Conexão ociosa fecha logo, para o banco poder ser apagado no fim do teste sem derrubar ninguém.
   return connectPostgres({ host: HOST, database: await bancoDeTeste(), idleTimeoutMillis: 1 });
+}
+
+const JANELA = 1;
+
+/**
+ * Liga o `window.api` a um banco exclusivo do teste, pelo mesmo caminho do app, mas sem o IPC.
+ * Devolve uma função de consulta direta ao banco, para o teste conferir o que foi gravado.
+ */
+export async function bancoNaJanela(): Promise<(sql: string) => Promise<DbRow[]>> {
+  const postgres = await postgresDeTeste();
+  window.api = {
+    "db:query": (sql, params, tx) => postgres.query(JANELA, sql, params, tx),
+    "db:begin": () => postgres.begin(JANELA),
+    "db:end": (tx, action) => postgres.end(JANELA, tx, action),
+  };
+  return async sql => {
+    const resultado = await postgres.query(JANELA, sql, [], null);
+    if (!resultado.ok) throw new Error(resultado.error.message);
+    return resultado.rows;
+  };
 }

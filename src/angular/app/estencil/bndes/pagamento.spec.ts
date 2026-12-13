@@ -1,3 +1,4 @@
+import { TestBed } from "@angular/core/testing";
 import { readdir } from "node:fs/promises";
 import { readFile } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
@@ -15,10 +16,13 @@ const amostras = (await readdir(AMOSTRAS, { recursive: true }).catch(() => [])).
 const contracheques = amostras.filter(f => f.startsWith(DESTE_ESTENCIL));
 const outros = amostras.filter(f => !f.startsWith(DESTE_ESTENCIL));
 
+// o construtor do estêncil injeta o banco e por isso precisa do contexto de injeção, mesmo que a leitura não use o banco
+const estencil = () => TestBed.runInInjectionContext(() => new EstencilPagamentoBndes());
+
 async function tentaExtrair(bytes: Uint8Array) {
   await using documento = new DocumentoAberto(new File([new Uint8Array(bytes)], "extrato.pdf"));
   // o await é necessário: sem ele, o documento fecha antes de o estêncil terminar de ler
-  return await new EstencilPagamentoBndes().tentaExtrair(documento);
+  return await estencil().tentaExtrair(documento);
 }
 
 describe("EstencilPagamentoBndes", () => {
@@ -51,7 +55,7 @@ describe("EstencilPagamentoBndes", () => {
   it.skipIf(contracheques.length === 0).each(contracheques)("junta as rubricas de todas as páginas da amostra %s", async amostra => {
     await using documento = new DocumentoAberto(new File([await readFile(`${AMOSTRAS}/${amostra}`)], amostra));
     const paginas = (await documento.comoPdf())?.paginas ?? 0;
-    const extraido = await new EstencilPagamentoBndes().tentaExtrair(documento);
+    const extraido = await estencil().tentaExtrair(documento);
     const paginasDasRubricas = new Set(extraido?.fisico.rubricas.map(rubrica => rubrica.codigo?.pagina));
     expect([...paginasDasRubricas]).toEqual(Array.from({ length: paginas }, (_, i) => i + 1));
   });

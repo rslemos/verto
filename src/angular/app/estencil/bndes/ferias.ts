@@ -1,5 +1,8 @@
+import { inject } from "@angular/core";
+import { Database } from "../../database";
 import type { Texto } from "../../pdf/pdf";
 import { mapeia } from "../../util/objeto";
+import { gravaArquivo } from "../arquivo";
 import { abaixoDoRotulo } from "../caixa";
 import type { Caixa } from "../caixa";
 import { fracaoDeRotulos } from "../caixa";
@@ -156,9 +159,13 @@ const ROTULOS: readonly Rotulo[] = [
 // abaixo disso, coincidência: um PDF qualquer com "Total" no lugar certo não é comprovante de férias
 const CONFIANCA_MINIMA = 0.5;
 
+/** Informações extras dadas pelo usuário sobre o comprovante de férias: nenhuma. */
+export type ComplementoFeriasBndes = Readonly<Record<never, never>>;
+
 /** Comprovante de férias do BNDES ("Comunicação e Comprovante de Férias"). */
-export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes> {
+export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes, ComplementoFeriasBndes> {
   readonly id = "ferias-bndes" as const;
+  private readonly db = inject(Database);
 
   async tentaExtrair(documento: Documento): Promise<DadosExtraidosFeriasBndes | undefined> {
     const pdf = await documento.comoPdf();
@@ -178,5 +185,19 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes> 
       },
     };
     return { estencilId: "ferias-bndes", confianca, resumo: resumo(fisico), fisico };
+  }
+
+  async salva(
+    arquivo: File,
+    extraido: DadosExtraidosFeriasBndes,
+    _complemento: ComplementoFeriasBndes,
+  ): Promise<void> {
+    await this.db.transaction(async tx => {
+      const id = await gravaArquivo(tx, arquivo, extraido.estencilId);
+      await tx.execute(
+        "INSERT INTO estencil_ferias_bndes (arquivo_id, json_extraido) VALUES ($1, $2)",
+        [id, JSON.stringify(extraido)],
+      );
+    });
   }
 }
