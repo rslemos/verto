@@ -9,6 +9,7 @@ import { MatFormField } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
+import type { Formulario } from "../estencil";
 import type { Campo } from "./campo";
 import type { Bases } from "./pagamento";
 import type { Cabecalho } from "./pagamento";
@@ -163,7 +164,7 @@ const BASES: readonly Campo<Bases>[] = [
     }
   `],
 })
-export class EstencilPagamentoBndesForm {
+export class EstencilPagamentoBndesForm implements Formulario<DadosExtraidosPagamentoBndes, ComplementoPagamentoBndes> {
   readonly extraido = input.required<DadosExtraidosPagamentoBndes>();
   readonly complemento = model.required<ComplementoPagamentoBndes>();
   protected readonly resumo = computed(() => this.extraido().resumo);

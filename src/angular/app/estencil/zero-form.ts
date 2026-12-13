@@ -1,9 +1,12 @@
 import { Component } from "@angular/core";
+import { input } from "@angular/core";
 import { model } from "@angular/core";
 import { MatFormField } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
+import type { Formulario } from "./estencil";
 import type { ComplementoEstencilZero } from "./zero";
+import type { DadosExtraidosEstencilZero } from "./zero";
 
 @Component({
   selector: "app-estencil-zero-form",
@@ -22,6 +25,8 @@ import type { ComplementoEstencilZero } from "./zero";
     }
   `],
 })
-export class EstencilZeroForm {
+export class EstencilZeroForm implements Formulario<DadosExtraidosEstencilZero, ComplementoEstencilZero> {
+  // o zero não extrai nada para mostrar: o extraído fica só pelo contrato
+  readonly extraido = input.required<DadosExtraidosEstencilZero>();
   readonly complemento = model.required<ComplementoEstencilZero>();
 }

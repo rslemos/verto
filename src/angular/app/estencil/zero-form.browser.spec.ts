@@ -6,13 +6,15 @@ import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
 import type { ComplementoEstencilZero } from "./zero";
+import type { DadosExtraidosEstencilZero } from "./zero";
 import { EstencilZeroForm } from "./zero-form";
 
 @Component({
   imports: [EstencilZeroForm],
-  template: `<app-estencil-zero-form [(complemento)]="complemento"/>`,
+  template: `<app-estencil-zero-form [extraido]="extraido" [(complemento)]="complemento"/>`,
 })
 class Hospedeiro {
+  readonly extraido: DadosExtraidosEstencilZero = { estencilId: "zero", confianca: 0 };
   complemento: ComplementoEstencilZero = { observacao: "conferir o saldo" };
 }
 

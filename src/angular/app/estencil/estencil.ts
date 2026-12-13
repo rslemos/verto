@@ -1,3 +1,5 @@
+import type { InputSignal } from "@angular/core";
+import type { ModelSignal } from "@angular/core";
 import type { Documento } from "./documento";
 
 export interface DadosExtraidos {
@@ -23,4 +25,10 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
 export interface Substituto<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
   extends Estencil<D, C> {
   tentaExtrair(documento: Documento): Promise<D>;
+}
+
+/** O contrato de todo form de estêncil: mostra o extraído e entrega o complemento editado pelo usuário. */
+export interface Formulario<D extends DadosExtraidos, C extends object> {
+  readonly extraido: InputSignal<D>;
+  readonly complemento: ModelSignal<C>;
 }

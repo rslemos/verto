@@ -48,6 +48,7 @@ export class App {
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   protected readonly complementoZero = signal(this.zero.complementoInicial());
   protected readonly complementoPagamento = signal(this.pagamento.complementoInicial());
+  protected readonly complementoFerias = signal(this.ferias.complementoInicial());
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
   protected readonly preservadas = signal("");
@@ -67,6 +68,7 @@ export class App {
     const extraido = await this.pipeline.extrai(file);
     this.complementoZero.set(this.zero.complementoInicial());
     this.complementoPagamento.set(this.pagamento.complementoInicial());
+    this.complementoFerias.set(this.ferias.complementoInicial());
     this.estado.set({ etapa: "confirmacao", file, extraido });
   }
 
@@ -83,7 +85,7 @@ export class App {
           await this.pagamento.salva(file, extraido, this.complementoPagamento());
           break;
         case "ferias-bndes":
-          await this.ferias.salva(file, extraido, this.ferias.complementoInicial());
+          await this.ferias.salva(file, extraido, this.complementoFerias());
           break;
       }
       this.estado.set({ etapa: "drop" });
