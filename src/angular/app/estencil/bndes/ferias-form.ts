@@ -4,7 +4,7 @@ import { computed } from "@angular/core";
 import { input } from "@angular/core";
 import { signal } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
-import { LadoALado } from "../../confirmation/lado-a-lado";
+import { VisualizadorPdf } from "../../pdf/visualizador";
 import type { Pdf } from "../../pdf/pdf";
 import type { Campo } from "./campo";
 import type { Cabecalho } from "./ferias";
@@ -41,10 +41,11 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
 
 @Component({
   selector: "app-estencil-ferias-bndes-form",
-  imports: [JsonPipe, LadoALado, MatIconButton],
+  imports: [JsonPipe, MatIconButton, VisualizadorPdf],
   template: `
     @let r = resumo();
-    <app-lado-a-lado [pdf]="pdf()">
+    <app-visualizador-pdf [pdf]="pdf()"/>
+    <div class="conteudo">
     <div class="comprovante">
     <section class="topo">
       <div class="destaque" [class.oculto]="depurando()">
@@ -132,9 +133,9 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
       </section>
     }
     </div>
-    </app-lado-a-lado>
+    </div>
   `,
-  styleUrl: "./confirmacao.scss",
+  styleUrls: ["../../confirmation/conteudo.scss", "./confirmacao.scss"],
   styles: [`
     .depuracao {
       margin-left: auto;

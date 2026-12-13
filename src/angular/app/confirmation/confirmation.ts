@@ -40,11 +40,15 @@ import { formatSize } from "./format-size";
     </footer>
   `,
   styles: [`
+    // o formulário projetado põe o conteúdo dele na área "conteudo" e, se houver, o PDF na área "pdf", que toma a
+    // altura toda: o cabeçalho e o rodapé ficam só sobre o formulário, perto do que se confirma
     :host {
       position: fixed;
       inset: 16px;
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas: "header" "conteudo" "footer";
       overflow: hidden;
       background-color: var(--color-surface);
       border: 1px solid var(--color-border);
@@ -52,7 +56,13 @@ import { formatSize } from "./format-size";
       box-shadow: 0 2px 8px rgb(0 0 0 / .08);
     }
 
+    :host:has(app-visualizador-pdf) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas: "pdf header" "pdf conteudo" "pdf footer";
+    }
+
     header {
+      grid-area: header;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -78,12 +88,8 @@ import { formatSize } from "./format-size";
       color: var(--color-text-secondary);
     }
 
-    // o leiaute e a rolagem ficam com o formulário (LadoALado)
     main {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
+      display: contents;
     }
 
     .metadata {
@@ -97,6 +103,7 @@ import { formatSize } from "./format-size";
     }
 
     footer {
+      grid-area: footer;
       display: flex;
       justify-content: flex-end;
       gap: 8px;

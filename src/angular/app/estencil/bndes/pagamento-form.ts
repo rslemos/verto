@@ -10,7 +10,7 @@ import { MatLabel } from "@angular/material/form-field";
 import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
 import { Apontavel } from "../../confirmation/apontavel";
-import { LadoALado } from "../../confirmation/lado-a-lado";
+import { VisualizadorPdf } from "../../pdf/visualizador";
 import { regioes } from "../resumo";
 import type { Pdf } from "../../pdf/pdf";
 import type { Campo } from "./campo";
@@ -59,10 +59,11 @@ const BASES: readonly Campo<Bases>[] = [
 
 @Component({
   selector: "app-estencil-pagamento-bndes-form",
-  imports: [Apontavel, JsonPipe, LadoALado, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect],
+  imports: [Apontavel, JsonPipe, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect, VisualizadorPdf],
   template: `
     @let r = resumo();
-    <app-lado-a-lado [pdf]="pdf()" [regioes]="regioes()" [(apontada)]="apontada">
+    <app-visualizador-pdf [pdf]="pdf()" [regioes]="regioes()" [(apontada)]="apontada"/>
+    <div class="conteudo">
     <div class="comprovante">
     <section class="topo">
       <div class="destaque" [class.oculto]="depurando()">
@@ -161,9 +162,9 @@ const BASES: readonly Campo<Bases>[] = [
       </section>
     }
     </div>
-    </app-lado-a-lado>
+    </div>
   `,
-  styleUrl: "./confirmacao.scss",
+  styleUrls: ["../../confirmation/conteudo.scss", "./confirmacao.scss"],
   styles: [`
     mat-form-field {
       width: 260px;

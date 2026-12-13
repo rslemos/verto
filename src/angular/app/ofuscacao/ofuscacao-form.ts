@@ -12,11 +12,11 @@ import { MatFormField } from "@angular/material/form-field";
 import { MatHint } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
-import { LadoALado } from "../confirmation/lado-a-lado";
 import { naCaixa } from "../estencil/caixa";
 import type { Pdf } from "../pdf/pdf";
 import type { Texto } from "../pdf/pdf";
 import type { Regiao } from "../pdf/visualizador";
+import { VisualizadorPdf } from "../pdf/visualizador";
 import type { Retangulo } from "../pdf/visualizador";
 import type { Ofuscadora } from "./ofuscadora";
 import { lePreservadas } from "./preservadas";
@@ -27,10 +27,13 @@ const ESPERA_MS = 300;
 
 @Component({
   selector: "app-ofuscacao-form",
-  imports: [LadoALado, MatButton, MatFormField, MatHint, MatLabel, MatInput],
+  imports: [MatButton, MatFormField, MatHint, MatInput, MatLabel, VisualizadorPdf],
   template: `
-    <app-lado-a-lado [pdf]="resultado()" [regioes]="regioes()" [desenha]="desenhando()"
-      (desenhada)="areas.update(a => [...a, $event])" (clicada)="removeArea($event)">
+    @if (resultado(); as pdf) {
+      <app-visualizador-pdf [pdf]="pdf" [regioes]="regioes()" [desenha]="desenhando()"
+        (desenhada)="areas.update(a => [...a, $event])" (clicada)="removeArea($event)"/>
+    }
+    <div class="conteudo">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Palavras preservadas</mat-label>
       <textarea #campo matInput rows="8"
@@ -52,13 +55,11 @@ const ESPERA_MS = 300;
         }
       </section>
     }
-    </app-lado-a-lado>
+    </div>
   `,
+  styleUrl: "../confirmation/conteudo.scss",
   styles: [`
     :host {
-      flex: 1;
-      min-height: 0;
-      display: flex;
       --regiao-cor: var(--color-ofuscacao);
       --regiao-fundo: rgb(145 65 172 / .2);
     }

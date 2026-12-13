@@ -6,14 +6,21 @@ import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
 import { pdfDeTeste } from "../../../testing/pdf";
+import { Confirmation } from "../confirmation/confirmation";
 import type { Pdf } from "../pdf/pdf";
 import { EstencilZeroForm } from "./zero-form";
 
+// como o app usa o formulário: dentro da confirmação, que dá o leiaute
 @Component({
-  imports: [EstencilZeroForm],
-  template: `<app-estencil-zero-form [(observacao)]="observacao" [pdf]="pdf" style="height: 800px"/>`,
+  imports: [Confirmation, EstencilZeroForm],
+  template: `
+    <app-confirmation [file]="file" [badge]="{ texto: 'Não reconhecido' }">
+      <app-estencil-zero-form [(observacao)]="observacao" [pdf]="pdf"/>
+    </app-confirmation>
+  `,
 })
 class Hospedeiro {
+  file = new File(["%PDF-1.7"], "nota.pdf", { type: "application/pdf" });
   observacao = "conferir o saldo";
   pdf: Pdf | undefined = undefined;
 }
