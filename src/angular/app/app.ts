@@ -41,7 +41,8 @@ function badge(extraido: Extraido): Badge {
 })
 export class App {
   private readonly arquivos = inject(Arquivos);
-  private readonly pipeline = new Pipeline<Extraido>(ESTENCEIS, new EstencilZero());
+  private readonly zero = new EstencilZero();
+  private readonly pipeline = new Pipeline<Extraido>(ESTENCEIS, this.zero);
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   protected readonly observacao = signal("");
@@ -75,7 +76,7 @@ export class App {
     try {
       switch (extraido.estencilId) {
         case "zero":
-          await this.arquivos.salvaEstencilZero(file, this.observacao());
+          await this.zero.salva(file, extraido, { observacao: this.observacao() });
           break;
         case "pagamento-bndes":
           await this.arquivos.salvaEstencilPagamentoBndes(file, extraido, this.tipoDePagamento());

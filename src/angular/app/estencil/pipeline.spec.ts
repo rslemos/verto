@@ -1,3 +1,4 @@
+import { TestBed } from "@angular/core/testing";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
@@ -57,7 +58,8 @@ describe("Pipeline", () => {
   });
 
   it("deixa com o estêncil zero um arquivo que nenhum outro estêncil reconhece", async () => {
-    const extraido = await new Pipeline<Extraido>(ESTENCEIS, new EstencilZero()).extrai(arquivo);
+    const zero = TestBed.runInInjectionContext(() => new EstencilZero());
+    const extraido = await new Pipeline<Extraido>(ESTENCEIS, zero).extrai(arquivo);
     expect(extraido.estencilId).toBe("zero");
   });
 });

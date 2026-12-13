@@ -10,16 +10,6 @@ import type { TipoDePagamento } from "./estencil/bndes/tipo-pagamento";
 export class Arquivos {
   private readonly db = inject(Database);
 
-  async salvaEstencilZero(file: File, observacao: string): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      const id = await gravaArquivo(tx, file, "zero");
-      await tx.execute(
-        "INSERT INTO estencil_zero (arquivo_id, observacao) VALUES ($1, $2)",
-        [id, observacao.trim() === "" ? null : observacao],
-      );
-    });
-  }
-
   async salvaEstencilPagamentoBndes(
     file: File,
     extraido: DadosExtraidosPagamentoBndes,
