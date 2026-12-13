@@ -33,6 +33,7 @@ const FISICO: Fisico = {
 export const CONTRACHEQUE: DadosExtraidosPagamentoBndes = {
   estencilId: "pagamento-bndes",
   confianca: 1,
+  rotulos: [],
   resumo: resumo(FISICO),
   fisico: FISICO,
 };

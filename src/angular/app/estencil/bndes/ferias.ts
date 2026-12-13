@@ -6,6 +6,7 @@ import { gravaArquivo } from "../arquivo";
 import { abaixoDoRotulo } from "../caixa";
 import type { Caixa } from "../caixa";
 import { fracaoDeRotulos } from "../caixa";
+import { rotulosAchados } from "../caixa";
 import { linhasDaTabela } from "../caixa";
 import type { Rotulo } from "../caixa";
 import { rotulosDaTabela } from "../caixa";
@@ -14,6 +15,7 @@ import type { TabelaFixa } from "../caixa";
 import type { Documento } from "../documento";
 import type { DadosExtraidos } from "../estencil";
 import type { Estencil } from "../estencil";
+import type { Marcas } from "../estencil";
 import { resumo } from "../resumo";
 import type { Resumo } from "../resumo";
 
@@ -74,6 +76,8 @@ export interface Fisico {
 
 export interface DadosExtraidosFeriasBndes extends DadosExtraidos {
   readonly estencilId: "ferias-bndes";
+  /** spike(#21): os rótulos, onde o estêncil os viu. */
+  readonly rotulos: readonly Texto[];
   readonly resumo: Resumo<Fisico>;
   readonly fisico: Fisico;
 }
@@ -185,11 +189,15 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes, 
         situacao: semRotulo(textos, SITUACAO_DO_RECIBO),
       },
     };
-    return { estencilId: "ferias-bndes", confianca, resumo: resumo(fisico), fisico };
+    return { estencilId: "ferias-bndes", confianca, rotulos: rotulosAchados(textos, ROTULOS), resumo: resumo(fisico), fisico };
   }
 
   complementoInicial(): ComplementoFeriasBndes {
     return {};
+  }
+
+  marcas(extraido: DadosExtraidosFeriasBndes): Marcas {
+    return { rotulos: extraido.rotulos };
   }
 
   async formulario() {

@@ -1,21 +1,18 @@
 import { DocumentoAberto } from "./documento";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
-import type { Substituto } from "./estencil";
+import type { Final } from "./estencil";
 import { abreFicha } from "./ficha";
 import type { Ficha } from "./ficha";
 
 /**
- * Escolhe, entre os estênceis com que foi criado, o que melhor reconhece cada arquivo; o que nenhum reconhece fica
- * com o substituto.
+ * Escolhe, entre os estênceis com que foi criado, o que melhor reconhece cada arquivo. O final dado vê o documento
+ * depois, com as marcas do vencedor: o final fica com o arquivo sem vencedor, e pode ficar com ele mesmo havendo um.
  */
 export class Pipeline {
-  constructor(
-    private readonly estenceis: readonly Estencil[],
-    private readonly substituto: Substituto,
-  ) {}
+  constructor(private readonly estenceis: readonly Estencil[]) {}
 
-  async extrai(file: File): Promise<Ficha> {
+  async extrai(file: File, final: Final): Promise<Ficha> {
     // o extraído não guarda nada do documento: fecha ao sair, com ou sem erro
     await using documento = new DocumentoAberto(file);
     // o extraído vencedor anda junto com o estêncil de origem até o abreFicha.
@@ -26,7 +23,8 @@ export class Pipeline {
       const extraido = await estencil.tentaExtrair(documento);
       if (extraido && (!melhor || extraido.confianca > melhor.extraido.confianca)) melhor = { estencil, extraido };
     }
-    if (melhor) return abreFicha(melhor.estencil, melhor.extraido);
-    return abreFicha(this.substituto, await this.substituto.tentaExtrair(documento));
+    if (!melhor) return abreFicha(final, await final.tentaExtrair(documento, undefined));
+    const doFinal = await final.tentaExtrair(documento, melhor.estencil.marcas(melhor.extraido));
+    return doFinal ? abreFicha(final, doFinal) : abreFicha(melhor.estencil, melhor.extraido);
   }
 }

@@ -25,6 +25,11 @@ export function fracaoDeRotulos(textos: readonly Texto[], rotulos: readonly Rotu
   return achados.length / rotulos.length;
 }
 
+/** spike(#21): os textos dos rótulos, onde o estêncil de fato os viu. */
+export function rotulosAchados(textos: readonly Texto[], rotulos: readonly Rotulo[]): Texto[] {
+  return rotulos.flatMap(r => naCaixa(textos, r.caixa).filter(t => [r.texto].flat().includes(t.texto)));
+}
+
 /**
  * O valor de um campo com o rótulo em cima: os textos da caixa abaixo da linha do rótulo, juntos num só. A linha do
  * rótulo é a primeira da caixa, esteja ou não escrita como o esperado.

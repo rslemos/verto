@@ -11,6 +11,7 @@ import { ApresentaFicha } from "./apresenta-ficha";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 import type { Formulario } from "./estencil";
+import type { Marcas } from "./estencil";
 import { abreFicha } from "./ficha";
 import type { Ficha } from "./ficha";
 
@@ -44,6 +45,10 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   // só para cumprir a interface Estencil: a ficha recebe o extraído pronto
   async tentaExtrair(): Promise<undefined> {
     return undefined;
+  }
+
+  marcas(): Marcas {
+    return { rotulos: [] };
   }
 
   complementoInicial(): ComplementoFalso {

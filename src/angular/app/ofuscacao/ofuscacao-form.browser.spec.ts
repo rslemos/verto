@@ -5,14 +5,17 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
+import type { ComplementoOfuscadora } from "./estencil-ofuscadora";
+import type { DadosExtraidosOfuscadora } from "./estencil-ofuscadora";
 import { OfuscacaoForm } from "./ofuscacao-form";
 
 @Component({
   imports: [OfuscacaoForm],
-  template: `<app-ofuscacao-form [(preservadas)]="preservadas"/>`,
+  template: `<app-ofuscacao-form [extraido]="extraido" [(complemento)]="complemento"/>`,
 })
 class Hospedeiro {
-  preservadas = "Nome Cargo";
+  extraido: DadosExtraidosOfuscadora = { estencilId: "ofuscadora", confianca: 1, rotulos: ["Competência"] };
+  complemento: ComplementoOfuscadora = { preservadas: "Nome Cargo" };
 }
 
 function monta() {
@@ -34,6 +37,12 @@ describe("OfuscacaoForm", () => {
     await expect.element(tela.getByText(/Separadas por espaço/)).toBeVisible();
   });
 
+  it("mostra os rótulos preservados pelo estêncil", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByText("Rótulos preservados pelo estêncil: Competência")).toBeVisible();
+  });
+
   it("entrega o que se escreve nas palavras preservadas", async () => {
     const { hospedeiro, tela } = monta();
     const preservadas = tela.getByRole("textbox", { name: "Palavras preservadas" });
@@ -41,6 +50,6 @@ describe("OfuscacaoForm", () => {
     await preservadas.click();
     await userEvent.keyboard(" Lotação");
 
-    expect(hospedeiro.preservadas).toBe("Nome Cargo Lotação");
+    expect(hospedeiro.complemento).toEqual({ preservadas: "Nome Cargo Lotação" });
   });
 });

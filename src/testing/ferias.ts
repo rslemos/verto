@@ -36,6 +36,7 @@ const FISICO: Fisico = {
 export const FERIAS: DadosExtraidosFeriasBndes = {
   estencilId: "ferias-bndes",
   confianca: 1,
+  rotulos: [],
   resumo: resumo(FISICO),
   fisico: FISICO,
 };

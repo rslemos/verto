@@ -21,7 +21,8 @@ export interface Ficha {
  * Este é o único lugar onde o extraído e o complemento se encontram.
  */
 export function abreFicha<D extends DadosExtraidos, C extends object>(
-  estencil: Estencil<D, C>,
+  // spike(#21): a ficha não usa o tentaExtrair nem as marcas, e assim aceita também o final
+  estencil: Omit<Estencil<D, C>, "tentaExtrair" | "marcas">,
   extraido: D,
 ): Ficha {
   const complemento = signal(estencil.complementoInicial());

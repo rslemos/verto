@@ -8,12 +8,14 @@ import type { Caixa } from "../caixa";
 import { linhasDaTabela } from "../caixa";
 import type { Rotulo } from "../caixa";
 import { fracaoDeRotulos } from "../caixa";
+import { rotulosAchados } from "../caixa";
 import { rotulosDaTabela } from "../caixa";
 import { semRotulo } from "../caixa";
 import type { TabelaFixa } from "../caixa";
 import type { Documento } from "../documento";
 import type { DadosExtraidos } from "../estencil";
 import type { Estencil } from "../estencil";
+import type { Marcas } from "../estencil";
 import { resumo } from "../resumo";
 import type { Resumo } from "../resumo";
 import type { TipoDePagamento } from "./tipo-pagamento";
@@ -83,6 +85,8 @@ export interface Fisico {
 
 export interface DadosExtraidosPagamentoBndes extends DadosExtraidos {
   readonly estencilId: "pagamento-bndes";
+  /** spike(#21): os rótulos, onde o estêncil os viu. */
+  readonly rotulos: readonly Texto[];
   readonly resumo: Resumo<Fisico>;
   readonly fisico: Fisico;
 }
@@ -187,11 +191,15 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
       previsoes: mapeia(PREVISOES, rotulo => abaixoDoRotulo(textos, rotulo)),
       bases: mapeia(BASES, rotulo => abaixoDoRotulo(textos, rotulo)),
     };
-    return { estencilId: "pagamento-bndes", confianca, resumo: resumo(fisico), fisico };
+    return { estencilId: "pagamento-bndes", confianca, rotulos: rotulosAchados(textos, ROTULOS), resumo: resumo(fisico), fisico };
   }
 
   complementoInicial(): ComplementoPagamentoBndes {
     return { tipo: undefined };
+  }
+
+  marcas(extraido: DadosExtraidosPagamentoBndes): Marcas {
+    return { rotulos: extraido.rotulos };
   }
 
   async formulario() {

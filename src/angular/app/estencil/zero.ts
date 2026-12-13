@@ -3,7 +3,8 @@ import { Database } from "../database";
 import { gravaArquivo } from "./arquivo";
 import type { Documento } from "./documento";
 import type { DadosExtraidos } from "./estencil";
-import type { Substituto } from "./estencil";
+import type { Final } from "./estencil";
+import type { Marcas } from "./estencil";
 
 export interface DadosExtraidosEstencilZero extends DadosExtraidos {
   readonly estencilId: "zero";
@@ -14,14 +15,16 @@ export interface ComplementoEstencilZero {
   readonly observacao: string;
 }
 
-export class EstencilZero implements Substituto<DadosExtraidosEstencilZero, ComplementoEstencilZero> {
+export class EstencilZero implements Final<DadosExtraidosEstencilZero, ComplementoEstencilZero> {
   readonly id = "zero" as const;
   readonly badge = { texto: "Não reconhecido" };
   private readonly db = inject(Database);
 
-  // só vê o arquivo que nenhum estêncil reconheceu, e não tem nenhum indício sobre ele
-  async tentaExtrair(_documento: Documento): Promise<DadosExtraidosEstencilZero> {
-    return { estencilId: "zero", confianca: 0 };
+  // fica só com o arquivo que nenhum estêncil reconheceu, e não tem nenhum indício sobre ele
+  tentaExtrair(documento: Documento, vencedor: undefined): Promise<DadosExtraidosEstencilZero>;
+  tentaExtrair(documento: Documento, vencedor: Marcas): Promise<undefined>;
+  async tentaExtrair(_documento: Documento, vencedor: Marcas | undefined): Promise<DadosExtraidosEstencilZero | undefined> {
+    return vencedor ? undefined : { estencilId: "zero", confianca: 0 };
   }
 
   complementoInicial(): ComplementoEstencilZero {
