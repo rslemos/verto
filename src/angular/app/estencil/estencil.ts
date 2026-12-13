@@ -20,6 +20,7 @@ export type Badge =
  */
 export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends object = object> {
   readonly id: D["estencilId"];
+  readonly badge: Badge;
   tentaExtrair(documento: Documento): Promise<D | undefined>;
   /** O complemento mostrado pelo form antes de o usuário mexer. */
   complementoInicial(): C;

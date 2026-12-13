@@ -12,6 +12,8 @@ import { EstencilZero } from "./zero";
 
 /** Reconhece qualquer arquivo com a confiança dada, ou nenhum, sem olhar o documento. */
 class EstencilFalso implements Estencil {
+  readonly badge = { texto: "falso" };
+
   constructor(readonly id: string, private readonly confianca?: number) {}
 
   async tentaExtrair(): Promise<DadosExtraidos | undefined> {
@@ -28,6 +30,7 @@ class EstencilFalso implements Estencil {
 
 class SubstitutoFalso implements Substituto {
   readonly id = "substituto";
+  readonly badge = { texto: "substituto" };
 
   async tentaExtrair(): Promise<DadosExtraidos> {
     return { estencilId: this.id, confianca: 0 };

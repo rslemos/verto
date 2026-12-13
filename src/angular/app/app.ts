@@ -22,16 +22,6 @@ type Estado =
   | { readonly etapa: "confirmacao"; readonly file: File; readonly extraido: Extraido }
   | { readonly etapa: "ofuscacao"; readonly file: File; readonly ofuscadora: Ofuscadora };
 
-const BNDES = { icone: "bndes.svg", alt: "BNDES" } as const;
-
-function badge(extraido: Extraido): Badge {
-  switch (extraido.estencilId) {
-    case "zero": return { texto: "Não reconhecido" };
-    case "pagamento-bndes": return { ...BNDES, texto: "Pagamento" };
-    case "ferias-bndes": return { ...BNDES, texto: "Férias" };
-  }
-}
-
 @Component({
   imports: [Confirmation, DropZone, EstencilFeriasBndesForm, EstencilPagamentoBndesForm, EstencilZeroForm, OfuscacaoForm],
   selector: "app-root",
@@ -54,7 +44,13 @@ export class App {
   protected readonly preservadas = signal("");
   private salvando = false;
 
-  protected readonly badge = badge;
+  protected badge(extraido: Extraido): Badge {
+    switch (extraido.estencilId) {
+      case "zero": return this.zero.badge;
+      case "pagamento-bndes": return this.pagamento.badge;
+      case "ferias-bndes": return this.ferias.badge;
+    }
+  }
 
   protected async recebe(file: File): Promise<void> {
     if (this.ofuscando()) {

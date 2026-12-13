@@ -165,6 +165,7 @@ export type ComplementoFeriasBndes = Readonly<Record<never, never>>;
 /** Comprovante de férias do BNDES ("Comunicação e Comprovante de Férias"). */
 export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes, ComplementoFeriasBndes> {
   readonly id = "ferias-bndes" as const;
+  readonly badge = { icone: "bndes.svg", alt: "BNDES", texto: "Férias" };
   private readonly db = inject(Database);
 
   async tentaExtrair(documento: Documento): Promise<DadosExtraidosFeriasBndes | undefined> {
