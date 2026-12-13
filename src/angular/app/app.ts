@@ -41,8 +41,9 @@ function badge(extraido: Extraido): Badge {
 })
 export class App {
   private readonly arquivos = inject(Arquivos);
+  private readonly estenceis = inject(ESTENCEIS);
   private readonly zero = new EstencilZero();
-  private readonly pipeline = new Pipeline<Extraido>(inject(ESTENCEIS), this.zero);
+  private readonly pipeline = new Pipeline<Extraido>(this.estenceis, this.zero);
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   protected readonly observacao = signal("");
@@ -74,12 +75,14 @@ export class App {
     if (this.salvando) return;
     this.salvando = true;
     try {
+      // posições fixas da lista ESTENCEIS: se a ordem mudar, o compilador acusa o tipo errado do extraído
+      const [pagamento] = this.estenceis;
       switch (extraido.estencilId) {
         case "zero":
           await this.zero.salva(file, extraido, { observacao: this.observacao() });
           break;
         case "pagamento-bndes":
-          await this.arquivos.salvaEstencilPagamentoBndes(file, extraido, this.tipoDePagamento());
+          await pagamento.salva(file, extraido, { tipo: this.tipoDePagamento() });
           break;
         case "ferias-bndes":
           await this.arquivos.salvaEstencilFeriasBndes(file, extraido);

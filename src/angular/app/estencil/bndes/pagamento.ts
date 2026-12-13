@@ -1,5 +1,8 @@
+import { inject } from "@angular/core";
+import { Database } from "../../database";
 import type { Texto } from "../../pdf/pdf";
 import { mapeia } from "../../util/objeto";
+import { gravaArquivo } from "../arquivo";
 import { abaixoDoRotulo } from "../caixa";
 import type { Caixa } from "../caixa";
 import { linhasDaTabela } from "../caixa";
@@ -13,6 +16,7 @@ import type { DadosExtraidos } from "../estencil";
 import type { Estencil } from "../estencil";
 import { resumo } from "../resumo";
 import type { Resumo } from "../resumo";
+import type { TipoDePagamento } from "./tipo-pagamento";
 
 /** Cada campo do cabeçalho, como lido: o texto e onde ele está no PDF. */
 export interface Cabecalho {
@@ -156,9 +160,15 @@ const ROTULOS: readonly Rotulo[] = [
 // abaixo disso, coincidência: um PDF qualquer com "Total" no lugar certo não é contracheque
 const CONFIANCA_MINIMA = 0.5;
 
+/** Informações extras dadas pelo usuário sobre o contracheque: o tipo do pagamento (ausente no PDF). */
+export interface ComplementoPagamentoBndes {
+  readonly tipo: TipoDePagamento | undefined;
+}
+
 /** Demonstrativo de pagamento do BNDES, exceto férias, que têm outro formulário. */
 export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoBndes> {
   readonly id = "pagamento-bndes" as const;
+  private readonly db = inject(Database);
 
   async tentaExtrair(documento: Documento): Promise<DadosExtraidosPagamentoBndes | undefined> {
     const pdf = await documento.comoPdf();
@@ -177,5 +187,19 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
       bases: mapeia(BASES, rotulo => abaixoDoRotulo(textos, rotulo)),
     };
     return { estencilId: "pagamento-bndes", confianca, resumo: resumo(fisico), fisico };
+  }
+
+  async salva(
+    arquivo: File,
+    extraido: DadosExtraidosPagamentoBndes,
+    { tipo }: ComplementoPagamentoBndes,
+  ): Promise<void> {
+    await this.db.transaction(async tx => {
+      const id = await gravaArquivo(tx, arquivo, extraido.estencilId);
+      await tx.execute(
+        "INSERT INTO estencil_pagamento_bndes (arquivo_id, tipo, json_extraido) VALUES ($1, $2, $3)",
+        [id, tipo ?? null, JSON.stringify(extraido)],
+      );
+    });
   }
 }
