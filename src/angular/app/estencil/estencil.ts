@@ -10,3 +10,8 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos> {
   readonly id: D["estencilId"];
   tentaExtrair(documento: Documento): Promise<D | undefined>;
 }
+
+/** Fica com o arquivo que nenhum estêncil reconhece: por isso reconhece qualquer um. */
+export interface Substituto<D extends DadosExtraidos = DadosExtraidos> extends Estencil<D> {
+  tentaExtrair(documento: Documento): Promise<D>;
+}

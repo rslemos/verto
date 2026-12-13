@@ -1,11 +1,63 @@
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import { extrai } from "./pipeline";
+import { ESTENCEIS } from "./estenceis";
+import type { Extraido } from "./estenceis";
+import type { DadosExtraidos } from "./estencil";
+import type { Estencil } from "./estencil";
+import type { Substituto } from "./estencil";
+import { Pipeline } from "./pipeline";
+import { EstencilZero } from "./zero";
 
-describe("extrai", () => {
+/** Reconhece qualquer arquivo com a confiança dada, ou nenhum, sem olhar o documento. */
+class EstencilFalso implements Estencil {
+  constructor(readonly id: string, private readonly confianca?: number) {}
+
+  async tentaExtrair(): Promise<DadosExtraidos | undefined> {
+    return this.confianca === undefined ? undefined : { estencilId: this.id, confianca: this.confianca };
+  }
+}
+
+class SubstitutoFalso implements Substituto {
+  readonly id = "substituto";
+
+  async tentaExtrair(): Promise<DadosExtraidos> {
+    return { estencilId: this.id, confianca: 0 };
+  }
+}
+
+const substituto = new SubstitutoFalso();
+const arquivo = new File(["só texto"], "nota.txt");
+
+describe("Pipeline", () => {
+  it("fica com o estêncil de maior confiança", async () => {
+    const estenceis = [new EstencilFalso("a", 0.2), new EstencilFalso("b", 0.9), new EstencilFalso("c", 0.5)];
+    const pipeline = new Pipeline(estenceis, substituto);
+    expect((await pipeline.extrai(arquivo)).estencilId).toBe("b");
+  });
+
+  it("no empate, fica com o estêncil que vem primeiro na lista", async () => {
+    const pipeline = new Pipeline([new EstencilFalso("a", 0.5), new EstencilFalso("b", 0.5)], substituto);
+    expect((await pipeline.extrai(arquivo)).estencilId).toBe("a");
+  });
+
+  it("passa por cima do estêncil que não reconhece o arquivo", async () => {
+    const pipeline = new Pipeline([new EstencilFalso("a"), new EstencilFalso("b", 0)], substituto);
+    expect((await pipeline.extrai(arquivo)).estencilId).toBe("b");
+  });
+
+  it("deixa com o substituto o arquivo que nenhum estêncil reconhece", async () => {
+    const pipeline = new Pipeline([new EstencilFalso("a"), new EstencilFalso("b")], substituto);
+    expect((await pipeline.extrai(arquivo)).estencilId).toBe("substituto");
+  });
+
+  it("fica com o estêncil que reconhece, mesmo sem nenhuma confiança, e não com o substituto", async () => {
+    const pipeline = new Pipeline([new EstencilFalso("a", 0)], substituto);
+    expect((await pipeline.extrai(arquivo)).estencilId).toBe("a");
+  });
+
   it("deixa com o estêncil zero um arquivo que nenhum outro estêncil reconhece", async () => {
-    const extraido = await extrai(new File(["só texto"], "nota.txt"));
+    const extraido = await new Pipeline<Extraido>(ESTENCEIS, new EstencilZero()).extrai(arquivo);
     expect(extraido.estencilId).toBe("zero");
   });
 });
