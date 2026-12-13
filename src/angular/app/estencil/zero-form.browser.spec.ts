@@ -5,14 +5,17 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
+import type { ComplementoEstencilZero } from "./zero";
+import type { DadosExtraidosEstencilZero } from "./zero";
 import { EstencilZeroForm } from "./zero-form";
 
 @Component({
   imports: [EstencilZeroForm],
-  template: `<app-estencil-zero-form [(observacao)]="observacao"/>`,
+  template: `<app-estencil-zero-form [extraido]="extraido" [(complemento)]="complemento"/>`,
 })
 class Hospedeiro {
-  observacao = "conferir o saldo";
+  readonly extraido: DadosExtraidosEstencilZero = { estencilId: "zero", confianca: 0 };
+  complemento: ComplementoEstencilZero = { observacao: "conferir o saldo" };
 }
 
 function monta() {
@@ -35,6 +38,6 @@ describe("EstencilZeroForm", () => {
     await observacao.click();
     await userEvent.keyboard(" de março");
 
-    expect(hospedeiro.observacao).toBe("conferir o saldo de março");
+    expect(hospedeiro.complemento).toEqual({ observacao: "conferir o saldo de março" });
   });
 });

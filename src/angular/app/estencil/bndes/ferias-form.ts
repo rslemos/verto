@@ -2,10 +2,13 @@ import { JsonPipe } from "@angular/common";
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
+import { model } from "@angular/core";
 import { signal } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
+import type { Formulario } from "../estencil";
 import type { Campo } from "./campo";
 import type { Cabecalho } from "./ferias";
+import type { ComplementoFeriasBndes } from "./ferias";
 import type { DadosExtraidosFeriasBndes } from "./ferias";
 import type { Recibo } from "./ferias";
 
@@ -135,8 +138,10 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
     }
   `],
 })
-export class EstencilFeriasBndesForm {
+export class EstencilFeriasBndesForm implements Formulario<DadosExtraidosFeriasBndes, ComplementoFeriasBndes> {
   readonly extraido = input.required<DadosExtraidosFeriasBndes>();
+  // o comprovante de férias não pede nada ao usuário: o complemento fica só pelo contrato
+  readonly complemento = model.required<ComplementoFeriasBndes>();
   protected readonly resumo = computed(() => this.extraido().resumo);
   protected readonly depurando = signal(false);
   protected readonly ferias = FERIAS;

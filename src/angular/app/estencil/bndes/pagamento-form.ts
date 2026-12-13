@@ -9,13 +9,14 @@ import { MatFormField } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
+import type { Formulario } from "../estencil";
 import type { Campo } from "./campo";
 import type { Bases } from "./pagamento";
 import type { Cabecalho } from "./pagamento";
+import type { ComplementoPagamentoBndes } from "./pagamento";
 import type { DadosExtraidosPagamentoBndes } from "./pagamento";
 import type { Previsoes } from "./pagamento";
 import { TIPOS_DE_PAGAMENTO } from "./tipo-pagamento";
-import type { TipoDePagamento } from "./tipo-pagamento";
 
 // a página sai: ela muda de página para página e não diz nada do pagamento
 const EMPREGADO: readonly Campo<Cabecalho>[] = [
@@ -69,7 +70,7 @@ const BASES: readonly Campo<Bases>[] = [
       </div>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Tipo do pagamento</mat-label>
-        <mat-select [(value)]="tipo">
+        <mat-select [value]="complemento().tipo" (valueChange)="complemento.set({ tipo: $event })">
           <mat-option [value]="undefined">—</mat-option>
           @for (t of tipos; track t.valor) {
             <mat-option [value]="t.valor">{{ t.descricao }}</mat-option>
@@ -163,9 +164,9 @@ const BASES: readonly Campo<Bases>[] = [
     }
   `],
 })
-export class EstencilPagamentoBndesForm {
+export class EstencilPagamentoBndesForm implements Formulario<DadosExtraidosPagamentoBndes, ComplementoPagamentoBndes> {
   readonly extraido = input.required<DadosExtraidosPagamentoBndes>();
-  readonly tipo = model<TipoDePagamento | undefined>(undefined);
+  readonly complemento = model.required<ComplementoPagamentoBndes>();
   protected readonly resumo = computed(() => this.extraido().resumo);
   protected readonly depurando = signal(false);
   protected readonly tipos = TIPOS_DE_PAGAMENTO;

@@ -18,7 +18,11 @@ class EstencilFalso implements Estencil {
     return this.confianca === undefined ? undefined : { estencilId: this.id, confianca: this.confianca };
   }
 
-  // o Pipeline nunca chama o salva
+  // o Pipeline nunca chama o complementoInicial nem o salva
+  complementoInicial(): object {
+    return {};
+  }
+
   async salva(): Promise<void> {}
 }
 
@@ -27,6 +31,10 @@ class SubstitutoFalso implements Substituto {
 
   async tentaExtrair(): Promise<DadosExtraidos> {
     return { estencilId: this.id, confianca: 0 };
+  }
+
+  complementoInicial(): object {
+    return {};
   }
 
   async salva(): Promise<void> {}

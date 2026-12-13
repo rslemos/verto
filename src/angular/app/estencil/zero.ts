@@ -23,6 +23,10 @@ export class EstencilZero implements Substituto<DadosExtraidosEstencilZero, Comp
     return { estencilId: "zero", confianca: 0 };
   }
 
+  complementoInicial(): ComplementoEstencilZero {
+    return { observacao: "" };
+  }
+
   async salva(
     arquivo: File,
     extraido: DadosExtraidosEstencilZero,

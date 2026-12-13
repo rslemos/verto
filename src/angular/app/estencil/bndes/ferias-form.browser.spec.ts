@@ -5,14 +5,16 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { FERIAS } from "../../../../testing/ferias";
+import type { ComplementoFeriasBndes } from "./ferias";
 import { EstencilFeriasBndesForm } from "./ferias-form";
 
 @Component({
   imports: [EstencilFeriasBndesForm],
-  template: `<app-estencil-ferias-bndes-form [extraido]="extraido"/>`,
+  template: `<app-estencil-ferias-bndes-form [extraido]="extraido" [(complemento)]="complemento"/>`,
 })
 class Hospedeiro {
   readonly extraido = FERIAS;
+  complemento: ComplementoFeriasBndes = {};
 }
 
 function monta() {

@@ -189,6 +189,10 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
     return { estencilId: "pagamento-bndes", confianca, resumo: resumo(fisico), fisico };
   }
 
+  complementoInicial(): ComplementoPagamentoBndes {
+    return { tipo: undefined };
+  }
+
   async salva(
     arquivo: File,
     extraido: DadosExtraidosPagamentoBndes,
