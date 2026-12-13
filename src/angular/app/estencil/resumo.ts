@@ -1,4 +1,5 @@
 import type { Texto } from "../pdf/pdf";
+import type { Regiao } from "../pdf/visualizador";
 
 /** Uma extração sem as posições: cada `Texto` vira só o texto, e o que não foi lido vira `null`. */
 export type Resumo<T> =
@@ -12,6 +13,13 @@ export type Resumo<T> =
 export function resumo<T>(extracao: T): Resumo<T> {
   // a recursão não tem como acompanhar o tipo condicional: o Resumo<T> descreve exatamente o que ela faz
   return resume(extracao) as Resumo<T>;
+}
+
+/** Onde está cada valor lido, chaveado pelo caminho dele no resumo ("rubricas.0.proventos"). */
+export function regioes(extracao: unknown, caminho = ""): Regiao<string>[] {
+  if (ehTexto(extracao)) return [{ chave: caminho, local: extracao }];
+  if (typeof extracao !== "object" || extracao === null) return [];
+  return Object.entries(extracao).flatMap(([chave, item]) => regioes(item, caminho === "" ? chave : `${caminho}.${chave}`));
 }
 
 function resume(valor: unknown): unknown {

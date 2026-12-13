@@ -1,8 +1,11 @@
 import { Component } from "@angular/core";
 import { input } from "@angular/core";
+import { model } from "@angular/core";
+import { output } from "@angular/core";
 import type { Pdf } from "../pdf/pdf";
-import type { Texto } from "../pdf/pdf";
 import { VisualizadorPdf } from "../pdf/visualizador";
+import type { Regiao } from "../pdf/visualizador";
+import type { Retangulo } from "../pdf/visualizador";
 
 /** O leiaute de um formulário de confirmação: o conteúdo de um lado e, se houver, o PDF do outro, meio a meio. */
 @Component({
@@ -13,7 +16,8 @@ import { VisualizadorPdf } from "../pdf/visualizador";
       <ng-content/>
     </div>
     @if (pdf(); as pdf) {
-      <app-visualizador-pdf [pdf]="pdf" [destaques]="destaques()"/>
+      <app-visualizador-pdf [pdf]="pdf" [regioes]="regioes()" [(apontada)]="apontada" [desenha]="desenha()"
+        (clicada)="clicada.emit($event)" (desenhada)="desenhada.emit($event)"/>
     }
   `,
   styles: [`
@@ -41,8 +45,12 @@ import { VisualizadorPdf } from "../pdf/visualizador";
     }
   `],
 })
-export class LadoALado {
+export class LadoALado<K> {
   /** Sem ele, o conteúdo ocupa tudo. */
   readonly pdf = input<Pdf>();
-  readonly destaques = input<readonly Texto[]>([]);
+  readonly regioes = input<readonly Regiao<K>[]>([]);
+  readonly apontada = model<K | undefined>(undefined);
+  readonly clicada = output<K>();
+  readonly desenha = input(false);
+  readonly desenhada = output<Retangulo>();
 }

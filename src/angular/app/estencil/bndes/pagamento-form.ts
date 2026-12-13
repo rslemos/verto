@@ -9,9 +9,10 @@ import { MatFormField } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
+import { Apontavel } from "../../confirmation/apontavel";
 import { LadoALado } from "../../confirmation/lado-a-lado";
+import { regioes } from "../resumo";
 import type { Pdf } from "../../pdf/pdf";
-import type { Texto } from "../../pdf/pdf";
 import type { Campo } from "./campo";
 import type { Bases } from "./pagamento";
 import type { Cabecalho } from "./pagamento";
@@ -58,19 +59,19 @@ const BASES: readonly Campo<Bases>[] = [
 
 @Component({
   selector: "app-estencil-pagamento-bndes-form",
-  imports: [JsonPipe, LadoALado, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect],
+  imports: [Apontavel, JsonPipe, LadoALado, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect],
   template: `
     @let r = resumo();
-    <app-lado-a-lado [pdf]="pdf()" [destaques]="destaques()">
+    <app-lado-a-lado [pdf]="pdf()" [regioes]="regioes()" [(apontada)]="apontada">
     <div class="comprovante">
     <section class="topo">
       <div class="destaque" [class.oculto]="depurando()">
         <span class="nome">Data do pagamento</span>
-        <span class="valor">{{ r.cabecalho.dataPagamento }}</span>
+        <span class="valor" appApontavel="cabecalho.dataPagamento" [(apontada)]="apontada">{{ r.cabecalho.dataPagamento }}</span>
       </div>
       <div class="destaque" [class.oculto]="depurando()">
         <span class="nome">Competência</span>
-        <span class="valor">{{ r.cabecalho.competencia }}</span>
+        <span class="valor" appApontavel="cabecalho.competencia" [(apontada)]="apontada">{{ r.cabecalho.competencia }}</span>
       </div>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Tipo do pagamento</mat-label>
@@ -101,21 +102,21 @@ const BASES: readonly Campo<Bases>[] = [
         </thead>
         <tbody>
           @for (rubrica of r.rubricas; track $index) {
-            <tr (mouseenter)="destaca($index)" (mouseleave)="destaca(undefined)">
-              <td class="codigo">{{ rubrica.codigo }}</td>
-              <td>{{ rubrica.descricao }}</td>
-              <td class="numero">{{ rubrica.retro }}</td>
-              <td class="numero">{{ rubrica.quantidade }}</td>
-              <td class="numero">{{ rubrica.proventos }}</td>
-              <td class="numero">{{ rubrica.descontos }}</td>
+            <tr>
+              <td class="codigo" [appApontavel]="'rubricas.' + $index + '.codigo'" [(apontada)]="apontada">{{ rubrica.codigo }}</td>
+              <td [appApontavel]="'rubricas.' + $index + '.descricao'" [(apontada)]="apontada">{{ rubrica.descricao }}</td>
+              <td class="numero" [appApontavel]="'rubricas.' + $index + '.retro'" [(apontada)]="apontada">{{ rubrica.retro }}</td>
+              <td class="numero" [appApontavel]="'rubricas.' + $index + '.quantidade'" [(apontada)]="apontada">{{ rubrica.quantidade }}</td>
+              <td class="numero" [appApontavel]="'rubricas.' + $index + '.proventos'" [(apontada)]="apontada">{{ rubrica.proventos }}</td>
+              <td class="numero" [appApontavel]="'rubricas.' + $index + '.descontos'" [(apontada)]="apontada">{{ rubrica.descontos }}</td>
             </tr>
           }
         </tbody>
         <tfoot>
           <tr>
             <th colspan="4">Total</th>
-            <td class="numero">{{ r.totais.proventos }}</td>
-            <td class="numero">{{ r.totais.descontos }}</td>
+            <td class="numero" appApontavel="totais.proventos" [(apontada)]="apontada">{{ r.totais.proventos }}</td>
+            <td class="numero" appApontavel="totais.descontos" [(apontada)]="apontada">{{ r.totais.descontos }}</td>
           </tr>
         </tfoot>
       </table>
@@ -126,7 +127,7 @@ const BASES: readonly Campo<Bases>[] = [
           <dl>
             @for (campo of previsoes; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd class="numero">{{ r.previsoes[campo[1]] ?? "—" }}</dd>
+              <dd class="numero" [appApontavel]="'previsoes.' + campo[1]" [(apontada)]="apontada">{{ r.previsoes[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
@@ -135,7 +136,7 @@ const BASES: readonly Campo<Bases>[] = [
           <dl>
             @for (campo of bases; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd class="numero">{{ r.bases[campo[1]] ?? "—" }}</dd>
+              <dd class="numero" [appApontavel]="'bases.' + campo[1]" [(apontada)]="apontada">{{ r.bases[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
@@ -144,7 +145,7 @@ const BASES: readonly Campo<Bases>[] = [
           <dl>
             @for (campo of empregado; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd>{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
+              <dd [appApontavel]="'cabecalho.' + campo[1]" [(apontada)]="apontada">{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
@@ -153,7 +154,7 @@ const BASES: readonly Campo<Bases>[] = [
           <dl>
             @for (campo of empresaEConta; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd>{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
+              <dd [appApontavel]="'cabecalho.' + campo[1]" [(apontada)]="apontada">{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
@@ -176,19 +177,11 @@ export class EstencilPagamentoBndesForm {
   readonly tipo = model<TipoDePagamento | undefined>(undefined);
   protected readonly resumo = computed(() => this.extraido().resumo);
   protected readonly depurando = signal(false);
-  protected readonly destaques = signal<readonly Texto[]>([]);
+  protected readonly regioes = computed(() => regioes(this.extraido().fisico));
+  protected readonly apontada = signal<string | undefined>(undefined);
   protected readonly tipos = TIPOS_DE_PAGAMENTO;
   protected readonly previsoes = PREVISOES;
   protected readonly bases = BASES;
   protected readonly empregado = EMPREGADO;
   protected readonly empresaEConta = EMPRESA_E_CONTA;
-
-  protected destaca(indice: number | undefined): void {
-    const rubrica = indice === undefined ? undefined : this.extraido().fisico.rubricas[indice];
-    const textos = rubrica
-      ? [rubrica.codigo, rubrica.descricao, rubrica.retro, rubrica.quantidade, rubrica.proventos, rubrica.descontos]
-        .filter((t): t is Texto => t !== undefined)
-      : [];
-    this.destaques.set(textos);
-  }
 }
