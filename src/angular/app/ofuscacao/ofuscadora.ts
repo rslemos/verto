@@ -77,8 +77,8 @@ export class Ofuscadora {
 
   private constructor(private readonly original: Uint8Array) {}
 
-  static async de(file: File): Promise<Ofuscadora> {
-    return new Ofuscadora(new Uint8Array(await file.arrayBuffer()));
+  static async de(arquivo: Blob): Promise<Ofuscadora> {
+    return new Ofuscadora(new Uint8Array(await arquivo.arrayBuffer()));
   }
 
   /** Uma cópia do PDF com os dados pessoais embaralhados e a mesma aparência. */

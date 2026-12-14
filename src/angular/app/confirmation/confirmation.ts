@@ -5,6 +5,7 @@ import { output } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatChip } from "@angular/material/chips";
 import { MatChipSet } from "@angular/material/chips";
+import type { Documento } from "../estencil/documento";
 import type { Badge } from "../estencil/estencil";
 import { formatSize } from "./format-size";
 
@@ -14,10 +15,10 @@ import { formatSize } from "./format-size";
   template: `
     <header>
       <div class="metadata">
-        <div class="name" [title]="file().name">{{ file().name }}</div>
+        <div class="name" [title]="documento().nome">{{ documento().nome }}</div>
         <div class="details">
           <span>{{ size() }}</span>
-          <span>{{ file().type || "tipo desconhecido" }}</span>
+          <span>{{ tipo() || "tipo desconhecido" }}</span>
         </div>
       </div>
       <mat-chip-set>
@@ -114,12 +115,13 @@ import { formatSize } from "./format-size";
   `],
 })
 export class Confirmation {
-  readonly file = input.required<File>();
+  readonly documento = input.required<Documento>();
   readonly badge = input.required<Badge>();
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
 
-  protected readonly size = computed(() => formatSize(this.file().size));
+  protected readonly size = computed(() => formatSize(this.documento().comoBlob().size));
+  protected readonly tipo = computed(() => this.documento().comoBlob().type);
   protected readonly icone = computed(() => {
     const badge = this.badge();
     return "icone" in badge ? badge : undefined;

@@ -5,7 +5,9 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
+import { documentoDeTeste } from "../../../testing/documento";
 import { pdfDeTeste } from "../../../testing/pdf";
+import type { Documento } from "../estencil/documento";
 import type { Badge } from "../estencil/estencil";
 import type { Pdf } from "../pdf/pdf";
 import { VisualizadorPdf } from "../pdf/visualizador";
@@ -39,7 +41,7 @@ class FormFalso {
 @Component({
   imports: [Confirmation, FormFalso],
   template: `
-    <app-confirmation [file]="file" [badge]="badge" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
+    <app-confirmation [documento]="documento" [badge]="badge" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
       <app-form-falso [linhas]="linhas" [pdf]="pdf"/>
     </app-confirmation>
   `,
@@ -47,17 +49,19 @@ class FormFalso {
 class Hospedeiro {
   linhas: readonly number[] = [];
   pdf: Pdf | undefined = undefined;
-  file = new File(["%PDF-1.7"], "contracheque.pdf", { type: "application/pdf" });
+  documento = documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf");
   badge: Badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
   confirmou = false;
   cancelou = false;
 }
 
-function monta({ file, badge, linhas, pdf }: { file?: File; badge?: Badge; linhas?: number; pdf?: Pdf } = {}) {
+function monta(
+  { documento, badge, linhas, pdf }: { documento?: Documento; badge?: Badge; linhas?: number; pdf?: Pdf } = {},
+) {
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.pdf = pdf;
   if (linhas) fixture.componentInstance.linhas = Array.from({ length: linhas }, (_, i) => i + 1);
-  if (file) fixture.componentInstance.file = file;
+  if (documento) fixture.componentInstance.documento = documento;
   if (badge) fixture.componentInstance.badge = badge;
   fixture.detectChanges();
   return { hospedeiro: fixture.componentInstance, tela: page.elementLocator(fixture.nativeElement) };
@@ -92,7 +96,7 @@ describe("Confirmation", () => {
   });
 
   it("diz quando o tipo do arquivo é desconhecido", async () => {
-    const { tela } = monta({ file: new File(["x"], "sem-extensao") });
+    const { tela } = monta({ documento: documentoDeTeste("x", "sem-extensao") });
 
     await expect.element(tela.getByText("tipo desconhecido")).toBeVisible();
   });
