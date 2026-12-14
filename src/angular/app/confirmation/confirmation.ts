@@ -5,7 +5,7 @@ import { output } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatChip } from "@angular/material/chips";
 import { MatChipSet } from "@angular/material/chips";
-import type { Badge } from "./badge";
+import type { Badge } from "../estencil/estencil";
 import { formatSize } from "./format-size";
 
 @Component({

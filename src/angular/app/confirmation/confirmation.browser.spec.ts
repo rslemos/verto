@@ -4,7 +4,7 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
-import type { Badge } from "./badge";
+import type { Badge } from "../estencil/estencil";
 import { Confirmation } from "./confirmation";
 
 // como o app usa a confirmação: com o formulário do estêncil projetado dentro

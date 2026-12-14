@@ -1,7 +1,6 @@
 import { Component } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
-import type { Badge } from "./confirmation/badge";
 import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
@@ -9,6 +8,7 @@ import { EstencilFeriasBndesForm } from "./estencil/bndes/ferias-form";
 import { EstencilPagamentoBndesForm } from "./estencil/bndes/pagamento-form";
 import type { Extraido } from "./estencil/estenceis";
 import { ESTENCEIS } from "./estencil/estenceis";
+import type { Badge } from "./estencil/estencil";
 import { Pipeline } from "./estencil/pipeline";
 import { EstencilZero } from "./estencil/zero";
 import { EstencilZeroForm } from "./estencil/zero-form";
