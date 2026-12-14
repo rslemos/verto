@@ -1,0 +1,121 @@
+import { Component } from "@angular/core";
+import { input } from "@angular/core";
+import { model } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import { page } from "vitest/browser";
+import { userEvent } from "vitest/browser";
+import { ApresentaFicha } from "./apresenta-ficha";
+import type { DadosExtraidos } from "./estencil";
+import type { Estencil } from "./estencil";
+import type { Formulario } from "./estencil";
+import { abreFicha } from "./ficha";
+import type { Ficha } from "./ficha";
+
+interface DadosExtraidosFalso extends DadosExtraidos {
+  readonly estencilId: "falso";
+  readonly titulo: string;
+}
+
+interface ComplementoFalso {
+  readonly nota: string;
+}
+
+@Component({
+  selector: "app-form-falso",
+  template: `
+    <h2>{{ extraido().titulo }}</h2>
+    <label>Nota <input #campo [value]="complemento().nota" (input)="complemento.set({ nota: campo.value })"></label>
+  `,
+})
+class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
+  readonly extraido = input.required<DadosExtraidosFalso>();
+  readonly complemento = model.required<ComplementoFalso>();
+}
+
+/** Guarda o que salvou, em vez de gravar no banco. */
+class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
+  readonly id = "falso";
+  readonly badge = { texto: "Falso" };
+  readonly salvos: { arquivo: File; extraido: DadosExtraidosFalso; complemento: ComplementoFalso }[] = [];
+
+  // só para cumprir a interface Estencil: a ficha recebe o extraído pronto
+  async tentaExtrair(): Promise<undefined> {
+    return undefined;
+  }
+
+  complementoInicial(): ComplementoFalso {
+    return { nota: "a conferir" };
+  }
+
+  async formulario() {
+    return FormFalso;
+  }
+
+  async salva(arquivo: File, extraido: DadosExtraidosFalso, complemento: ComplementoFalso): Promise<void> {
+    this.salvos.push({ arquivo, extraido, complemento });
+  }
+}
+
+@Component({
+  imports: [ApresentaFicha],
+  template: `<ng-container [appFicha]="ficha"/>`,
+})
+class Hospedeiro {
+  ficha!: Ficha;
+}
+
+const EXTRAIDO: DadosExtraidosFalso = { estencilId: "falso", confianca: 1, titulo: "Extrato de março" };
+const ARQUIVO = new File(["%PDF-1.7"], "extrato.pdf", { type: "application/pdf" });
+
+function monta() {
+  const estencil = new EstencilFalso();
+  const ficha = abreFicha(estencil, EXTRAIDO);
+  const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentInstance.ficha = ficha;
+  fixture.detectChanges();
+  return { estencil, ficha, tela: page.elementLocator(fixture.nativeElement) };
+}
+
+describe("abreFicha", () => {
+  it("traz o badge do estêncil", () => {
+    const { ficha } = monta();
+
+    expect(ficha.badge).toEqual({ texto: "Falso" });
+  });
+
+  it("apresenta o form do estêncil com o extraído", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByRole("heading", { name: "Extrato de março" })).toBeVisible();
+  });
+
+  it("abre o form com o complemento inicial do estêncil", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByRole("textbox", { name: "Nota" })).toHaveValue("a conferir");
+  });
+
+  it("salva o extraído com o complemento editado pelo usuário", async () => {
+    const { estencil, ficha, tela } = monta();
+    const nota = tela.getByRole("textbox", { name: "Nota" });
+
+    await nota.click();
+    await userEvent.keyboard(" amanhã");
+    await ficha.salva(ARQUIVO);
+
+    expect(estencil.salvos).toEqual([
+      { arquivo: ARQUIVO, extraido: EXTRAIDO, complemento: { nota: "a conferir amanhã" } },
+    ]);
+  });
+
+  it("salva o complemento inicial quando o usuário não mexe no form", async () => {
+    const { estencil, ficha } = monta();
+
+    await ficha.salva(ARQUIVO);
+
+    expect(estencil.salvos).toEqual([{ arquivo: ARQUIVO, extraido: EXTRAIDO, complemento: { nota: "a conferir" } }]);
+  });
+});

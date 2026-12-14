@@ -168,6 +168,7 @@ export interface ComplementoPagamentoBndes {
 /** Demonstrativo de pagamento do BNDES, exceto férias, que têm outro formulário. */
 export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoBndes, ComplementoPagamentoBndes> {
   readonly id = "pagamento-bndes" as const;
+  readonly badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
   private readonly db = inject(Database);
 
   async tentaExtrair(documento: Documento): Promise<DadosExtraidosPagamentoBndes | undefined> {
@@ -191,6 +192,10 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
 
   complementoInicial(): ComplementoPagamentoBndes {
     return { tipo: undefined };
+  }
+
+  async formulario() {
+    return (await import("./pagamento-form")).EstencilPagamentoBndesForm;
   }
 
   async salva(

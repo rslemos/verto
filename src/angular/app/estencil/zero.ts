@@ -16,6 +16,7 @@ export interface ComplementoEstencilZero {
 
 export class EstencilZero implements Substituto<DadosExtraidosEstencilZero, ComplementoEstencilZero> {
   readonly id = "zero" as const;
+  readonly badge = { texto: "Não reconhecido" };
   private readonly db = inject(Database);
 
   // só vê o arquivo que nenhum estêncil reconheceu, e não tem nenhum indício sobre ele
@@ -25,6 +26,10 @@ export class EstencilZero implements Substituto<DadosExtraidosEstencilZero, Comp
 
   complementoInicial(): ComplementoEstencilZero {
     return { observacao: "" };
+  }
+
+  async formulario() {
+    return (await import("./zero-form")).EstencilZeroForm;
   }
 
   async salva(
