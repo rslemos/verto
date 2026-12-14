@@ -1,6 +1,7 @@
 import type { Signal } from "@angular/core";
 import type { Type } from "@angular/core";
 import type { WritableSignal } from "@angular/core";
+import type { Pdf } from "../pdf/pdf";
 import type { Documento } from "./documento";
 
 export interface DadosExtraidos {
@@ -38,6 +39,7 @@ export interface Substituto<D extends DadosExtraidos = DadosExtraidos, C extends
 
 /**
  * O contrato de todo form de estêncil: mostra o extraído e entrega o complemento editado pelo usuário.
+ * O form recebe também o PDF do arquivo, para mostrá-lo ao lado do extraído. Sem PDF, o form decide o que mostrar.
  * No form, o extraido é um input, e o complemento é um model. O contrato usa Signal e WritableSignal por causa da
  * lista de estênceis. Essa lista mistura estênceis com extraídos diferentes. Com InputSignal e ModelSignal, o
  * TypeScript recusaria o form de um extraído específico no lugar do form de um extraído qualquer.
@@ -45,4 +47,6 @@ export interface Substituto<D extends DadosExtraidos = DadosExtraidos, C extends
 export interface Formulario<D extends DadosExtraidos, C extends object> {
   readonly extraido: Signal<D>;
   readonly complemento: WritableSignal<C>;
+  /** `undefined` se o arquivo não é PDF. */
+  readonly pdf: Signal<Pdf | undefined>;
 }

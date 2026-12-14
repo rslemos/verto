@@ -1,5 +1,12 @@
-// o leiaute comum às confirmações dos comprovantes do BNDES
+// o PDF à esquerda, o comprovante à direita
 :host {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+// o leiaute comum às confirmações dos comprovantes do BNDES
+.comprovante {
   display: flex;
   flex-direction: column;
   gap: 24px;

@@ -78,13 +78,12 @@ import { formatSize } from "./format-size";
       color: var(--color-text-secondary);
     }
 
+    // o main não tem caixa: o que o form põe nele vira item do grid
+    // o form projetado no main cuida da própria rolagem (Conteudo)
     main {
       flex: 1;
       min-height: 0;
       display: flex;
-      flex-direction: column;
-      padding: 20px;
-      overflow: auto;
     }
 
     .metadata {

@@ -25,7 +25,7 @@ export class Pipeline {
       const extraido = await estencil.tentaExtrair(documento);
       if (extraido && (!melhor || extraido.confianca > melhor.extraido.confianca)) melhor = { estencil, extraido };
     }
-    if (melhor) return abreFicha(melhor.estencil, melhor.extraido);
-    return abreFicha(this.substituto, await this.substituto.tentaExtrair(documento));
+    if (melhor) return abreFicha(melhor.estencil, melhor.extraido, documento);
+    return abreFicha(this.substituto, await this.substituto.tentaExtrair(documento), documento);
   }
 }

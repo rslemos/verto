@@ -2,6 +2,7 @@ import { inputBinding } from "@angular/core";
 import { signal } from "@angular/core";
 import { twoWayBinding } from "@angular/core";
 import type { ViewContainerRef } from "@angular/core";
+import type { Documento } from "./documento";
 import type { Badge } from "./estencil";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
@@ -19,17 +20,21 @@ export interface Ficha {
 /**
  * Abre a ficha do extraído, com o complemento inicial do estêncil.
  * Este é o único lugar onde o extraído e o complemento se encontram.
+ * A ficha lê o documento (o PDF para o form) sem fechá-lo: quem abriu o documento o fecha.
  */
 export function abreFicha<D extends DadosExtraidos, C extends object>(
   estencil: Estencil<D, C>,
   extraido: D,
+  documento: Documento,
 ): Ficha {
   const complemento = signal(estencil.complementoInicial());
   return {
     badge: estencil.badge,
     async apresenta(lugar) {
-      lugar.createComponent(await estencil.formulario(), {
+      const [formulario, pdf] = await Promise.all([estencil.formulario(), documento.comoPdf()]);
+      lugar.createComponent(formulario, {
         bindings: [
+          inputBinding("pdf" satisfies keyof Formulario<D, C>, () => pdf),
           inputBinding("extraido" satisfies keyof Formulario<D, C>, () => extraido),
           twoWayBinding("complemento" satisfies keyof Formulario<D, C>, complemento),
         ],

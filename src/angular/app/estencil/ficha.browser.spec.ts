@@ -7,7 +7,10 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
+import { pdfDeTeste } from "../../../testing/pdf";
+import type { Pdf } from "../pdf/pdf";
 import { ApresentaFicha } from "./apresenta-ficha";
+import type { Documento } from "./documento";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 import type { Formulario } from "./estencil";
@@ -28,11 +31,13 @@ interface ComplementoFalso {
   template: `
     <h2>{{ extraido().titulo }}</h2>
     <label>Nota <input #campo [value]="complemento().nota" (input)="complemento.set({ nota: campo.value })"></label>
+    <p>{{ pdf() ? "PDF de " + pdf()?.paginas + " página(s)" : "sem PDF" }}</p>
   `,
 })
 class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
   readonly extraido = input.required<DadosExtraidosFalso>();
   readonly complemento = model.required<ComplementoFalso>();
+  readonly pdf = input<Pdf>();
 }
 
 /** Guarda o que salvou, em vez de gravar no banco. */
@@ -67,12 +72,17 @@ class Hospedeiro {
   ficha!: Ficha;
 }
 
+/** Um documento com o PDF dado, ou sem PDF. */
+function documentoFalso(pdf?: Pdf): Documento {
+  return { comoBlob: () => ARQUIVO, comoPdf: async () => pdf };
+}
+
 const EXTRAIDO: DadosExtraidosFalso = { estencilId: "falso", confianca: 1, titulo: "Extrato de março" };
 const ARQUIVO = new File(["%PDF-1.7"], "extrato.pdf", { type: "application/pdf" });
 
-function monta() {
+function monta(pdf?: Pdf) {
   const estencil = new EstencilFalso();
-  const ficha = abreFicha(estencil, EXTRAIDO);
+  const ficha = abreFicha(estencil, EXTRAIDO, documentoFalso(pdf));
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.ficha = ficha;
   fixture.detectChanges();
@@ -117,5 +127,17 @@ describe("abreFicha", () => {
     await ficha.salva(ARQUIVO);
 
     expect(estencil.salvos).toEqual([{ arquivo: ARQUIVO, extraido: EXTRAIDO, complemento: { nota: "a conferir" } }]);
+  });
+
+  it("entrega ao form o PDF do documento", async () => {
+    const { tela } = monta(await pdfDeTeste());
+
+    await expect.element(tela.getByText("PDF de 1 página(s)")).toBeVisible();
+  });
+
+  it("avisa o form quando o arquivo não é PDF", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByText("sem PDF")).toBeVisible();
   });
 });

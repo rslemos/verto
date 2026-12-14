@@ -15,6 +15,7 @@ import type { Pdf } from "./pdf";
 /** O PDF desenhado página a página, com o texto selecionável, e uma barra para a escala. */
 @Component({
   selector: "app-visualizador-pdf",
+  host: { "role": "region", "aria-label": "Documento" },
   imports: [MatIconButton],
   template: `
     <div class="barra" role="toolbar" aria-label="PDF">
@@ -30,11 +31,15 @@ import type { Pdf } from "./pdf";
     </div>
   `,
   styles: [`
+    // na confirmação, divide a largura com o Conteudo do form
     :host {
+      flex: 1;
       display: flex;
       flex-direction: column;
+      min-width: 0;
       min-height: 0;
       background-color: var(--color-bg);
+      border-right: 1px solid var(--color-border);
     }
 
     .barra {
