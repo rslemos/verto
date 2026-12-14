@@ -27,7 +27,8 @@ async function pdfDeDuasPaginas(): Promise<Pdf> {
   imports: [VisualizadorPdf],
   template: `
     @if (pdf(); as pdf) {
-      <app-visualizador-pdf [pdf]="pdf" [apontado]="apontado()" style="height: 800px" [style.width.px]="largura()"/>
+      <app-visualizador-pdf [pdf]="pdf" [regioes]="regioes()" [(apontado)]="apontado"
+        style="height: 800px" [style.width.px]="largura()"/>
     }
   `,
 })
@@ -35,6 +36,7 @@ class Hospedeiro {
   readonly pdf = signal<Pdf | undefined>(undefined);
   readonly largura = signal(600);
   readonly apontado = signal<Texto | undefined>(undefined);
+  readonly regioes = signal<readonly Texto[]>([]);
 }
 
 const abertos: Pdf[] = [];
@@ -256,6 +258,35 @@ describe("VisualizadorPdf", () => {
     hospedeiro.apontado.set(await trecho(pdf, 2, "segunda página"));
 
     await expect.element(tela.getByText("segunda página")).toBeInViewport();
+  });
+
+  it("aponta a região sob o mouse, e deixa de apontar quando o mouse sai do PDF", async () => {
+    const { tela, hospedeiro, pdf } = await monta();
+    const texto = tela.getByText("primeira página");
+    await expect.element(texto).toBeInTheDocument();
+    const regiao = await trecho(pdf, 1, "primeira página");
+    hospedeiro.regioes.set([regiao]);
+
+    await texto.hover();
+    await expect.poll(() => hospedeiro.apontado()).toBe(regiao);
+    await expect.element(tela.getByRole("mark")).toBeInTheDocument();
+
+    await tela.getByRole("button", { name: "Aumentar" }).hover();
+    await expect.poll(() => hospedeiro.apontado()).toBeUndefined();
+  });
+
+  it("não aponta nada fora das regiões", async () => {
+    const { tela, hospedeiro, pdf } = await monta();
+    const texto = tela.getByText("primeira página");
+    await expect.element(texto).toBeInTheDocument();
+    hospedeiro.regioes.set([await trecho(pdf, 1, "primeira página")]);
+    await texto.hover();
+    await expect.poll(() => hospedeiro.apontado()).toBeDefined();
+
+    // o centro do visualizador: a página, longe do texto
+    await tela.getByRole("region", { name: "Documento" }).hover();
+
+    await expect.poll(() => hospedeiro.apontado()).toBeUndefined();
   });
 
   it("tira o destaque quando nada está apontado", async () => {

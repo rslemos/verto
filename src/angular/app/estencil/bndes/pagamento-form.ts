@@ -14,6 +14,7 @@ import { Conteudo } from "../../confirmation/conteudo";
 import type { Pdf } from "../../pdf/pdf";
 import type { Texto } from "../../pdf/pdf";
 import { VisualizadorPdf } from "../../pdf/visualizador";
+import { trechos } from "../resumo";
 import type { Campo } from "./campo";
 import type { Bases } from "./pagamento";
 import type { Cabecalho } from "./pagamento";
@@ -65,7 +66,7 @@ const BASES: readonly Campo<Bases>[] = [
     @let r = resumo();
     @let f = extraido().fisico;
     @if (pdf(); as pdf) {
-      <app-visualizador-pdf [pdf]="pdf" [apontado]="apontado()"/>
+      <app-visualizador-pdf [pdf]="pdf" [regioes]="regioes()" [(apontado)]="apontado"/>
     }
     <app-conteudo>
     <div class="comprovante">
@@ -73,12 +74,14 @@ const BASES: readonly Campo<Bases>[] = [
       <div class="destaque" [class.oculto]="depurando()">
         <span class="nome">Data do pagamento</span>
         <span class="valor"
+          [class.apontado]="ehApontado(f.cabecalho.dataPagamento)"
           (mouseenter)="apontado.set(f.cabecalho.dataPagamento)"
           (mouseleave)="apontado.set(undefined)">{{ r.cabecalho.dataPagamento }}</span>
       </div>
       <div class="destaque" [class.oculto]="depurando()">
         <span class="nome">Competência</span>
         <span class="valor"
+          [class.apontado]="ehApontado(f.cabecalho.competencia)"
           (mouseenter)="apontado.set(f.cabecalho.competencia)"
           (mouseleave)="apontado.set(undefined)">{{ r.cabecalho.competencia }}</span>
       </div>
@@ -114,21 +117,27 @@ const BASES: readonly Campo<Bases>[] = [
             @let fr = f.rubricas[$index];
             <tr>
               <td class="codigo"
+                [class.apontado]="ehApontado(fr?.codigo)"
                 (mouseenter)="apontado.set(fr?.codigo)"
                 (mouseleave)="apontado.set(undefined)">{{ rubrica.codigo }}</td>
               <td
+                [class.apontado]="ehApontado(fr?.descricao)"
                 (mouseenter)="apontado.set(fr?.descricao)"
                 (mouseleave)="apontado.set(undefined)">{{ rubrica.descricao }}</td>
               <td class="numero"
+                [class.apontado]="ehApontado(fr?.retro)"
                 (mouseenter)="apontado.set(fr?.retro)"
                 (mouseleave)="apontado.set(undefined)">{{ rubrica.retro }}</td>
               <td class="numero"
+                [class.apontado]="ehApontado(fr?.quantidade)"
                 (mouseenter)="apontado.set(fr?.quantidade)"
                 (mouseleave)="apontado.set(undefined)">{{ rubrica.quantidade }}</td>
               <td class="numero"
+                [class.apontado]="ehApontado(fr?.proventos)"
                 (mouseenter)="apontado.set(fr?.proventos)"
                 (mouseleave)="apontado.set(undefined)">{{ rubrica.proventos }}</td>
               <td class="numero"
+                [class.apontado]="ehApontado(fr?.descontos)"
                 (mouseenter)="apontado.set(fr?.descontos)"
                 (mouseleave)="apontado.set(undefined)">{{ rubrica.descontos }}</td>
             </tr>
@@ -138,9 +147,11 @@ const BASES: readonly Campo<Bases>[] = [
           <tr>
             <th colspan="4">Total</th>
             <td class="numero"
+              [class.apontado]="ehApontado(f.totais.proventos)"
               (mouseenter)="apontado.set(f.totais.proventos)"
               (mouseleave)="apontado.set(undefined)">{{ r.totais.proventos }}</td>
             <td class="numero"
+              [class.apontado]="ehApontado(f.totais.descontos)"
               (mouseenter)="apontado.set(f.totais.descontos)"
               (mouseleave)="apontado.set(undefined)">{{ r.totais.descontos }}</td>
           </tr>
@@ -154,6 +165,7 @@ const BASES: readonly Campo<Bases>[] = [
             @for (campo of previsoes; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
               <dd class="numero"
+                [class.apontado]="ehApontado(f.previsoes[campo[1]])"
                 (mouseenter)="apontado.set(f.previsoes[campo[1]])"
                 (mouseleave)="apontado.set(undefined)">{{ r.previsoes[campo[1]] ?? "—" }}</dd>
             }
@@ -165,6 +177,7 @@ const BASES: readonly Campo<Bases>[] = [
             @for (campo of bases; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
               <dd class="numero"
+                [class.apontado]="ehApontado(f.bases[campo[1]])"
                 (mouseenter)="apontado.set(f.bases[campo[1]])"
                 (mouseleave)="apontado.set(undefined)">{{ r.bases[campo[1]] ?? "—" }}</dd>
             }
@@ -176,6 +189,7 @@ const BASES: readonly Campo<Bases>[] = [
             @for (campo of empregado; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
               <dd
+                [class.apontado]="ehApontado(f.cabecalho[campo[1]])"
                 (mouseenter)="apontado.set(f.cabecalho[campo[1]])"
                 (mouseleave)="apontado.set(undefined)">{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
             }
@@ -187,6 +201,7 @@ const BASES: readonly Campo<Bases>[] = [
             @for (campo of empresaEConta; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
               <dd
+                [class.apontado]="ehApontado(f.cabecalho[campo[1]])"
                 (mouseenter)="apontado.set(f.cabecalho[campo[1]])"
                 (mouseleave)="apontado.set(undefined)">{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
             }
@@ -211,11 +226,17 @@ export class EstencilPagamentoBndesForm implements Formulario<DadosExtraidosPaga
   readonly pdf = input<Pdf>();
   protected readonly resumo = computed(() => this.extraido().resumo);
   protected readonly depurando = signal(false);
-  /** O campo sob o mouse, destacado no PDF. */
+  /** O campo sob o mouse, aqui ou no PDF: destacado nos dois lados. */
   protected readonly apontado = signal<Texto | undefined>(undefined);
+  protected readonly regioes = computed(() => trechos(this.extraido().fisico));
   protected readonly tipos = TIPOS_DE_PAGAMENTO;
   protected readonly previsoes = PREVISOES;
   protected readonly bases = BASES;
   protected readonly empregado = EMPREGADO;
   protected readonly empresaEConta = EMPRESA_E_CONTA;
+
+  /** Campo sem valor nunca está apontado: sem isso, com nada apontado, todos os vazios ficariam destacados. */
+  protected ehApontado(texto: Texto | undefined): boolean {
+    return texto !== undefined && texto === this.apontado();
+  }
 }

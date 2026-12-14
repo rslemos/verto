@@ -3,6 +3,7 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import type { Texto } from "../pdf/pdf";
 import { resumo } from "./resumo";
+import { trechos } from "./resumo";
 
 function texto(texto: string): Texto {
   return { texto, pagina: 1, x: 10, y: 20, largura: 30, altura: 9 };
@@ -26,5 +27,16 @@ describe("resumo", () => {
 
   it("deixa como está o que não é texto lido", () => {
     expect(resumo({ confianca: 0.5, grupo: { ativo: true } })).toEqual({ confianca: 0.5, grupo: { ativo: true } });
+  });
+});
+
+describe("trechos", () => {
+  it("junta os textos lidos de qualquer profundidade, sem o que não foi lido", () => {
+    const nome = texto("Fulano");
+    const a1 = texto("A1");
+    const dez = texto("10,00");
+    const extracao = { nome, linhas: [{ codigo: a1, valor: dez }, { codigo: undefined }], confianca: 0.5 };
+
+    expect(trechos(extracao)).toEqual([nome, a1, dez]);
   });
 });

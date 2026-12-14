@@ -7,6 +7,7 @@ import { effect } from "@angular/core";
 import { ElementRef } from "@angular/core";
 import { inject } from "@angular/core";
 import { input } from "@angular/core";
+import { model } from "@angular/core";
 import { signal } from "@angular/core";
 import { viewChild } from "@angular/core";
 import { MatButton } from "@angular/material/button";
@@ -42,7 +43,8 @@ import type { Texto } from "./pdf";
       </span>
     </div>
     <div class="area">
-      <div #container class="container" appLargura (wheel)="roda($event)">
+      <div #container class="container" appLargura (wheel)="roda($event)" (mousemove)="move($event)"
+        (mouseleave)="apontado.set(undefined)">
         <div class="pdfViewer"></div>
         @if (destaque(); as d) {
           <mark #marca [style.left.px]="d.left" [style.top.px]="d.top" [style.width.px]="d.width" [style.height.px]="d.height">
@@ -129,8 +131,10 @@ import type { Texto } from "./pdf";
 })
 export class VisualizadorPdf {
   readonly pdf = input.required<Pdf>();
-  /** O trecho do PDF a destacar. */
-  readonly apontado = input<Texto>();
+  /** Os trechos que o mouse aponta ao passar sobre eles. */
+  readonly regioes = input<readonly Texto[]>([]);
+  /** O trecho destacado: apontado aqui pelo mouse, ou de fora. */
+  readonly apontado = model<Texto>();
 
   /** 1 é 100%. */
   protected readonly escala = signal(1);
@@ -216,6 +220,28 @@ export class VisualizadorPdf {
     // sem isso, o Ctrl+roda também mudaria o zoom da janela inteira
     evento.preventDefault();
     viewer.updateScale({ steps: evento.deltaY < 0 ? 1 : -1, origin: [evento.clientX, evento.clientY] });
+  }
+
+  protected move(evento: MouseEvent): void {
+    this.apontado.set(this.regiaoSob(evento));
+  }
+
+  /** A região sob o mouse: o ponto vai dos pixels da tela para os pontos da página, as medidas do `Texto`. */
+  private regiaoSob(evento: MouseEvent): Texto | undefined {
+    const viewer = this.viewer();
+    if (!viewer || !(evento.target instanceof Element)) return undefined;
+    // a página do pdfjs: a div com a classe page, que guarda o número dela
+    const div = evento.target.closest<HTMLElement>(".page");
+    const numero = Number(div?.dataset["pageNumber"]);
+    // os tipos do pdfjs declaram o getPageView sem tipo
+    const pagina: PDFPageView | undefined = viewer.getPageView(numero - 1);
+    if (!div || !pagina) return undefined;
+    const caixa = div.getBoundingClientRect();
+    const { scale } = pagina.viewport;
+    const x = (evento.clientX - caixa.left - div.clientLeft) / scale;
+    const y = (evento.clientY - caixa.top - div.clientTop) / scale;
+    return this.regioes().find(t =>
+      t.pagina === numero && t.x <= x && x <= t.x + t.largura && t.y <= y && y <= t.y + t.altura);
   }
 
   protected vaiPara(pagina: number): void {

@@ -24,6 +24,17 @@ function resume(valor: unknown): unknown {
   return valor;
 }
 
+/** Os textos lidos da extração, em qualquer profundidade: as regiões do PDF que têm um campo no resumo. */
+export function trechos(extracao: object): readonly Texto[] {
+  return junta(extracao);
+}
+
+function junta(valor: unknown): Texto[] {
+  if (ehTexto(valor)) return [valor];
+  if (typeof valor === "object" && valor !== null) return Object.values(valor).flatMap(junta);
+  return [];
+}
+
 function ehTexto(valor: unknown): valor is Texto {
   return typeof valor === "object" && valor !== null
     && "texto" in valor && "pagina" in valor && "x" in valor && "y" in valor && "largura" in valor && "altura" in valor;

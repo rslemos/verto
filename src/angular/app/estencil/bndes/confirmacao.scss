@@ -113,3 +113,9 @@ dl {
 dd {
   margin: 0;
 }
+
+// o campo apontado, aqui ou no PDF: a mesma cor do destaque no PDF
+.apontado {
+  background-color: rgb(255 200 0 / .35);
+  outline: 2px solid rgb(230 160 0);
+}
