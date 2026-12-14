@@ -2,6 +2,7 @@ import type { Pdf } from "../pdf/pdf";
 
 /** O arquivo recebido, nas formas que os estênceis pedem. */
 export interface Documento {
+  readonly nome: string;
   comoBlob(): Blob;
   /** `undefined` se o arquivo não é PDF (inclusive PDF quebrado). */
   comoPdf(): Promise<Pdf | undefined>;
@@ -11,7 +12,11 @@ export interface Documento {
 export class DocumentoAberto implements Documento, AsyncDisposable {
   private pdf: Promise<Pdf | undefined> | undefined;
 
-  constructor(private readonly file: File) {}
+  readonly nome: string;
+
+  constructor(private readonly file: File) {
+    this.nome = file.name;
+  }
 
   comoBlob(): Blob {
     return this.file;

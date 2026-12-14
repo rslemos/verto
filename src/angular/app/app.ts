@@ -5,6 +5,8 @@ import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
 import { ApresentaFicha } from "./estencil/apresenta-ficha";
+import { DocumentoAberto } from "./estencil/documento";
+import type { Documento } from "./estencil/documento";
 import { ESTENCEIS } from "./estencil/estenceis";
 import type { Ficha } from "./estencil/ficha";
 import { Pipeline } from "./estencil/pipeline";
@@ -16,8 +18,8 @@ import { lePreservadas } from "./ofuscacao/preservadas";
 
 type Estado =
   | { readonly etapa: "drop" }
-  | { readonly etapa: "confirmacao"; readonly file: File; readonly ficha: Ficha }
-  | { readonly etapa: "ofuscacao"; readonly file: File; readonly ofuscadora: Ofuscadora };
+  | { readonly etapa: "confirmacao"; readonly documento: DocumentoAberto; readonly ficha: Ficha }
+  | { readonly etapa: "ofuscacao"; readonly documento: DocumentoAberto; readonly ofuscadora: Ofuscadora };
 
 @Component({
   imports: [Confirmation, DropZone, ApresentaFicha, OfuscacaoForm],
@@ -34,44 +36,58 @@ export class App {
   private salvando = false;
 
   protected async recebe(file: File): Promise<void> {
-    if (this.ofuscando()) {
-      this.ofuscando.set(false);
-      this.preservadas.set("");
-      // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
-      const { Ofuscadora } = await import("./ofuscacao/ofuscadora");
-      this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
-      return;
+    // o App abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
+    const documento = new DocumentoAberto(file);
+    try {
+      if (this.ofuscando()) {
+        this.ofuscando.set(false);
+        this.preservadas.set("");
+        // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
+        const { Ofuscadora } = await import("./ofuscacao/ofuscadora");
+        this.estado.set({ etapa: "ofuscacao", documento, ofuscadora: await Ofuscadora.de(documento.comoBlob()) });
+        return;
+      }
+      const ficha = await this.pipeline.extrai(documento);
+      this.estado.set({ etapa: "confirmacao", documento, ficha });
+    } catch (erro) {
+      await documento[Symbol.asyncDispose]();
+      throw erro;
     }
-    const ficha = await this.pipeline.extrai(file);
-    this.estado.set({ etapa: "confirmacao", file, ficha });
   }
 
-  protected async confirma(file: File, ficha: Ficha): Promise<void> {
+  protected async confirma(ficha: Ficha): Promise<void> {
     // impede gravação dupla por clique repetido em Confirmar
     if (this.salvando) return;
     this.salvando = true;
     try {
-      await ficha.salva(file);
-      this.estado.set({ etapa: "drop" });
+      await ficha.salva();
+      await this.volta();
     } finally {
       this.salvando = false;
     }
   }
 
-  protected async ofusca(file: File, ofuscadora: Ofuscadora): Promise<void> {
+  protected async ofusca(documento: Documento, ofuscadora: Ofuscadora): Promise<void> {
     // impede download duplo por clique repetido em Confirmar
     if (this.salvando) return;
     this.salvando = true;
     try {
       ofuscadora.config = { preservadas: lePreservadas(this.preservadas()) };
-      baixa(await ofuscadora.resultadoOfuscado(), embaralhaNome(file.name));
-      this.estado.set({ etapa: "drop" });
+      baixa(await ofuscadora.resultadoOfuscado(), embaralhaNome(documento.nome));
+      await this.volta();
     } finally {
       this.salvando = false;
     }
   }
 
-  protected cancela(): void {
+  protected async cancela(): Promise<void> {
+    await this.volta();
+  }
+
+  /** Volta à área de soltar. O documento da confirmação, se houver, é fechado. */
+  private async volta(): Promise<void> {
+    const estado = this.estado();
     this.estado.set({ etapa: "drop" });
+    if (estado.etapa !== "drop") await estado.documento[Symbol.asyncDispose]();
   }
 }

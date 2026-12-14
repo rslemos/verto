@@ -10,6 +10,9 @@ import { MatLabel } from "@angular/material/form-field";
 import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
 import type { Formulario } from "../estencil";
+import { Conteudo } from "../../confirmation/conteudo";
+import type { Pdf } from "../../pdf/pdf";
+import { VisualizadorPdf } from "../../pdf/visualizador";
 import type { Campo } from "./campo";
 import type { Bases } from "./pagamento";
 import type { Cabecalho } from "./pagamento";
@@ -56,9 +59,14 @@ const BASES: readonly Campo<Bases>[] = [
 
 @Component({
   selector: "app-estencil-pagamento-bndes-form",
-  imports: [JsonPipe, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect],
+  imports: [Conteudo, JsonPipe, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect, VisualizadorPdf],
   template: `
     @let r = resumo();
+    @if (pdf(); as pdf) {
+      <app-visualizador-pdf [pdf]="pdf"/>
+    }
+    <app-conteudo>
+    <div class="comprovante">
     <section class="topo">
       <div class="destaque" [class.oculto]="depurando()">
         <span class="nome">Data do pagamento</span>
@@ -155,6 +163,8 @@ const BASES: readonly Campo<Bases>[] = [
         </div>
       </section>
     }
+    </div>
+    </app-conteudo>
   `,
   styleUrl: "./confirmacao.scss",
   styles: [`
@@ -167,6 +177,7 @@ const BASES: readonly Campo<Bases>[] = [
 export class EstencilPagamentoBndesForm implements Formulario<DadosExtraidosPagamentoBndes, ComplementoPagamentoBndes> {
   readonly extraido = input.required<DadosExtraidosPagamentoBndes>();
   readonly complemento = model.required<ComplementoPagamentoBndes>();
+  readonly pdf = input<Pdf>();
   protected readonly resumo = computed(() => this.extraido().resumo);
   protected readonly depurando = signal(false);
   protected readonly tipos = TIPOS_DE_PAGAMENTO;

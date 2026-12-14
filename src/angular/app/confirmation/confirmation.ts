@@ -5,6 +5,7 @@ import { output } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatChip } from "@angular/material/chips";
 import { MatChipSet } from "@angular/material/chips";
+import type { Documento } from "../estencil/documento";
 import type { Badge } from "../estencil/estencil";
 import { formatSize } from "./format-size";
 
@@ -14,10 +15,10 @@ import { formatSize } from "./format-size";
   template: `
     <header>
       <div class="metadata">
-        <div class="name" [title]="file().name">{{ file().name }}</div>
+        <div class="name" [title]="documento().nome">{{ documento().nome }}</div>
         <div class="details">
           <span>{{ size() }}</span>
-          <span>{{ file().type || "tipo desconhecido" }}</span>
+          <span>{{ tipo() || "tipo desconhecido" }}</span>
         </div>
       </div>
       <mat-chip-set>
@@ -40,11 +41,14 @@ import { formatSize } from "./format-size";
     </footer>
   `,
   styles: [`
+    // o form projetado no main põe o próprio conteúdo na área "conteudo" (Conteudo)
     :host {
       position: fixed;
       inset: 16px;
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas: "header" "conteudo" "footer";
       overflow: hidden;
       background-color: var(--color-surface);
       border: 1px solid var(--color-border);
@@ -52,7 +56,14 @@ import { formatSize } from "./format-size";
       box-shadow: 0 2px 8px rgb(0 0 0 / .08);
     }
 
+    // com PDF, ele fica na coluna da esquerda, de cima a baixo: o cabeçalho e o rodapé ficam perto do form
+    :host:has(app-visualizador-pdf) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas: "pdf header" "pdf conteudo" "pdf footer";
+    }
+
     header {
+      grid-area: header;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -78,13 +89,9 @@ import { formatSize } from "./format-size";
       color: var(--color-text-secondary);
     }
 
+    // o main não tem caixa: o que o form põe nele vira item do grid
     main {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      padding: 20px;
-      overflow: auto;
+      display: contents;
     }
 
     .metadata {
@@ -98,6 +105,7 @@ import { formatSize } from "./format-size";
     }
 
     footer {
+      grid-area: footer;
       display: flex;
       justify-content: flex-end;
       gap: 8px;
@@ -107,12 +115,13 @@ import { formatSize } from "./format-size";
   `],
 })
 export class Confirmation {
-  readonly file = input.required<File>();
+  readonly documento = input.required<Documento>();
   readonly badge = input.required<Badge>();
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
 
-  protected readonly size = computed(() => formatSize(this.file().size));
+  protected readonly size = computed(() => formatSize(this.documento().comoBlob().size));
+  protected readonly tipo = computed(() => this.documento().comoBlob().type);
   protected readonly icone = computed(() => {
     const badge = this.badge();
     return "icone" in badge ? badge : undefined;

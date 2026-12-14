@@ -4,11 +4,15 @@ import { MatFormField } from "@angular/material/form-field";
 import { MatHint } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
+import { Conteudo } from "../confirmation/conteudo";
+import { SemCaixa } from "../confirmation/sem-caixa";
 
 @Component({
   selector: "app-ofuscacao-form",
-  imports: [MatFormField, MatHint, MatLabel, MatInput],
+  hostDirectives: [SemCaixa],
+  imports: [Conteudo, MatFormField, MatHint, MatInput, MatLabel],
   template: `
+    <app-conteudo>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Palavras preservadas</mat-label>
       <textarea #campo matInput rows="8"
@@ -16,6 +20,7 @@ import { MatInput } from "@angular/material/input";
         (input)="preservadas.set(campo.value)"></textarea>
       <mat-hint>Separadas por espaço; sem diferença de maiúsculas, ignorando pontuação. Rótulos do documento, nunca dados.</mat-hint>
     </mat-form-field>
+    </app-conteudo>
   `,
   styles: [`
     mat-form-field {

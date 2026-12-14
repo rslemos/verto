@@ -32,7 +32,7 @@ export interface Pdf {
 type ItemDeTexto = Extract<TextContent["items"][number], { str: string }>;
 
 class PdfDoPdfjs implements Pdf {
-  constructor(private readonly documento: PDFDocumentProxy) {}
+  constructor(readonly documento: PDFDocumentProxy) {}
 
   get paginas(): number {
     return this.documento.numPages;
@@ -54,6 +54,12 @@ class PdfDoPdfjs implements Pdf {
   fecha(): Promise<void> {
     return this.documento.loadingTask.destroy();
   }
+}
+
+/** O documento do pdfjs por trás do `Pdf`, para quem o desenha na tela. */
+export function documentoPdfjs(pdf: Pdf): PDFDocumentProxy {
+  if (!(pdf instanceof PdfDoPdfjs)) throw new Error("o Pdf não foi aberto por esta camada");
+  return pdf.documento;
 }
 
 /** O PDF lido, ou `undefined` se os bytes não formam um PDF (inclusive PDF quebrado). */

@@ -1,0 +1,219 @@
+import { Component } from "@angular/core";
+import { signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { PDFDocument } from "pdf-lib";
+import { afterEach } from "vitest";
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import { page } from "vitest/browser";
+import { userEvent } from "vitest/browser";
+import { abre } from "./pdf";
+import type { Pdf } from "./pdf";
+import { VisualizadorPdf } from "./visualizador";
+
+async function pdfDeDuasPaginas(): Promise<Pdf> {
+  const doc = await PDFDocument.create();
+  doc.addPage().drawText("primeira página", { x: 50, y: 700 });
+  doc.addPage().drawText("segunda página", { x: 50, y: 700 });
+  const pdf = await abre(await doc.save());
+  if (!pdf) throw new Error("o pdf-lib não gerou um PDF");
+  return pdf;
+}
+
+// como a confirmação usa o visualizador: numa coluna de altura definida
+@Component({
+  imports: [VisualizadorPdf],
+  template: `
+    @if (pdf(); as pdf) {
+      <app-visualizador-pdf [pdf]="pdf" style="height: 800px" [style.width.px]="largura()"/>
+    }
+  `,
+})
+class Hospedeiro {
+  readonly pdf = signal<Pdf | undefined>(undefined);
+  readonly largura = signal(600);
+}
+
+const abertos: Pdf[] = [];
+
+afterEach(async () => {
+  await Promise.all(abertos.splice(0).map(pdf => pdf.fecha()));
+});
+
+async function monta() {
+  const pdf = await pdfDeDuasPaginas();
+  abertos.push(pdf);
+  const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentInstance.pdf.set(pdf);
+  fixture.detectChanges();
+  return { tela: page.elementLocator(fixture.nativeElement), hospedeiro: fixture.componentInstance };
+}
+
+function escala(texto: string | null): number {
+  const numero = Number(texto?.replace("%", ""));
+  if (Number.isNaN(numero)) throw new Error(`escala ilegível: ${texto}`);
+  return numero;
+}
+
+describe("VisualizadorPdf", () => {
+  it("mostra o texto do PDF", async () => {
+    const { tela } = await monta();
+
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+  });
+
+  it("diz em que página se está e quantas o PDF tem", async () => {
+    const { tela } = await monta();
+
+    await expect.element(tela.getByRole("spinbutton", { name: "Página" })).toHaveValue(1);
+    await expect.element(tela.getByText("de 2")).toBeVisible();
+  });
+
+  it("aumenta e diminui a escala", async () => {
+    const { tela } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const inicial = escala(atual.element().textContent);
+
+    await tela.getByRole("button", { name: "Aumentar" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(inicial);
+
+    await tela.getByRole("button", { name: "Diminuir" }).click();
+    await tela.getByRole("button", { name: "Diminuir" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(inicial);
+  });
+
+  it("volta a ajustar o PDF à largura", async () => {
+    const { tela } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const ajustada = escala(atual.element().textContent);
+    await tela.getByRole("button", { name: "Aumentar" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(ajustada);
+
+    await tela.getByRole("button", { name: "Ajustar à largura" }).click();
+
+    await expect.poll(() => escala(atual.element().textContent)).toBe(ajustada);
+  });
+
+  it("ajusta o PDF à página: a página inteira cabe à vista", async () => {
+    const { tela } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const aLargura = escala(atual.element().textContent);
+
+    await tela.getByRole("button", { name: "Ajustar à página" }).click();
+
+    // o PDF de teste é mais alto que largo, e o espaço também: a página inteira pede uma escala menor
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(aLargura);
+  });
+
+  it("ajusta de novo à largura quando o espaço cresce", async () => {
+    const { tela, hospedeiro } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const ajustada = escala(atual.element().textContent);
+
+    hospedeiro.largura.set(1200);
+
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(ajustada * 1.9);
+  });
+
+  it("mantém a página inteira à vista quando o espaço diminui", async () => {
+    const { tela, hospedeiro } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const aLargura = escala(atual.element().textContent);
+    await tela.getByRole("button", { name: "Ajustar à página" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(aLargura);
+    const inteira = escala(atual.element().textContent);
+
+    hospedeiro.largura.set(300);
+
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(inteira);
+  });
+
+  it("mantém o zoom do usuário proporcional ao espaço", async () => {
+    const { tela, hospedeiro } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const ajustada = escala(atual.element().textContent);
+    await tela.getByRole("button", { name: "Aumentar" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(ajustada);
+    const ampliada = escala(atual.element().textContent);
+
+    hospedeiro.largura.set(1200);
+
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThanOrEqual(ampliada * 2 - 1);
+    expect(escala(atual.element().textContent)).toBeLessThanOrEqual(ampliada * 2 + 1);
+  });
+
+  it("aumenta e diminui a escala com Ctrl+roda", async () => {
+    const { tela } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    const texto = tela.getByText("primeira página");
+    await expect.element(texto).toBeInTheDocument();
+    const inicial = escala(atual.element().textContent);
+
+    roda(texto.element(), { deltaY: -100, ctrlKey: true });
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(inicial);
+
+    roda(texto.element(), { deltaY: 100, ctrlKey: true });
+    roda(texto.element(), { deltaY: 100, ctrlKey: true });
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(inicial);
+  });
+
+  it("deixa a roda sem Ctrl só rolar o PDF", async () => {
+    const { tela } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    const texto = tela.getByText("primeira página");
+    await expect.element(texto).toBeInTheDocument();
+    const inicial = escala(atual.element().textContent);
+
+    const evento = roda(texto.element(), { deltaY: -100, ctrlKey: false });
+
+    expect(evento.defaultPrevented).toBe(false);
+    await expect.element(tela.getByText("segunda página")).toBeInTheDocument();
+    expect(escala(atual.element().textContent)).toBe(inicial);
+  });
+
+  it("vai para a próxima página e volta", async () => {
+    const { tela } = await monta();
+    const pagina = tela.getByRole("spinbutton", { name: "Página" });
+    await expect.element(tela.getByText("de 2")).toBeVisible();
+
+    await tela.getByRole("button", { name: "Próxima página" }).click();
+    await expect.element(pagina).toHaveValue(2);
+    await expect.element(tela.getByRole("button", { name: "Próxima página" })).toBeDisabled();
+
+    await tela.getByRole("button", { name: "Página anterior" }).click();
+    await expect.element(pagina).toHaveValue(1);
+    await expect.element(tela.getByRole("button", { name: "Página anterior" })).toBeDisabled();
+  });
+
+  it("vai para a página digitada", async () => {
+    const { tela } = await monta();
+    const pagina = tela.getByRole("spinbutton", { name: "Página" });
+    await expect.element(tela.getByText("de 2")).toBeVisible();
+
+    await pagina.fill("2");
+    await userEvent.keyboard("{Enter}");
+
+    await expect.element(tela.getByRole("button", { name: "Próxima página" })).toBeDisabled();
+  });
+});
+
+/** A roda do mouse sobre o elemento. O vitest não tem roda com Ctrl: o evento é disparado à mão. */
+function roda(elemento: Element, opcoes: { deltaY: number; ctrlKey: boolean }): WheelEvent {
+  const caixa = elemento.getBoundingClientRect();
+  const evento = new WheelEvent("wheel", {
+    ...opcoes,
+    clientX: caixa.left + 1,
+    clientY: caixa.top + 1,
+    bubbles: true,
+    cancelable: true,
+  });
+  elemento.dispatchEvent(evento);
+  return evento;
+}

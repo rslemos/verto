@@ -1,4 +1,4 @@
-import { DocumentoAberto } from "./documento";
+import type { Documento } from "./documento";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 import type { Substituto } from "./estencil";
@@ -15,9 +15,8 @@ export class Pipeline {
     private readonly substituto: Substituto,
   ) {}
 
-  async extrai(file: File): Promise<Ficha> {
-    // o extraído não guarda nada do documento: fecha ao sair, com ou sem erro
-    await using documento = new DocumentoAberto(file);
+  /** Lê o documento sem fechá-lo: quem abriu o documento o fecha. */
+  async extrai(documento: Documento): Promise<Ficha> {
     // o extraído vencedor anda junto com o estêncil de origem até o abreFicha.
     // O compilador não confere esse par: na lista, todo estêncil tem o tipo geral Estencil.
     // A garantia vem deste laço, que monta o par logo depois do tentaExtrair.
@@ -26,7 +25,7 @@ export class Pipeline {
       const extraido = await estencil.tentaExtrair(documento);
       if (extraido && (!melhor || extraido.confianca > melhor.extraido.confianca)) melhor = { estencil, extraido };
     }
-    if (melhor) return abreFicha(melhor.estencil, melhor.extraido);
-    return abreFicha(this.substituto, await this.substituto.tentaExtrair(documento));
+    if (melhor) return abreFicha(melhor.estencil, melhor.extraido, documento);
+    return abreFicha(this.substituto, await this.substituto.tentaExtrair(documento), documento);
   }
 }

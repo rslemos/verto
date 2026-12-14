@@ -7,7 +7,10 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
+import { pdfDeTeste } from "../../../testing/pdf";
+import type { Pdf } from "../pdf/pdf";
 import { ApresentaFicha } from "./apresenta-ficha";
+import type { Documento } from "./documento";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 import type { Formulario } from "./estencil";
@@ -28,18 +31,20 @@ interface ComplementoFalso {
   template: `
     <h2>{{ extraido().titulo }}</h2>
     <label>Nota <input #campo [value]="complemento().nota" (input)="complemento.set({ nota: campo.value })"></label>
+    <p>{{ pdf() ? "PDF de " + pdf()?.paginas + " página(s)" : "sem PDF" }}</p>
   `,
 })
 class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
   readonly extraido = input.required<DadosExtraidosFalso>();
   readonly complemento = model.required<ComplementoFalso>();
+  readonly pdf = input<Pdf>();
 }
 
 /** Guarda o que salvou, em vez de gravar no banco. */
 class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly id = "falso";
   readonly badge = { texto: "Falso" };
-  readonly salvos: { arquivo: File; extraido: DadosExtraidosFalso; complemento: ComplementoFalso }[] = [];
+  readonly salvos: { documento: Documento; extraido: DadosExtraidosFalso; complemento: ComplementoFalso }[] = [];
 
   // só para cumprir a interface Estencil: a ficha recebe o extraído pronto
   async tentaExtrair(): Promise<undefined> {
@@ -54,8 +59,8 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
     return FormFalso;
   }
 
-  async salva(arquivo: File, extraido: DadosExtraidosFalso, complemento: ComplementoFalso): Promise<void> {
-    this.salvos.push({ arquivo, extraido, complemento });
+  async salva(documento: Documento, extraido: DadosExtraidosFalso, complemento: ComplementoFalso): Promise<void> {
+    this.salvos.push({ documento, extraido, complemento });
   }
 }
 
@@ -67,16 +72,22 @@ class Hospedeiro {
   ficha!: Ficha;
 }
 
+/** Um documento com o PDF dado, ou sem PDF. */
+function documentoFalso(pdf?: Pdf): Documento {
+  return { nome: ARQUIVO.name, comoBlob: () => ARQUIVO, comoPdf: async () => pdf };
+}
+
 const EXTRAIDO: DadosExtraidosFalso = { estencilId: "falso", confianca: 1, titulo: "Extrato de março" };
 const ARQUIVO = new File(["%PDF-1.7"], "extrato.pdf", { type: "application/pdf" });
 
-function monta() {
+function monta(pdf?: Pdf) {
   const estencil = new EstencilFalso();
-  const ficha = abreFicha(estencil, EXTRAIDO);
+  const documento = documentoFalso(pdf);
+  const ficha = abreFicha(estencil, EXTRAIDO, documento);
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.ficha = ficha;
   fixture.detectChanges();
-  return { estencil, ficha, tela: page.elementLocator(fixture.nativeElement) };
+  return { documento, estencil, ficha, tela: page.elementLocator(fixture.nativeElement) };
 }
 
 describe("abreFicha", () => {
@@ -99,23 +110,35 @@ describe("abreFicha", () => {
   });
 
   it("salva o extraído com o complemento editado pelo usuário", async () => {
-    const { estencil, ficha, tela } = monta();
+    const { documento, estencil, ficha, tela } = monta();
     const nota = tela.getByRole("textbox", { name: "Nota" });
 
     await nota.click();
     await userEvent.keyboard(" amanhã");
-    await ficha.salva(ARQUIVO);
+    await ficha.salva();
 
     expect(estencil.salvos).toEqual([
-      { arquivo: ARQUIVO, extraido: EXTRAIDO, complemento: { nota: "a conferir amanhã" } },
+      { documento, extraido: EXTRAIDO, complemento: { nota: "a conferir amanhã" } },
     ]);
   });
 
   it("salva o complemento inicial quando o usuário não mexe no form", async () => {
-    const { estencil, ficha } = monta();
+    const { documento, estencil, ficha } = monta();
 
-    await ficha.salva(ARQUIVO);
+    await ficha.salva();
 
-    expect(estencil.salvos).toEqual([{ arquivo: ARQUIVO, extraido: EXTRAIDO, complemento: { nota: "a conferir" } }]);
+    expect(estencil.salvos).toEqual([{ documento, extraido: EXTRAIDO, complemento: { nota: "a conferir" } }]);
+  });
+
+  it("entrega ao form o PDF do documento", async () => {
+    const { tela } = monta(await pdfDeTeste());
+
+    await expect.element(tela.getByText("PDF de 1 página(s)")).toBeVisible();
+  });
+
+  it("avisa o form quando o arquivo não é PDF", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByText("sem PDF")).toBeVisible();
   });
 });

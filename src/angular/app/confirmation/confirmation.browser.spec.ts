@@ -1,34 +1,75 @@
 import { Component } from "@angular/core";
+import { input } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
+import { documentoDeTeste } from "../../../testing/documento";
+import { pdfDeTeste } from "../../../testing/pdf";
+import type { Documento } from "../estencil/documento";
 import type { Badge } from "../estencil/estencil";
+import type { Pdf } from "../pdf/pdf";
+import { VisualizadorPdf } from "../pdf/visualizador";
 import { Confirmation } from "./confirmation";
+import { Conteudo } from "./conteudo";
+import { SemCaixa } from "./sem-caixa";
 
-// como o app usa a confirmação: com o formulário do estêncil projetado dentro
+/** Um form como os dos estênceis: o host sem caixa, como a ficha o monta, e o conteúdo no Conteudo. */
 @Component({
-  imports: [Confirmation],
+  selector: "app-form-falso",
+  hostDirectives: [SemCaixa],
+  imports: [Conteudo, VisualizadorPdf],
   template: `
-    <app-confirmation [file]="file" [badge]="badge" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
+    @if (pdf(); as pdf) {
+      <app-visualizador-pdf [pdf]="pdf"/>
+    }
+    <app-conteudo>
       <p>formulário do estêncil</p>
+      @for (linha of linhas(); track linha) {
+        <p>linha {{ linha }}</p>
+      }
+    </app-conteudo>
+  `,
+})
+class FormFalso {
+  readonly linhas = input<readonly number[]>([]);
+  readonly pdf = input<Pdf>();
+}
+
+// como o app usa a confirmação: com o form do estêncil projetado dentro
+@Component({
+  imports: [Confirmation, FormFalso],
+  template: `
+    <app-confirmation [documento]="documento" [badge]="badge" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
+      <app-form-falso [linhas]="linhas" [pdf]="pdf"/>
     </app-confirmation>
   `,
 })
 class Hospedeiro {
-  file = new File(["%PDF-1.7"], "contracheque.pdf", { type: "application/pdf" });
+  linhas: readonly number[] = [];
+  pdf: Pdf | undefined = undefined;
+  documento = documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf");
   badge: Badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
   confirmou = false;
   cancelou = false;
 }
 
-function monta({ file, badge }: { file?: File; badge?: Badge } = {}) {
+function monta(
+  { documento, badge, linhas, pdf }: { documento?: Documento; badge?: Badge; linhas?: number; pdf?: Pdf } = {},
+) {
   const fixture = TestBed.createComponent(Hospedeiro);
-  if (file) fixture.componentInstance.file = file;
+  fixture.componentInstance.pdf = pdf;
+  if (linhas) fixture.componentInstance.linhas = Array.from({ length: linhas }, (_, i) => i + 1);
+  if (documento) fixture.componentInstance.documento = documento;
   if (badge) fixture.componentInstance.badge = badge;
   fixture.detectChanges();
   return { hospedeiro: fixture.componentInstance, tela: page.elementLocator(fixture.nativeElement) };
+}
+
+function caixa(elemento: Element | null): DOMRect {
+  if (!elemento) throw new Error("elemento ausente");
+  return elemento.getBoundingClientRect();
 }
 
 describe("Confirmation", () => {
@@ -55,7 +96,7 @@ describe("Confirmation", () => {
   });
 
   it("diz quando o tipo do arquivo é desconhecido", async () => {
-    const { tela } = monta({ file: new File(["x"], "sem-extensao") });
+    const { tela } = monta({ documento: documentoDeTeste("x", "sem-extensao") });
 
     await expect.element(tela.getByText("tipo desconhecido")).toBeVisible();
   });
@@ -64,6 +105,35 @@ describe("Confirmation", () => {
     const { tela } = monta();
 
     await expect.element(tela.getByText("formulário do estêncil")).toBeVisible();
+  });
+
+  it("mantém o cabeçalho e o rodapé à vista quando o form é longo", async () => {
+    const { tela } = monta({ linhas: 200 });
+
+    await expect.element(tela.getByText("contracheque.pdf")).toBeInViewport();
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeInViewport();
+    await expect.element(tela.getByText("linha 200", { exact: true })).not.toBeInViewport();
+  });
+
+  it("põe o PDF à esquerda, de cima a baixo, e o cabeçalho, o form e o rodapé à direita", async () => {
+    const { tela } = monta({ pdf: await pdfDeTeste() });
+    const documento = tela.getByRole("region", { name: "Documento" });
+    await expect.element(documento).toBeVisible();
+
+    const pdf = caixa(documento.element());
+    const nome = caixa(tela.getByText("contracheque.pdf").element());
+    const form = caixa(tela.getByText("formulário do estêncil").element());
+    const confirmar = caixa(tela.getByRole("button", { name: "Confirmar" }).element());
+    expect(pdf.top).toBeLessThan(nome.top);
+    expect(pdf.bottom).toBeGreaterThan(confirmar.bottom);
+    for (const direita of [nome, form, confirmar]) expect(direita.left).toBeGreaterThanOrEqual(pdf.right);
+  });
+
+  it("deixa o form sozinho quando não há PDF", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByText("formulário do estêncil")).toBeVisible();
+    expect(tela.getByRole("toolbar", { name: "PDF" }).query()).toBeNull();
   });
 
   it("avisa quando o usuário confirma", async () => {

@@ -1,5 +1,5 @@
 // o leiaute comum às confirmações dos comprovantes do BNDES
-:host {
+.comprovante {
   display: flex;
   flex-direction: column;
   gap: 24px;

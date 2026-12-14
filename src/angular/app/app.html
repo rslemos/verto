@@ -6,14 +6,14 @@
       (fileSelected)="recebe($event)"/>
   }
   @case ("confirmacao") {
-    <app-confirmation [file]="e.file" [badge]="e.ficha.badge"
-      (cancelled)="cancela()" (confirmed)="confirma(e.file, e.ficha)">
+    <app-confirmation [documento]="e.documento" [badge]="e.ficha.badge"
+      (cancelled)="cancela()" (confirmed)="confirma(e.ficha)">
       <ng-container [appFicha]="e.ficha"/>
     </app-confirmation>
   }
   @case ("ofuscacao") {
-    <app-confirmation [file]="e.file" [badge]="{ texto: 'Ofuscação' }"
-      (cancelled)="cancela()" (confirmed)="ofusca(e.file, e.ofuscadora)">
+    <app-confirmation [documento]="e.documento" [badge]="{ texto: 'Ofuscação' }"
+      (cancelled)="cancela()" (confirmed)="ofusca(e.documento, e.ofuscadora)">
       <app-ofuscacao-form [(preservadas)]="preservadas"/>
     </app-confirmation>
   }

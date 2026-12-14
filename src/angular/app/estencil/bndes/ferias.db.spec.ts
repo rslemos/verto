@@ -5,6 +5,7 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import type { DbRow } from "../../../../electron/api";
 import { bancoNaJanela } from "../../../../testing/banco";
+import { documentoDeTeste } from "../../../../testing/documento";
 import { FERIAS } from "../../../../testing/ferias";
 import { EstencilFeriasBndes } from "./ferias";
 
@@ -18,7 +19,7 @@ describe("EstencilFeriasBndes", () => {
   });
 
   it("grava o arquivo e o extraído", async () => {
-    await ferias.salva(new File(["x"], "ferias.pdf"), FERIAS, {});
+    await ferias.salva(documentoDeTeste("x", "ferias.pdf"), FERIAS, {});
 
     expect(await consulta("SELECT nome, estencil FROM arquivo")).toEqual([
       { nome: "ferias.pdf", estencil: "ferias-bndes" },

@@ -33,12 +33,12 @@ export class EstencilZero implements Substituto<DadosExtraidosEstencilZero, Comp
   }
 
   async salva(
-    arquivo: File,
+    documento: Documento,
     extraido: DadosExtraidosEstencilZero,
     { observacao }: ComplementoEstencilZero,
   ): Promise<void> {
     await this.db.transaction(async tx => {
-      const id = await gravaArquivo(tx, arquivo, extraido.estencilId);
+      const id = await gravaArquivo(tx, documento, extraido.estencilId);
       await tx.execute(
         "INSERT INTO estencil_zero (arquivo_id, observacao) VALUES ($1, $2)",
         [id, observacao.trim() === "" ? null : observacao],
