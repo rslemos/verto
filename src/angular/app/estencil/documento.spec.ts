@@ -21,6 +21,11 @@ describe("DocumentoAberto", () => {
     expect(documento.comoBlob()).toBe(file);
   });
 
+  it("tem o nome do arquivo", async () => {
+    await using documento = new DocumentoAberto(arquivo("conteúdo", "extrato de março.pdf"));
+    expect(documento.nome).toBe("extrato de março.pdf");
+  });
+
   it("lê o PDF", async () => {
     await using documento = new DocumentoAberto(arquivo(new Uint8Array(await bytesDePdf())));
     const textos = await (await documento.comoPdf())?.textos(1);

@@ -28,7 +28,7 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
   complementoInicial(): C;
   /** Carrega o form do estêncil só quando ele é usado: o form não entra no pacote inicial do app. */
   formulario(): Promise<Type<Formulario<D, C>>>;
-  salva(arquivo: File, extraido: D, complemento: C): Promise<void>;
+  salva(documento: Documento, extraido: D, complemento: C): Promise<void>;
 }
 
 /** Fica com o arquivo que nenhum estêncil reconhece: por isso reconhece qualquer um. */

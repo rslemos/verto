@@ -14,8 +14,8 @@ export interface Ficha {
   readonly badge: Badge;
   /** Põe o form do estêncil no lugar dado, ligado ao extraído e ao complemento. */
   apresenta(lugar: ViewContainerRef): Promise<void>;
-  /** Salva o arquivo com o extraído e com o complemento editado pelo usuário. */
-  salva(arquivo: File): Promise<void>;
+  /** Salva o documento com o extraído e com o complemento editado pelo usuário. */
+  salva(): Promise<void>;
 }
 
 /**
@@ -42,6 +42,6 @@ export function abreFicha<D extends DadosExtraidos, C extends object>(
         ],
       });
     },
-    salva: arquivo => estencil.salva(arquivo, extraido, complemento()),
+    salva: () => estencil.salva(documento, extraido, complemento()),
   };
 }

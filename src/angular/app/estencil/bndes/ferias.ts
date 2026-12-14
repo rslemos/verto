@@ -197,12 +197,12 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes, 
   }
 
   async salva(
-    arquivo: File,
+    documento: Documento,
     extraido: DadosExtraidosFeriasBndes,
     _complemento: ComplementoFeriasBndes,
   ): Promise<void> {
     await this.db.transaction(async tx => {
-      const id = await gravaArquivo(tx, arquivo, extraido.estencilId);
+      const id = await gravaArquivo(tx, documento, extraido.estencilId);
       await tx.execute(
         "INSERT INTO estencil_ferias_bndes (arquivo_id, json_extraido) VALUES ($1, $2)",
         [id, JSON.stringify(extraido)],

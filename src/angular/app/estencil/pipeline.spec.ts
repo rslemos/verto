@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import type { Documento } from "./documento";
+import { documentoDeTeste } from "../../../testing/documento";
 import { ESTENCEIS } from "./estenceis";
 import type { Badge } from "./estencil";
 import type { DadosExtraidos } from "./estencil";
@@ -55,8 +55,7 @@ class SubstitutoFalso implements Substituto {
 }
 
 const substituto = new SubstitutoFalso();
-const arquivo = new File(["só texto"], "nota.txt");
-const documento: Documento = { comoBlob: () => arquivo, comoPdf: async () => undefined };
+const documento = documentoDeTeste("só texto", "nota.txt");
 
 describe("Pipeline", () => {
   it("fica com o estêncil de maior confiança", async () => {

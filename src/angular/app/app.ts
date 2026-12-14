@@ -54,12 +54,12 @@ export class App {
     }
   }
 
-  protected async confirma(file: File, ficha: Ficha): Promise<void> {
+  protected async confirma(ficha: Ficha): Promise<void> {
     // impede gravação dupla por clique repetido em Confirmar
     if (this.salvando) return;
     this.salvando = true;
     try {
-      await ficha.salva(file);
+      await ficha.salva();
       await this.volta();
     } finally {
       this.salvando = false;
