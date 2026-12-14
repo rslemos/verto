@@ -26,7 +26,16 @@ import type { Pdf } from "./pdf";
       <button matIconButton type="button" aria-label="Aumentar" (click)="viewer()?.increaseScale()">+</button>
       <button matButton type="button" class="ajuste" (click)="ajusta('page-width')">Ajustar à largura</button>
       <button matButton type="button" class="ajuste" (click)="ajusta('page-fit')">Ajustar à página</button>
-      <span class="pagina">Página {{ pagina() }} de {{ paginas() }}</span>
+      <span class="pagina">
+        <button matIconButton type="button" aria-label="Página anterior" [disabled]="pagina() <= 1"
+          (click)="viewer()?.previousPage()">‹</button>
+        <span>Página</span>
+        <input #campo type="number" aria-label="Página" min="1" [max]="paginas()" [value]="pagina()"
+          (change)="vaiPara(campo.valueAsNumber)">
+        <span>de {{ paginas() }}</span>
+        <button matIconButton type="button" aria-label="Próxima página" [disabled]="pagina() >= paginas()"
+          (click)="viewer()?.nextPage()">›</button>
+      </span>
     </div>
     <div class="area">
       <div #container class="container" appLargura (wheel)="roda($event)">
@@ -74,9 +83,18 @@ import type { Pdf } from "./pdf";
     }
 
     .pagina {
+      display: flex;
+      align-items: center;
+      gap: 4px;
       margin-left: auto;
       color: var(--color-text-secondary);
       font-variant-numeric: tabular-nums;
+    }
+
+    .pagina input {
+      width: 5ch;
+      font: inherit;
+      text-align: center;
     }
 
     .area {
@@ -150,6 +168,11 @@ export class VisualizadorPdf {
     // sem isso, o Ctrl+roda também mudaria o zoom da janela inteira
     evento.preventDefault();
     viewer.updateScale({ steps: evento.deltaY < 0 ? 1 : -1, origin: [evento.clientX, evento.clientY] });
+  }
+
+  protected vaiPara(pagina: number): void {
+    const viewer = this.viewer();
+    if (viewer) viewer.currentPageNumber = pagina;
   }
 
   /** Largura: a página ocupa a largura toda. Página: a página inteira cabe à vista. */

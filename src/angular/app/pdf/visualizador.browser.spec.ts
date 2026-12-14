@@ -7,6 +7,7 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { abre } from "./pdf";
 import type { Pdf } from "./pdf";
 import { VisualizadorPdf } from "./visualizador";
@@ -65,7 +66,8 @@ describe("VisualizadorPdf", () => {
   it("diz em que página se está e quantas o PDF tem", async () => {
     const { tela } = await monta();
 
-    await expect.element(tela.getByText("Página 1 de 2")).toBeVisible();
+    await expect.element(tela.getByRole("spinbutton", { name: "Página" })).toHaveValue(1);
+    await expect.element(tela.getByText("de 2")).toBeVisible();
   });
 
   it("aumenta e diminui a escala", async () => {
@@ -174,6 +176,31 @@ describe("VisualizadorPdf", () => {
     expect(evento.defaultPrevented).toBe(false);
     await expect.element(tela.getByText("segunda página")).toBeInTheDocument();
     expect(escala(atual.element().textContent)).toBe(inicial);
+  });
+
+  it("vai para a próxima página e volta", async () => {
+    const { tela } = await monta();
+    const pagina = tela.getByRole("spinbutton", { name: "Página" });
+    await expect.element(tela.getByText("de 2")).toBeVisible();
+
+    await tela.getByRole("button", { name: "Próxima página" }).click();
+    await expect.element(pagina).toHaveValue(2);
+    await expect.element(tela.getByRole("button", { name: "Próxima página" })).toBeDisabled();
+
+    await tela.getByRole("button", { name: "Página anterior" }).click();
+    await expect.element(pagina).toHaveValue(1);
+    await expect.element(tela.getByRole("button", { name: "Página anterior" })).toBeDisabled();
+  });
+
+  it("vai para a página digitada", async () => {
+    const { tela } = await monta();
+    const pagina = tela.getByRole("spinbutton", { name: "Página" });
+    await expect.element(tela.getByText("de 2")).toBeVisible();
+
+    await pagina.fill("2");
+    await userEvent.keyboard("{Enter}");
+
+    await expect.element(tela.getByRole("button", { name: "Próxima página" })).toBeDisabled();
   });
 });
 
