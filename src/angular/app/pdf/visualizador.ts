@@ -7,6 +7,7 @@ import { inject } from "@angular/core";
 import { input } from "@angular/core";
 import { signal } from "@angular/core";
 import { viewChild } from "@angular/core";
+import { MatButton } from "@angular/material/button";
 import { MatIconButton } from "@angular/material/button";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
@@ -16,12 +17,14 @@ import type { Pdf } from "./pdf";
 @Component({
   selector: "app-visualizador-pdf",
   host: { "role": "region", "aria-label": "Documento" },
-  imports: [MatIconButton],
+  imports: [MatButton, MatIconButton],
   template: `
     <div class="barra" role="toolbar" aria-label="PDF">
       <button matIconButton type="button" aria-label="Diminuir" (click)="viewer()?.decreaseScale()">−</button>
       <span class="escala">{{ escala() }}%</span>
       <button matIconButton type="button" aria-label="Aumentar" (click)="viewer()?.increaseScale()">+</button>
+      <button matButton type="button" class="ajuste" (click)="ajusta('page-width')">Ajustar à largura</button>
+      <button matButton type="button" class="ajuste" (click)="ajusta('page-fit')">Ajustar à página</button>
       <span class="pagina">Página {{ pagina() }} de {{ paginas() }}</span>
     </div>
     <div class="area">
@@ -56,6 +59,17 @@ import type { Pdf } from "./pdf";
       min-width: 5ch;
       text-align: center;
       font-variant-numeric: tabular-nums;
+    }
+
+    // sem espaço, o rótulo encolhe com "…" à esquerda: "…à largura";
+    // o display block deixa o text-overflow agir (o matButton é inline-flex)
+    .ajuste {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      direction: rtl;
     }
 
     .pagina {
@@ -105,6 +119,12 @@ export class VisualizadorPdf {
       this.pagina.set(1);
       this.paginas.set(documento.numPages);
     });
+  }
+
+  /** Largura: a página ocupa a largura toda. Página: a página inteira cabe à vista. */
+  protected ajusta(modo: "page-width" | "page-fit"): void {
+    const viewer = this.viewer();
+    if (viewer) viewer.currentScaleValue = modo;
   }
 
   private async cria(desligado: AbortSignal): Promise<void> {

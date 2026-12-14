@@ -80,4 +80,29 @@ describe("VisualizadorPdf", () => {
     await tela.getByRole("button", { name: "Diminuir" }).click();
     await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(inicial);
   });
+
+  it("volta a ajustar o PDF à largura", async () => {
+    const tela = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const ajustada = escala(atual.element().textContent);
+    await tela.getByRole("button", { name: "Aumentar" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(ajustada);
+
+    await tela.getByRole("button", { name: "Ajustar à largura" }).click();
+
+    await expect.poll(() => escala(atual.element().textContent)).toBe(ajustada);
+  });
+
+  it("ajusta o PDF à página: a página inteira cabe à vista", async () => {
+    const tela = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const aLargura = escala(atual.element().textContent);
+
+    await tela.getByRole("button", { name: "Ajustar à página" }).click();
+
+    // o PDF de teste é mais alto que largo, e o espaço também: a página inteira pede uma escala menor
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(aLargura);
+  });
 });
