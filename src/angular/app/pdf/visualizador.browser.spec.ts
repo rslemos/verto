@@ -10,6 +10,7 @@ import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
 import { abre } from "./pdf";
 import type { Pdf } from "./pdf";
+import type { Texto } from "./pdf";
 import { VisualizadorPdf } from "./visualizador";
 
 async function pdfDeDuasPaginas(): Promise<Pdf> {
@@ -26,13 +27,14 @@ async function pdfDeDuasPaginas(): Promise<Pdf> {
   imports: [VisualizadorPdf],
   template: `
     @if (pdf(); as pdf) {
-      <app-visualizador-pdf [pdf]="pdf" style="height: 800px" [style.width.px]="largura()"/>
+      <app-visualizador-pdf [pdf]="pdf" [apontado]="apontado()" style="height: 800px" [style.width.px]="largura()"/>
     }
   `,
 })
 class Hospedeiro {
   readonly pdf = signal<Pdf | undefined>(undefined);
   readonly largura = signal(600);
+  readonly apontado = signal<Texto | undefined>(undefined);
 }
 
 const abertos: Pdf[] = [];
@@ -47,7 +49,23 @@ async function monta() {
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.pdf.set(pdf);
   fixture.detectChanges();
-  return { tela: page.elementLocator(fixture.nativeElement), hospedeiro: fixture.componentInstance };
+  return { tela: page.elementLocator(fixture.nativeElement), hospedeiro: fixture.componentInstance, pdf };
+}
+
+/** O trecho do PDF com o texto dado, como o estêncil o leria. */
+async function trecho(pdf: Pdf, pagina: number, texto: string): Promise<Texto> {
+  const achado = (await pdf.textos(pagina)).find(t => t.texto === texto);
+  if (!achado) throw new Error(`sem "${texto}" na página ${pagina}`);
+  return achado;
+}
+
+/** Se o centro de um elemento cai dentro do outro. */
+function centroDentro(dentro: Element, fora: Element): boolean {
+  const a = dentro.getBoundingClientRect();
+  const b = fora.getBoundingClientRect();
+  const x = a.left + a.width / 2;
+  const y = a.top + a.height / 2;
+  return b.left <= x && x <= b.right && b.top <= y && y <= b.bottom;
 }
 
 function escala(texto: string | null): number {
@@ -190,6 +208,44 @@ describe("VisualizadorPdf", () => {
     await tela.getByRole("button", { name: "Página anterior" }).click();
     await expect.element(pagina).toHaveValue(1);
     await expect.element(tela.getByRole("button", { name: "Página anterior" })).toBeDisabled();
+  });
+
+  it("destaca o trecho apontado", async () => {
+    const { tela, hospedeiro, pdf } = await monta();
+    const texto = tela.getByText("primeira página");
+    await expect.element(texto).toBeInTheDocument();
+    await expect.element(tela.getByRole("mark")).not.toBeInTheDocument();
+
+    hospedeiro.apontado.set(await trecho(pdf, 1, "primeira página"));
+
+    await expect.element(tela.getByRole("mark")).toBeInTheDocument();
+    expect(centroDentro(texto.element(), tela.getByRole("mark").element())).toBe(true);
+  });
+
+  it("mantém o destaque sobre o trecho quando a escala muda", async () => {
+    const { tela, hospedeiro, pdf } = await monta();
+    const texto = tela.getByText("primeira página");
+    await expect.element(texto).toBeInTheDocument();
+    hospedeiro.apontado.set(await trecho(pdf, 1, "primeira página"));
+    const destaque = tela.getByRole("mark");
+    await expect.element(destaque).toBeInTheDocument();
+    const antes = destaque.element().getBoundingClientRect().width;
+
+    await tela.getByRole("button", { name: "Aumentar" }).click();
+
+    await expect.poll(() => destaque.element().getBoundingClientRect().width).toBeGreaterThan(antes);
+    await expect.poll(() => centroDentro(texto.element(), destaque.element())).toBe(true);
+  });
+
+  it("tira o destaque quando nada está apontado", async () => {
+    const { tela, hospedeiro, pdf } = await monta();
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    hospedeiro.apontado.set(await trecho(pdf, 1, "primeira página"));
+    await expect.element(tela.getByRole("mark")).toBeInTheDocument();
+
+    hospedeiro.apontado.set(undefined);
+
+    await expect.element(tela.getByRole("mark")).not.toBeInTheDocument();
   });
 
   it("vai para a página digitada", async () => {
