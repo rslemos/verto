@@ -1,4 +1,5 @@
 import { afterNextRender } from "@angular/core";
+import { afterRenderEffect } from "@angular/core";
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { DestroyRef } from "@angular/core";
@@ -44,7 +45,7 @@ import type { Texto } from "./pdf";
       <div #container class="container" appLargura (wheel)="roda($event)">
         <div class="pdfViewer"></div>
         @if (destaque(); as d) {
-          <mark [style.left.px]="d.left" [style.top.px]="d.top" [style.width.px]="d.width" [style.height.px]="d.height">
+          <mark #marca [style.left.px]="d.left" [style.top.px]="d.top" [style.width.px]="d.width" [style.height.px]="d.height">
           </mark>
         }
       </div>
@@ -141,6 +142,7 @@ export class VisualizadorPdf {
 
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>("container");
   private readonly espaco = viewChild.required(Largura);
+  private readonly marca = viewChild<ElementRef<HTMLElement>>("marca");
 
   /** Onde fica o destaque do trecho apontado, em pixels a partir do canto do container. */
   protected readonly destaque = computed(() => {
@@ -171,6 +173,12 @@ export class VisualizadorPdf {
       this.viewer()?.setDocument(null);
     });
     afterNextRender(() => this.cria(desligado.signal));
+    // o trecho apontado vem à vista: o usuário não precisa procurá-lo no PDF. O destaque entra no effect porque, de
+    // um trecho direto a outro, o <mark> é o mesmo elemento: só o lugar dele muda
+    afterRenderEffect(() => {
+      this.destaque();
+      this.marca()?.nativeElement.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
     effect(() => {
       const viewer = this.viewer();
       if (!viewer || !this.documentoPdfjs) return;

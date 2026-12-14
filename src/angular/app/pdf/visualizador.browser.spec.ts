@@ -237,6 +237,27 @@ describe("VisualizadorPdf", () => {
     await expect.poll(() => centroDentro(texto.element(), destaque.element())).toBe(true);
   });
 
+  it("rola o PDF até o trecho apontado", async () => {
+    const { tela, hospedeiro, pdf } = await monta();
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+
+    hospedeiro.apontado.set(await trecho(pdf, 2, "segunda página"));
+
+    await expect.element(tela.getByRole("mark")).toBeInViewport();
+    await expect.element(tela.getByText("segunda página")).toBeInViewport();
+  });
+
+  it("rola o PDF quando o apontado passa direto de um trecho a outro", async () => {
+    const { tela, hospedeiro, pdf } = await monta();
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    hospedeiro.apontado.set(await trecho(pdf, 1, "primeira página"));
+    await expect.element(tela.getByRole("mark")).toBeInViewport();
+
+    hospedeiro.apontado.set(await trecho(pdf, 2, "segunda página"));
+
+    await expect.element(tela.getByText("segunda página")).toBeInViewport();
+  });
+
   it("tira o destaque quando nada está apontado", async () => {
     const { tela, hospedeiro, pdf } = await monta();
     await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
