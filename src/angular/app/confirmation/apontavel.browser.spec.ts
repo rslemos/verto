@@ -15,6 +15,7 @@ function texto(texto: string): Texto {
 
 const NOME = texto("Fulano de Tal");
 const CARGO = texto("Analista");
+const RODAPE = texto("Total");
 
 // como um form usa a diretiva: o form declara o Apontamento, e cada campo aponta o seu trecho
 @Component({
@@ -24,11 +25,16 @@ const CARGO = texto("Analista");
     <p [appApontavel]="nome">{{ nome.texto }}</p>
     <p [appApontavel]="cargo">{{ cargo.texto }}</p>
     <p [appApontavel]="undefined">—</p>
+    <div style="height: 100px; overflow: auto">
+      <p style="height: 300px">um campo alto</p>
+      <p [appApontavel]="rodape">{{ rodape.texto }}</p>
+    </div>
   `,
 })
 class Hospedeiro {
   readonly nome = NOME;
   readonly cargo = CARGO;
+  readonly rodape = RODAPE;
   readonly apontamento = inject(Apontamento);
 }
 
@@ -73,5 +79,14 @@ describe("Apontavel", () => {
 
     expect(hospedeiro.apontamento.texto()).toBeUndefined();
     await expect.element(tela.getByText("—")).not.toHaveClass("apontado");
+  });
+
+  it("rola até o campo apontado", async () => {
+    const { hospedeiro, tela } = monta();
+    await expect.element(tela.getByText("Total")).not.toBeInViewport();
+
+    hospedeiro.apontamento.texto.set(RODAPE);
+
+    await expect.element(tela.getByText("Total")).toBeInViewport();
   });
 });

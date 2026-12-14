@@ -1,5 +1,7 @@
+import { afterRenderEffect } from "@angular/core";
 import { computed } from "@angular/core";
 import { Directive } from "@angular/core";
+import { ElementRef } from "@angular/core";
 import { inject } from "@angular/core";
 import { Injectable } from "@angular/core";
 import { input } from "@angular/core";
@@ -14,7 +16,7 @@ export class Apontamento {
 
 /**
  * Um campo do form ligado à sua região no PDF: o mouse no campo aponta a região, e o campo apontado fica destacado
- * (classe apontado). Uso: <td [appApontavel]="rubrica.proventos">.
+ * (classe apontado) e vem à vista. Uso: <td [appApontavel]="rubrica.proventos">.
  * Por que diretiva? Sem ela, cada campo repete os eventos do mouse e a comparação com o apontado.
  */
 @Directive({
@@ -34,4 +36,12 @@ export class Apontavel {
     const texto = this.appApontavel();
     return texto !== undefined && texto === this.apontamento.texto();
   });
+
+  constructor() {
+    const elemento = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    // apontado pelo PDF, o campo pode estar fora da parte visível do form
+    afterRenderEffect(() => {
+      if (this.apontado()) elemento.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }
 }
