@@ -11,13 +11,14 @@ import { MatButton } from "@angular/material/button";
 import { MatIconButton } from "@angular/material/button";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import { Largura } from "../util/largura";
 import type { Pdf } from "./pdf";
 
 /** O PDF desenhado página a página, com o texto selecionável, e uma barra para a escala. */
 @Component({
   selector: "app-visualizador-pdf",
   host: { "role": "region", "aria-label": "Documento" },
-  imports: [MatButton, MatIconButton],
+  imports: [Largura, MatButton, MatIconButton],
   template: `
     <div class="barra" role="toolbar" aria-label="PDF">
       <button matIconButton type="button" aria-label="Diminuir" (click)="viewer()?.decreaseScale()">−</button>
@@ -28,7 +29,7 @@ import type { Pdf } from "./pdf";
       <span class="pagina">Página {{ pagina() }} de {{ paginas() }}</span>
     </div>
     <div class="area">
-      <div #container class="container">
+      <div #container class="container" appLargura>
         <div class="pdfViewer"></div>
       </div>
     </div>
@@ -102,6 +103,7 @@ export class VisualizadorPdf {
   private documentoPdfjs: ((pdf: Pdf) => PDFDocumentProxy) | undefined;
 
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>("container");
+  private readonly espaco = viewChild.required(Largura);
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -118,6 +120,26 @@ export class VisualizadorPdf {
       viewer.setDocument(documento);
       this.pagina.set(1);
       this.paginas.set(documento.numPages);
+    });
+    this.acompanhaALargura();
+  }
+
+  /**
+   * Mantém o PDF proporcional ao espaço quando o container muda de largura (o usuário maximiza a janela, por exemplo).
+   * Ajustado à largura, o PDF volta a ocupar a largura toda. Com zoom do usuário, a escala muda na mesma proporção da
+   * largura.
+   */
+  private acompanhaALargura(): void {
+    let anterior: number | undefined;
+    effect(() => {
+      const largura = this.espaco().largura();
+      const viewer = this.viewer();
+      if (largura === undefined || !viewer) return;
+      if (anterior !== undefined && anterior !== largura) {
+        if (Number.isNaN(Number(viewer.currentScaleValue))) viewer.currentScaleValue = viewer.currentScaleValue;
+        else viewer.currentScale = viewer.currentScale * largura / anterior;
+      }
+      anterior = largura;
     });
   }
 

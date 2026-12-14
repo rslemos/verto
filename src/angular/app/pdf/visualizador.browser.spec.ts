@@ -25,12 +25,13 @@ async function pdfDeDuasPaginas(): Promise<Pdf> {
   imports: [VisualizadorPdf],
   template: `
     @if (pdf(); as pdf) {
-      <app-visualizador-pdf [pdf]="pdf" style="height: 800px; width: 600px"/>
+      <app-visualizador-pdf [pdf]="pdf" style="height: 800px" [style.width.px]="largura()"/>
     }
   `,
 })
 class Hospedeiro {
   readonly pdf = signal<Pdf | undefined>(undefined);
+  readonly largura = signal(600);
 }
 
 const abertos: Pdf[] = [];
@@ -45,7 +46,7 @@ async function monta() {
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.pdf.set(pdf);
   fixture.detectChanges();
-  return page.elementLocator(fixture.nativeElement);
+  return { tela: page.elementLocator(fixture.nativeElement), hospedeiro: fixture.componentInstance };
 }
 
 function escala(texto: string | null): number {
@@ -56,19 +57,19 @@ function escala(texto: string | null): number {
 
 describe("VisualizadorPdf", () => {
   it("mostra o texto do PDF", async () => {
-    const tela = await monta();
+    const { tela } = await monta();
 
     await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
   });
 
   it("diz em que página se está e quantas o PDF tem", async () => {
-    const tela = await monta();
+    const { tela } = await monta();
 
     await expect.element(tela.getByText("Página 1 de 2")).toBeVisible();
   });
 
   it("aumenta e diminui a escala", async () => {
-    const tela = await monta();
+    const { tela } = await monta();
     const atual = tela.getByText(/^\d+%$/);
     await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
     const inicial = escala(atual.element().textContent);
@@ -82,7 +83,7 @@ describe("VisualizadorPdf", () => {
   });
 
   it("volta a ajustar o PDF à largura", async () => {
-    const tela = await monta();
+    const { tela } = await monta();
     const atual = tela.getByText(/^\d+%$/);
     await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
     const ajustada = escala(atual.element().textContent);
@@ -95,7 +96,7 @@ describe("VisualizadorPdf", () => {
   });
 
   it("ajusta o PDF à página: a página inteira cabe à vista", async () => {
-    const tela = await monta();
+    const { tela } = await monta();
     const atual = tela.getByText(/^\d+%$/);
     await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
     const aLargura = escala(atual.element().textContent);
@@ -104,5 +105,45 @@ describe("VisualizadorPdf", () => {
 
     // o PDF de teste é mais alto que largo, e o espaço também: a página inteira pede uma escala menor
     await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(aLargura);
+  });
+
+  it("ajusta de novo à largura quando o espaço cresce", async () => {
+    const { tela, hospedeiro } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const ajustada = escala(atual.element().textContent);
+
+    hospedeiro.largura.set(1200);
+
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(ajustada * 1.9);
+  });
+
+  it("mantém a página inteira à vista quando o espaço diminui", async () => {
+    const { tela, hospedeiro } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const aLargura = escala(atual.element().textContent);
+    await tela.getByRole("button", { name: "Ajustar à página" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(aLargura);
+    const inteira = escala(atual.element().textContent);
+
+    hospedeiro.largura.set(300);
+
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(inteira);
+  });
+
+  it("mantém o zoom do usuário proporcional ao espaço", async () => {
+    const { tela, hospedeiro } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    await expect.element(tela.getByText("primeira página")).toBeInTheDocument();
+    const ajustada = escala(atual.element().textContent);
+    await tela.getByRole("button", { name: "Aumentar" }).click();
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(ajustada);
+    const ampliada = escala(atual.element().textContent);
+
+    hospedeiro.largura.set(1200);
+
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThanOrEqual(ampliada * 2 - 1);
+    expect(escala(atual.element().textContent)).toBeLessThanOrEqual(ampliada * 2 + 1);
   });
 });
