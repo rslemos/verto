@@ -146,4 +146,47 @@ describe("VisualizadorPdf", () => {
     await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThanOrEqual(ampliada * 2 - 1);
     expect(escala(atual.element().textContent)).toBeLessThanOrEqual(ampliada * 2 + 1);
   });
+
+  it("aumenta e diminui a escala com Ctrl+roda", async () => {
+    const { tela } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    const texto = tela.getByText("primeira página");
+    await expect.element(texto).toBeInTheDocument();
+    const inicial = escala(atual.element().textContent);
+
+    roda(texto.element(), { deltaY: -100, ctrlKey: true });
+    await expect.poll(() => escala(atual.element().textContent)).toBeGreaterThan(inicial);
+
+    roda(texto.element(), { deltaY: 100, ctrlKey: true });
+    roda(texto.element(), { deltaY: 100, ctrlKey: true });
+    await expect.poll(() => escala(atual.element().textContent)).toBeLessThan(inicial);
+  });
+
+  it("deixa a roda sem Ctrl só rolar o PDF", async () => {
+    const { tela } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    const texto = tela.getByText("primeira página");
+    await expect.element(texto).toBeInTheDocument();
+    const inicial = escala(atual.element().textContent);
+
+    const evento = roda(texto.element(), { deltaY: -100, ctrlKey: false });
+
+    expect(evento.defaultPrevented).toBe(false);
+    await expect.element(tela.getByText("segunda página")).toBeInTheDocument();
+    expect(escala(atual.element().textContent)).toBe(inicial);
+  });
 });
+
+/** A roda do mouse sobre o elemento. O vitest não tem roda com Ctrl: o evento é disparado à mão. */
+function roda(elemento: Element, opcoes: { deltaY: number; ctrlKey: boolean }): WheelEvent {
+  const caixa = elemento.getBoundingClientRect();
+  const evento = new WheelEvent("wheel", {
+    ...opcoes,
+    clientX: caixa.left + 1,
+    clientY: caixa.top + 1,
+    bubbles: true,
+    cancelable: true,
+  });
+  elemento.dispatchEvent(evento);
+  return evento;
+}

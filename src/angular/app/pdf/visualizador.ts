@@ -29,7 +29,7 @@ import type { Pdf } from "./pdf";
       <span class="pagina">Página {{ pagina() }} de {{ paginas() }}</span>
     </div>
     <div class="area">
-      <div #container class="container" appLargura>
+      <div #container class="container" appLargura (wheel)="roda($event)">
         <div class="pdfViewer"></div>
       </div>
     </div>
@@ -141,6 +141,15 @@ export class VisualizadorPdf {
       }
       anterior = largura;
     });
+  }
+
+  /** Ctrl+roda: zoom no ponto do mouse, como nos leitores de PDF. Sem Ctrl, a roda só rola o PDF. */
+  protected roda(evento: WheelEvent): void {
+    const viewer = this.viewer();
+    if (!evento.ctrlKey || !viewer) return;
+    // sem isso, o Ctrl+roda também mudaria o zoom da janela inteira
+    evento.preventDefault();
+    viewer.updateScale({ steps: evento.deltaY < 0 ? 1 : -1, origin: [evento.clientX, evento.clientY] });
   }
 
   /** Largura: a página ocupa a largura toda. Página: a página inteira cabe à vista. */
