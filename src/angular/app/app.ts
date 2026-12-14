@@ -5,6 +5,7 @@ import { Confirmation } from "./confirmation/confirmation";
 import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
 import { ApresentaFicha } from "./estencil/apresenta-ficha";
+import { DocumentoAberto } from "./estencil/documento";
 import { ESTENCEIS } from "./estencil/estenceis";
 import type { Ficha } from "./estencil/ficha";
 import { Pipeline } from "./estencil/pipeline";
@@ -16,7 +17,7 @@ import { lePreservadas } from "./ofuscacao/preservadas";
 
 type Estado =
   | { readonly etapa: "drop" }
-  | { readonly etapa: "confirmacao"; readonly file: File; readonly ficha: Ficha }
+  | { readonly etapa: "confirmacao"; readonly file: File; readonly documento: DocumentoAberto; readonly ficha: Ficha }
   | { readonly etapa: "ofuscacao"; readonly file: File; readonly ofuscadora: Ofuscadora };
 
 @Component({
@@ -42,8 +43,15 @@ export class App {
       this.estado.set({ etapa: "ofuscacao", file, ofuscadora: await Ofuscadora.de(file) });
       return;
     }
-    const ficha = await this.pipeline.extrai(file);
-    this.estado.set({ etapa: "confirmacao", file, ficha });
+    // o App abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
+    const documento = new DocumentoAberto(file);
+    try {
+      const ficha = await this.pipeline.extrai(documento);
+      this.estado.set({ etapa: "confirmacao", file, documento, ficha });
+    } catch (erro) {
+      await documento[Symbol.asyncDispose]();
+      throw erro;
+    }
   }
 
   protected async confirma(file: File, ficha: Ficha): Promise<void> {
@@ -52,7 +60,7 @@ export class App {
     this.salvando = true;
     try {
       await ficha.salva(file);
-      this.estado.set({ etapa: "drop" });
+      await this.volta();
     } finally {
       this.salvando = false;
     }
@@ -71,7 +79,14 @@ export class App {
     }
   }
 
-  protected cancela(): void {
+  protected async cancela(): Promise<void> {
+    await this.volta();
+  }
+
+  /** Volta à área de soltar. O documento da confirmação, se houver, é fechado. */
+  private async volta(): Promise<void> {
+    const estado = this.estado();
     this.estado.set({ etapa: "drop" });
+    if (estado.etapa === "confirmacao") await estado.documento[Symbol.asyncDispose]();
   }
 }
