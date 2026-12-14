@@ -28,13 +28,6 @@ import type { DadosExtraidosEstencilZero } from "./zero";
     </app-conteudo>
   `,
   styles: [`
-    // o PDF à esquerda, o conteúdo à direita
-    :host {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-    }
-
     mat-form-field {
       width: 100%;
     }

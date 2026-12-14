@@ -40,11 +40,14 @@ import { formatSize } from "./format-size";
     </footer>
   `,
   styles: [`
+    // o form projetado no main põe o próprio conteúdo na área "conteudo" (Conteudo)
     :host {
       position: fixed;
       inset: 16px;
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas: "header" "conteudo" "footer";
       overflow: hidden;
       background-color: var(--color-surface);
       border: 1px solid var(--color-border);
@@ -52,7 +55,14 @@ import { formatSize } from "./format-size";
       box-shadow: 0 2px 8px rgb(0 0 0 / .08);
     }
 
+    // com PDF, ele fica na coluna da esquerda, de cima a baixo: o cabeçalho e o rodapé ficam perto do form
+    :host:has(app-visualizador-pdf) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas: "pdf header" "pdf conteudo" "pdf footer";
+    }
+
     header {
+      grid-area: header;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -79,11 +89,8 @@ import { formatSize } from "./format-size";
     }
 
     // o main não tem caixa: o que o form põe nele vira item do grid
-    // o form projetado no main cuida da própria rolagem (Conteudo)
     main {
-      flex: 1;
-      min-height: 0;
-      display: flex;
+      display: contents;
     }
 
     .metadata {
@@ -97,6 +104,7 @@ import { formatSize } from "./format-size";
     }
 
     footer {
+      grid-area: footer;
       display: flex;
       justify-content: flex-end;
       gap: 8px;

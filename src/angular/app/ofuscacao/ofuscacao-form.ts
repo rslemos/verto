@@ -5,9 +5,11 @@ import { MatHint } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
 import { Conteudo } from "../confirmation/conteudo";
+import { SemCaixa } from "../confirmation/sem-caixa";
 
 @Component({
   selector: "app-ofuscacao-form",
+  hostDirectives: [SemCaixa],
   imports: [Conteudo, MatFormField, MatHint, MatInput, MatLabel],
   template: `
     <app-conteudo>
@@ -21,13 +23,6 @@ import { Conteudo } from "../confirmation/conteudo";
     </app-conteudo>
   `,
   styles: [`
-    // o Conteudo ocupa o espaço todo da confirmação
-    :host {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-    }
-
     mat-form-field {
       width: 100%;
     }

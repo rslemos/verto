@@ -2,6 +2,7 @@ import { inputBinding } from "@angular/core";
 import { signal } from "@angular/core";
 import { twoWayBinding } from "@angular/core";
 import type { ViewContainerRef } from "@angular/core";
+import { SemCaixa } from "../confirmation/sem-caixa";
 import type { Documento } from "./documento";
 import type { Badge } from "./estencil";
 import type { DadosExtraidos } from "./estencil";
@@ -33,6 +34,7 @@ export function abreFicha<D extends DadosExtraidos, C extends object>(
     async apresenta(lugar) {
       const [formulario, pdf] = await Promise.all([estencil.formulario(), documento.comoPdf()]);
       lugar.createComponent(formulario, {
+        directives: [SemCaixa],
         bindings: [
           inputBinding("pdf" satisfies keyof Formulario<D, C>, () => pdf),
           inputBinding("extraido" satisfies keyof Formulario<D, C>, () => extraido),

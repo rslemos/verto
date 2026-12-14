@@ -31,9 +31,9 @@ import type { Pdf } from "./pdf";
     </div>
   `,
   styles: [`
-    // na confirmação, divide a largura com o Conteudo do form
+    // na confirmação, ocupa a área "pdf" do grid: a coluna da esquerda, de cima a baixo
     :host {
-      flex: 1;
+      grid-area: pdf;
       display: flex;
       flex-direction: column;
       min-width: 0;

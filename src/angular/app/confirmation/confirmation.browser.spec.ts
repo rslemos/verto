@@ -11,10 +11,12 @@ import type { Pdf } from "../pdf/pdf";
 import { VisualizadorPdf } from "../pdf/visualizador";
 import { Confirmation } from "./confirmation";
 import { Conteudo } from "./conteudo";
+import { SemCaixa } from "./sem-caixa";
 
-/** Um form como os dos estênceis: o PDF à esquerda e o conteúdo no Conteudo. */
+/** Um form como os dos estênceis: o host sem caixa, como a ficha o monta, e o conteúdo no Conteudo. */
 @Component({
   selector: "app-form-falso",
+  hostDirectives: [SemCaixa],
   imports: [Conteudo, VisualizadorPdf],
   template: `
     @if (pdf(); as pdf) {
@@ -27,13 +29,6 @@ import { Conteudo } from "./conteudo";
       }
     </app-conteudo>
   `,
-  styles: [`
-    :host {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-    }
-  `],
 })
 class FormFalso {
   readonly linhas = input<readonly number[]>([]);
@@ -116,7 +111,7 @@ describe("Confirmation", () => {
     await expect.element(tela.getByText("linha 200", { exact: true })).not.toBeInViewport();
   });
 
-  it("põe o PDF à esquerda do form, entre o cabeçalho e o rodapé", async () => {
+  it("põe o PDF à esquerda, de cima a baixo, e o cabeçalho, o form e o rodapé à direita", async () => {
     const { tela } = monta({ pdf: await pdfDeTeste() });
     const documento = tela.getByRole("region", { name: "Documento" });
     await expect.element(documento).toBeVisible();
@@ -125,9 +120,9 @@ describe("Confirmation", () => {
     const nome = caixa(tela.getByText("contracheque.pdf").element());
     const form = caixa(tela.getByText("formulário do estêncil").element());
     const confirmar = caixa(tela.getByRole("button", { name: "Confirmar" }).element());
-    expect(pdf.top).toBeGreaterThanOrEqual(nome.bottom);
-    expect(pdf.bottom).toBeLessThanOrEqual(confirmar.top);
-    expect(form.left).toBeGreaterThanOrEqual(pdf.right);
+    expect(pdf.top).toBeLessThan(nome.top);
+    expect(pdf.bottom).toBeGreaterThan(confirmar.bottom);
+    for (const direita of [nome, form, confirmar]) expect(direita.left).toBeGreaterThanOrEqual(pdf.right);
   });
 
   it("deixa o form sozinho quando não há PDF", async () => {
