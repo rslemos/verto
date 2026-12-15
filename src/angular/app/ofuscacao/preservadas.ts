@@ -8,9 +8,11 @@ function palavras(texto: string): string[] {
   return texto.split(/\s+/u).map(normaliza).filter(p => p !== "");
 }
 
-// um item da lista
+// um item da lista. Como no shell, o # só abre comentário no começo de um item; colado numa palavra (C#) ou dentro
+// das aspas, é um caractere qualquer.
 const ITEM = new RegExp([
   String.raw`"([^"]*)"`, // "frase entre aspas"
+  String.raw`(?<=^|\s)#.*`, // comentário
   String.raw`(\S+)`, // palavra solta
 ].join("|"), "gu");
 
@@ -18,7 +20,8 @@ const ITEM = new RegExp([
  * A whitelist: os rótulos do documento que passam sem ofuscar. É escrita como itens separados por espaço:
  * - palavra: o trecho passa se todas as palavras dele estão na lista. Assim "Data de Crédito" passa, mas "Banco do
  *   Brasil" não: o "do" no meio de um dado mostraria a forma do dado;
- * - "frase entre aspas": o trecho passa se é a frase inteira.
+ * - "frase entre aspas": o trecho passa se é a frase inteira;
+ * - # comentário, até o fim da linha: para explicar de onde vem um item.
  */
 export class Preservadas {
   private readonly palavras = new Set<string>();

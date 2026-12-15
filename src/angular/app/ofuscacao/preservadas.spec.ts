@@ -47,4 +47,20 @@ describe("preservadas", () => {
     expect(preservadas.preserva("Saldo")).toBe(true);
     expect(preservadas.preserva("Banco")).toBe(false);
   });
+
+  it("ignora do # até o fim da linha", () => {
+    const preservadas = new Preservadas("saldo # total do mês\n# banco\nlíquido");
+
+    expect(preservadas.preserva("Saldo Líquido")).toBe(true);
+    expect(preservadas.preserva("Total")).toBe(false);
+    expect(preservadas.preserva("Banco")).toBe(false);
+  });
+
+  it("trata o # como caractere quando ele não começa um item", () => {
+    const preservadas = new Preservadas(`item#3 saldo "nº #3" total`);
+
+    expect(preservadas.preserva("Saldo")).toBe(true);
+    expect(preservadas.preserva("Nº #3")).toBe(true);
+    expect(preservadas.preserva("Total")).toBe(true);
+  });
 });
