@@ -12,6 +12,7 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { tokeniza } from "./conteudo";
+import { Falsos } from "./falsos";
 import { FonteNaoSuportada } from "./fonte";
 import { Ofuscadora } from "./ofuscadora";
 
@@ -31,7 +32,7 @@ async function abre(blob: Blob): Promise<PDFDocument> {
 }
 
 async function ofusca(file: File, preservadas: ReadonlySet<string> = new Set()): Promise<Blob> {
-  const ofuscadora = await Ofuscadora.de(file);
+  const ofuscadora = await Ofuscadora.de(file, new Falsos());
   ofuscadora.config = { preservadas };
   return ofuscadora.resultadoOfuscado();
 }
@@ -364,7 +365,8 @@ describe("Ofuscadora, no texto das páginas", () => {
     // "12 01", numa fonte com os dígitos 0, 1 e 2: só o 1 de "12" não pode virar 0; o 0 de "01" pode ficar ou mudar
     const conteudoNumeros = "BT /F1 10 Tf 0 0 Td <0005> Tj 5.5 0 Td <0006> Tj 5.5 0 Td <0007> Tj 3 0 Td <0009> Tj 5.5 0 Td <0005> Tj ET";
     const vistos = new Set<string>();
-    for (let vez = 0; vez < 50; vez++) {
+    // o zero só sai quando o sorteio dá zero (1 em 10): o substituto de um dígito fora da fonte nunca é zero
+    for (let vez = 0; vez < 200; vez++) {
       const resultado = await ofuscado(await pdfCom(conteudoNumeros));
 
       const texto = glifos(conteudo(resultado)).map(g => g.caractere).join("");
@@ -380,7 +382,7 @@ describe("Ofuscadora, no texto das páginas", () => {
       Type: "XObject", Subtype: "Form", BBox: [0, 0, 100, 100],
     }));
     doc.getPage(0).node.Resources()?.set(PDFName.of("XObject"), doc.context.obj({ Fm1: formulario }));
-    const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await doc.save())], "extrato.pdf"));
+    const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await doc.save())], "extrato.pdf"), new Falsos());
     const textoDoFormulario = async () => {
       const stream = (await abre(await ofuscadora.resultadoOfuscado())).context.lookup(formulario);
       if (!(stream instanceof PDFRawStream)) throw new Error("formulário sumiu");
@@ -388,13 +390,26 @@ describe("Ofuscadora, no texto das páginas", () => {
     };
 
     const original = "<0001> Tj 6 0 Td <0004> Tj";
-    await textoDoFormulario();
+    const primeiro = await textoDoFormulario();
     ofuscadora.config = { preservadas: new Set(["ab"]) };
     expect(await textoDoFormulario()).toContain(original);
     ofuscadora.config = { preservadas: new Set() };
-    let mudou = false;
-    for (let vez = 0; vez < 20; vez++) mudou ||= !(await textoDoFormulario()).includes(original);
-    expect(mudou).toBe(true);
+    expect(await textoDoFormulario()).toBe(primeiro);
+  });
+
+  it("dá o mesmo falso ao mesmo trecho, no documento e entre documentos", async () => {
+    const linhas = "BT /F1 10 Tf 12 TL 0 0 Td <00010003000200040005> Tj T* <00010003000200040005> Tj ET";
+    const falsos = new Falsos();
+    const ofusca = async () => {
+      const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await (await pdfCom(linhas)).save())], "extrato.pdf"), falsos);
+      return glifos(conteudo(await abre(await ofuscadora.resultadoOfuscado()))).map(g => g.caractere).join("");
+    };
+
+    const primeiro = await ofusca();
+    const segundo = await ofusca();
+
+    expect(primeiro.slice(0, 5)).toBe(primeiro.slice(5));
+    expect(segundo).toBe(primeiro);
   });
 
   it("recusa fonte que não sabe ler, em vez de deixar texto sem embaralhar", async () => {

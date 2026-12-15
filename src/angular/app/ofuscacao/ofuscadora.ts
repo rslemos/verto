@@ -13,9 +13,7 @@ import { aplica } from "./conteudo";
 import { escreveNumero } from "./conteudo";
 import type { Troca } from "./conteudo";
 import { tokeniza } from "./conteudo";
-import { embaralhaPreservando } from "./embaralha";
-import { faixaDe } from "./embaralha";
-import { semZeroAEsquerda } from "./embaralha";
+import type { Falsos } from "./falsos";
 import type { Fonte } from "./fonte";
 import { FonteNaoSuportada } from "./fonte";
 import { leFonte } from "./fonte";
@@ -23,12 +21,11 @@ import { preservaTrecho } from "./preservadas";
 import type { Escolhas } from "./texto";
 import type { EstadoTexto } from "./texto";
 import type { Exibicao } from "./texto";
-import type { Glifo } from "./texto";
+import type { StringToken } from "./texto";
 import { KERNING_MAXIMO } from "./texto";
 import { codigos } from "./texto";
 import { exibe } from "./texto";
 import { operacoes } from "./texto";
-import { sorteiaPalavra } from "./texto";
 
 // Strings que ficam, em qualquer dicionário: software que gerou o PDF (pista para reconhecer o documento, não é dado
 // pessoal), datas e idioma.
@@ -37,7 +34,7 @@ const MOSTRA = new Set(["Tj", "TJ", "'", "\""]);
 const POSICIONA = new Set(["Td", "TD", "Tm", "T*", "'", "\"", "BT", "ET"]);
 // Avanço original que difere da largura do glifo menos que isso é arredondamento (que também diz qual era o glifo).
 const ARREDONDAMENTO = 0.1;
-// Salto além do avanço da letra anterior, em fração do tamanho da fonte, que separa palavras sem espaço desenhado
+// Salto além do avanço da letra anterior, em fração do tamanho da fonte, que separa trechos sem espaço desenhado
 // (uma coluna e a seguinte na mesma linha).
 const SALTO_ENTRE_PALAVRAS = 0.25;
 
@@ -74,10 +71,10 @@ export class Ofuscadora {
   private readonly fontes = new WeakMap<PDFDict, Fonte>();
   private readonly feitos = new WeakSet<PDFRawStream>();
 
-  private constructor(private readonly original: Uint8Array) {}
+  private constructor(private readonly original: Uint8Array, private readonly falsos: Falsos) {}
 
-  static async de(arquivo: Blob): Promise<Ofuscadora> {
-    return new Ofuscadora(new Uint8Array(await arquivo.arrayBuffer()));
+  static async de(arquivo: Blob, falsos: Falsos): Promise<Ofuscadora> {
+    return new Ofuscadora(new Uint8Array(await arquivo.arrayBuffer()), falsos);
   }
 
   /** Uma cópia do PDF com os dados pessoais embaralhados e a mesma aparência. */
@@ -106,9 +103,14 @@ export class Ofuscadora {
     if (info && !(info instanceof PDFRef)) doc.context.trailerInfo.Info = this.embaralhaStrings(info);
   }
 
+  /** O falso do trecho, ou o próprio trecho se todas as palavras dele estão na whitelist. */
+  private trecho(texto: string): string {
+    return preservaTrecho(texto.split(/\s+/u), this.config.preservadas) ? texto : this.falsos.falso(texto);
+  }
+
   private embaralhaStrings(objeto: PDFObject): PDFObject {
     if (objeto instanceof PDFString || objeto instanceof PDFHexString)
-      return textoPdf(embaralhaPreservando(objeto.decodeText(), this.config.preservadas));
+      return textoPdf(this.trecho(objeto.decodeText()));
     const dict = objeto instanceof PDFStream ? objeto.dict : objeto instanceof PDFDict ? objeto : undefined;
     if (dict) {
       dict.delete(nome("Metadata"));
@@ -153,40 +155,36 @@ export class Ofuscadora {
       const dados = decodePDFRawStream(stream).decode();
       const ops = operacoes(tokeniza(dados));
 
-      // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o sorteio trecho por trecho.
-      // Trecho é o texto entre dois reposicionamentos (quebra de linha, salto); palavra é o pedaço do trecho entre
-      // espaços. Um trecho só fica como está se todas as palavras dele estão na whitelist.
+      // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o falso trecho por trecho.
+      // Trecho é o texto entre dois reposicionamentos (quebra de linha, salto). Um trecho só fica como está se todas
+      // as palavras dele estão na whitelist.
       const estados = new Map<number, EstadoTexto>();
       const escolhas: Escolhas = new Map();
-      type Letra = { glifo: Glifo | undefined; caractere: string };
-      let palavra: Letra[] = [];
-      let trecho: Letra[][] = [];
+      type Letra = { readonly caractere: string; readonly token: StringToken; readonly posicao: number; readonly fonte: Fonte };
+      let trecho: Letra[] = [];
       // os Td dentro do trecho: num trecho embaralhado, a posição segue as letras novas
       let internos: number[] = [];
       const seguem = new Set<number>();
       let ultimoAvanco = 0;
-      const fechaPalavra = () => {
-        if (palavra.length > 0) trecho.push(palavra);
-        palavra = [];
-      };
       const fechaTrecho = () => {
-        fechaPalavra();
-        const preservado = preservaTrecho(trecho.map(p => p.map(l => l.caractere).join("")), this.config.preservadas);
-        if (!preservado) internos.forEach(i => seguem.add(i));
-        internos = [];
-        for (const letras of preservado ? [] : trecho) {
-          const caracteres = letras.map(l => l.caractere);
-          let pedaco: Glifo[] = [];
-          for (const [i, { glifo }] of [...letras, { glifo: undefined }].entries()) {
-            if (glifo) {
-              pedaco.push(!semZeroAEsquerda(caracteres, i) ? glifo
-                : { ...glifo, candidatos: glifo.candidatos.filter(c => glifo.fonte.caractere(c) !== "0") });
-            } else {
-              sorteiaPalavra(pedaco, escolhas);
-              pedaco = [];
-            }
+        const texto = trecho.map(l => l.caractere).join("");
+        if (this.trecho(texto) !== texto) {
+          internos.forEach(i => seguem.add(i));
+          const falso = Array.from(this.trecho(texto));
+          let k = 0;
+          for (const letra of trecho) {
+            // um glifo pode valer mais de um caractere (ligadura): fica com o primeiro do pedaço falso
+            const tamanho = Array.from(letra.caractere).length;
+            const novo = falso.slice(k, k + tamanho).join("");
+            k += tamanho;
+            const codigo = letra.fonte.codigo(Array.from(novo)[0] ?? "");
+            if (codigo === undefined) continue;
+            const lista = escolhas.get(letra.token) ?? [];
+            lista[letra.posicao] = codigo;
+            escolhas.set(letra.token, lista);
           }
         }
+        internos = [];
         trecho = [];
       };
       ops.forEach((op, i) => {
@@ -225,10 +223,7 @@ export class Ofuscadora {
             ultimoAvanco += (fonte.largura(original) / 1000 * estado.tamanho + estado.espacamento) * estado.escala;
             const caractere = fonte.caractere(original);
             if (caractere === undefined) return fechaTrecho();
-            if (/^\s*$/u.test(caractere)) return fechaPalavra();
-            const faixa = faixaDe(caractere);
-            const unidade = estado.tamanho * estado.escala / 1000;
-            palavra.push({ caractere, glifo: faixa && { token, posicao, original, fonte, candidatos: fonte.candidatos(faixa), unidade } });
+            trecho.push({ caractere, token, posicao, fonte });
           });
         }
       });

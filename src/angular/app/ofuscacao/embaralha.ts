@@ -1,5 +1,3 @@
-import { preservaTrecho } from "./preservadas";
-
 export type Faixa = "digito" | "maiuscula" | "minuscula";
 
 const TROCAS: Record<Faixa, readonly string[]> = {
@@ -49,11 +47,6 @@ export function embaralha(texto: string): string {
     const opcoes = semZeroAEsquerda(caracteres, i) ? TROCAS.digito.filter(d => d !== "0") : TROCAS[faixa];
     return sorteia(opcoes) ?? c;
   }).join("");
-}
-
-/** Embaralha o texto inteiro, a não ser que todas as palavras dele estejam na whitelist (já normalizadas). */
-export function embaralhaPreservando(texto: string, preservadas: ReadonlySet<string>): string {
-  return preservaTrecho(texto.split(/\s+/), preservadas) ? texto : embaralha(texto);
 }
 
 /** Embaralha o nome, mantendo a extensão. */

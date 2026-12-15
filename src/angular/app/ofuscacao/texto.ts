@@ -2,7 +2,6 @@ import { escreveNumero } from "./conteudo";
 import { escreveString } from "./conteudo";
 import type { Token } from "./conteudo";
 import type { Troca } from "./conteudo";
-import { sorteia } from "./embaralha";
 import type { Fonte } from "./fonte";
 import { FonteNaoSuportada } from "./fonte";
 
@@ -31,33 +30,10 @@ export interface Exibicao {
 
 // Kerning entre duas letras trocadas é do par original: some. Acima disso é espaço entre palavras e fica.
 export const KERNING_MAXIMO = 100;
-type StringToken = Extract<Token, { tipo: "string" }>;
-
-/** Um glifo trocável, com o que é preciso para medir a largura dele e das trocas. */
-export interface Glifo {
-  readonly token: StringToken;
-  readonly posicao: number;
-  readonly original: number;
-  readonly fonte: Fonte;
-  readonly candidatos: readonly number[];
-  /** Tamanho × escala / 1000: multiplica a largura da fonte para dar o avanço. */
-  readonly unidade: number;
-}
+export type StringToken = Extract<Token, { tipo: "string" }>;
 
 /** Os códigos novos de cada string, posição a posição; `undefined` onde o glifo fica. */
 export type Escolhas = Map<StringToken, (number | undefined)[]>;
-
-/**
- * Sorteia uma letra para cada glifo da palavra. Sem buscar a largura original: buscá-la entregaria a largura, e com ela
- * a palavra. Se a palavra nova for mais larga, a compensação no Td empurra o resto do trecho.
- */
-export function sorteiaPalavra(palavra: readonly Glifo[], escolhas: Escolhas): void {
-  for (const g of palavra) {
-    const lista = escolhas.get(g.token) ?? [];
-    lista[g.posicao] = sorteia(g.candidatos) ?? g.original;
-    escolhas.set(g.token, lista);
-  }
-}
 
 export function operacoes(tokens: readonly Token[]): Operacao[] {
   const lista: Operacao[] = [];
