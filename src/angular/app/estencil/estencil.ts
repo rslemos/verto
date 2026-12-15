@@ -30,6 +30,8 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
   /** Carrega o form do estêncil só quando ele é usado: o form não entra no pacote inicial do app. */
   formulario(): Promise<Type<Formulario<D, C>>>;
   salva(documento: Documento, extraido: D, complemento: C): Promise<void>;
+  /** Se o complemento editado pelo usuário já pode ser salvo. Sem este método, sempre pode. */
+  podeSalvar?(complemento: C): boolean;
 }
 
 /**
