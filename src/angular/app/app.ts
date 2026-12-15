@@ -6,12 +6,11 @@ import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
 import { ApresentaFicha } from "./estencil/apresenta-ficha";
 import { DocumentoAberto } from "./estencil/documento";
-import type { Documento } from "./estencil/documento";
 import { ESTENCEIS } from "./estencil/estenceis";
 import type { Ficha } from "./estencil/ficha";
 import { Pipeline } from "./estencil/pipeline";
 import { EstencilZero } from "./estencil/zero";
-import { embaralhaNome } from "./ofuscacao/embaralha";
+import { nomeOfuscado } from "./ofuscacao/embaralha";
 import { Falsos } from "./ofuscacao/falsos";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
 import type { Ofuscadora } from "./ofuscacao/ofuscadora";
@@ -69,13 +68,13 @@ export class App {
     }
   }
 
-  protected async ofusca(documento: Documento, ofuscadora: Ofuscadora): Promise<void> {
+  protected async ofusca(ofuscadora: Ofuscadora): Promise<void> {
     // impede download duplo por clique repetido em Confirmar
     if (this.salvando) return;
     this.salvando = true;
     try {
       ofuscadora.config = { preservadas: lePreservadas(this.preservadas()) };
-      baixa(await ofuscadora.resultadoOfuscado(), embaralhaNome(documento.nome));
+      baixa(await ofuscadora.resultadoOfuscado(), nomeOfuscado());
       await this.volta();
     } finally {
       this.salvando = false;

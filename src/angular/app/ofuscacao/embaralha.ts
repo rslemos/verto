@@ -85,9 +85,7 @@ export function autorFalso(): string {
   return embaralha("a".repeat(4 + (sorteia(Array.from({ length: 9 }, (_, i) => i)) ?? 0)));
 }
 
-/** Embaralha o nome, mantendo a extensão. */
-export function embaralhaNome(nome: string): string {
-  const ponto = nome.lastIndexOf(".");
-  if (ponto <= 0) return embaralha(nome);
-  return embaralha(nome.slice(0, ponto)) + nome.slice(ponto);
+/** O nome do arquivo baixado: nada do nome original, nem o formato dele. */
+export function nomeOfuscado(): string {
+  return `ofuscado-${embaralha("a1a1a1a1")}.pdf`;
 }

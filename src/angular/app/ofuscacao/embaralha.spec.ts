@@ -3,8 +3,8 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { autorFalso } from "./embaralha";
 import { embaralha } from "./embaralha";
-import { embaralhaNome } from "./embaralha";
 import { embaralhaTexto } from "./embaralha";
+import { nomeOfuscado } from "./embaralha";
 
 /** O formato de cada caractere: 9 para dígito, A para maiúscula, a para minúscula, o próprio caractere no resto. */
 function formato(texto: string): string {
@@ -75,14 +75,9 @@ describe("autorFalso", () => {
   });
 });
 
-describe("embaralhaNome", () => {
-  it("embaralha o nome e mantém a extensão", () => {
-    const embaralhado = embaralhaNome("PosicaoConsolidada_12345678900_20261103.pdf");
-
-    expect(embaralhado).toMatch(/^[A-Z][a-z]{6}[A-Z][a-z]{10}_\d{11}_[1-9]\d{7}\.pdf$/);
-  });
-
-  it("embaralha tudo quando não há extensão", () => {
-    expect(formato(embaralhaNome("Extrato2026"))).toBe("Aaaaaaa9999");
+describe("nomeOfuscado", () => {
+  it("dá um nome sorteado, sem nada do original", () => {
+    expect(nomeOfuscado()).toMatch(/^ofuscado-([a-z]\d){4}\.pdf$/);
+    expect(nomeOfuscado()).not.toBe(nomeOfuscado());
   });
 });
