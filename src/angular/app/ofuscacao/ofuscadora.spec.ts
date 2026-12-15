@@ -120,19 +120,32 @@ describe("Ofuscadora, fora do texto das páginas", () => {
     expect(todoTexto(ofuscado)).not.toContain("Fulano");
   });
 
-  it("mantém o software que gerou o PDF e as datas", async () => {
-    const criacao = new Date("2026-11-03T10:20:30Z");
+  it("mantém o software que gerou o PDF", async () => {
     const original = await pdf(doc => {
       doc.setCreator("Gerador de Extratos 4.2");
       doc.setProducer("Biblioteca PDF 1.0");
-      doc.setCreationDate(criacao);
     });
 
     const ofuscado = await abre(await ofusca(original));
 
     expect(ofuscado.getCreator()).toBe("Gerador de Extratos 4.2");
     expect(ofuscado.getProducer()).toBe("Biblioteca PDF 1.0");
-    expect(ofuscado.getCreationDate()).toEqual(criacao);
+  });
+
+  it("troca as datas por outras válidas, mantendo a diferença entre elas", async () => {
+    const criacao = new Date("2026-11-03T10:20:30Z");
+    const original = await pdf(doc => {
+      doc.setCreationDate(criacao);
+      doc.setModificationDate(new Date("2026-11-05T08:00:00Z"));
+    });
+
+    const ofuscado = await abre(await ofusca(original));
+
+    const novaCriacao = ofuscado.getCreationDate();
+    const novaModificacao = ofuscado.getModificationDate();
+    expect(novaCriacao?.getTime()).not.toBe(criacao.getTime());
+    expect(novaCriacao?.getFullYear()).toBeGreaterThanOrEqual(1999);
+    expect((novaModificacao?.getTime() ?? NaN) - (novaCriacao?.getTime() ?? NaN)).toBe(Date.UTC(2026, 10, 5, 8) - criacao.getTime());
   });
 
   it("grava com object streams quando o original usa", async () => {

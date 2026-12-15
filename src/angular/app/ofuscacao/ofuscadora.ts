@@ -13,6 +13,8 @@ import { aplica } from "./conteudo";
 import { escreveNumero } from "./conteudo";
 import type { Troca } from "./conteudo";
 import { tokeniza } from "./conteudo";
+import { deslocaDataPdf } from "./datas";
+import { sorteiaDeslocamento } from "./datas";
 import type { Falsos } from "./falsos";
 import type { Fonte } from "./fonte";
 import { FonteNaoSuportada } from "./fonte";
@@ -28,8 +30,11 @@ import { exibe } from "./texto";
 import { operacoes } from "./texto";
 
 // Strings que ficam, em qualquer dicionário: software que gerou o PDF (pista para reconhecer o documento, não é dado
-// pessoal), datas e idioma.
-const CHAVES_MANTIDAS = new Set(["/Creator", "/Producer", "/CreationDate", "/ModDate", "/Trapped", "/Lang"]);
+// pessoal) e idioma.
+const CHAVES_MANTIDAS = new Set(["/Creator", "/Producer", "/Trapped", "/Lang"]);
+// Datas do documento: andam todas juntas para um instante sorteado. Exatas, levavam de volta ao original (e num
+// contracheque, quase à competência).
+const DATAS = new Set(["/CreationDate", "/ModDate"]);
 const MOSTRA = new Set(["Tj", "TJ", "'", "\""]);
 const POSICIONA = new Set(["Td", "TD", "Tm", "T*", "'", "\"", "BT", "ET"]);
 // Avanço original que difere da largura do glifo menos que isso é arredondamento (que também diz qual era o glifo).
@@ -70,6 +75,8 @@ export class Ofuscadora {
   // Chaveados pelos objetos de cada documento carregado: somem com ele, e um resultado não confunde os de outro.
   private readonly fontes = new WeakMap<PDFDict, Fonte>();
   private readonly feitos = new WeakSet<PDFRawStream>();
+  // o quanto as datas andam no resultado em construção
+  private deslocamento = 0;
 
   private constructor(private readonly original: Uint8Array, private readonly falsos: Falsos) {}
 
@@ -81,6 +88,7 @@ export class Ofuscadora {
   async resultadoOfuscado(): Promise<Blob> {
     // sem updateMetadata, a pdf-lib carimbaria o próprio nome como Producer
     const doc = await PDFDocument.load(this.original, { updateMetadata: false });
+    this.deslocamento = sorteiaDeslocamento(doc.getCreationDate() ?? doc.getModificationDate());
     this.foraDasPaginas(doc);
     this.paginas(doc);
     const bytes = await doc.save({ useObjectStreams: usaObjectStreams(this.original) });
@@ -114,8 +122,13 @@ export class Ofuscadora {
     const dict = objeto instanceof PDFStream ? objeto.dict : objeto instanceof PDFDict ? objeto : undefined;
     if (dict) {
       dict.delete(nome("Metadata"));
-      for (const [chave, valor] of dict.entries())
-        if (!CHAVES_MANTIDAS.has(chave.asString())) dict.set(chave, this.embaralhaStrings(valor));
+      for (const [chave, valor] of dict.entries()) {
+        if (CHAVES_MANTIDAS.has(chave.asString())) continue;
+        if (DATAS.has(chave.asString()) && (valor instanceof PDFString || valor instanceof PDFHexString))
+          dict.set(chave, textoPdf(deslocaDataPdf(valor.decodeText(), this.deslocamento)));
+        else
+          dict.set(chave, this.embaralhaStrings(valor));
+      }
     }
     if (objeto instanceof PDFArray) objeto.asArray().forEach((valor, i) => objeto.set(i, this.embaralhaStrings(valor)));
     return objeto;
