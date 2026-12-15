@@ -1,4 +1,5 @@
 import { Component } from "@angular/core";
+import { computed } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
 import { Confirmation } from "./confirmation/confirmation";
@@ -34,6 +35,7 @@ export class App {
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
   protected readonly preservadas = signal("");
+  protected readonly whitelist = computed(() => new Preservadas(this.preservadas()));
   private salvando = false;
 
   protected async recebe(file: File): Promise<void> {
@@ -73,7 +75,7 @@ export class App {
     if (this.salvando) return;
     this.salvando = true;
     try {
-      ofuscadora.config = { preservadas: new Preservadas(this.preservadas()) };
+      ofuscadora.config = { preservadas: this.whitelist() };
       baixa(await ofuscadora.resultadoOfuscado(), nomeOfuscado());
       await this.volta();
     } finally {

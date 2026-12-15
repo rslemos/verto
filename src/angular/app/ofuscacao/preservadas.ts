@@ -32,6 +32,7 @@ const ITEM = new RegExp([
   String.raw`(?<=^|\s)#.*`, // comentário
   String.raw`(?<=^|\s)\/(${DELIMITADO})\/([a-z]*)(?=\s|$)`, // /regex/flags
   String.raw`(?<=^|\s)s\/(${DELIMITADO})\/(${DELIMITADO})\/([a-z]*)(?=\s|$)`, // s/regex/troca/flags
+  String.raw`("[^"]*$|(?<=^|\s)s?\/\S*)`, // começou como frase, regex ou troca e não fechou
   String.raw`(\S+)`, // palavra solta
 ].join("|"), "gu");
 
@@ -39,6 +40,9 @@ const ITEM = new RegExp([
 function inteiro(regex: string, flags: string | undefined): RegExp {
   return new RegExp(`^(?:${regex})$`, flags);
 }
+
+/** Item que o usuário escreveu errado: regex inválido, aspas ou barra sem fechar. */
+class ItemErrado extends Error {}
 
 /**
  * A whitelist: os rótulos do documento que passam sem ofuscar. É escrita como itens separados por espaço, sempre
@@ -53,6 +57,8 @@ function inteiro(regex: string, flags: string | undefined): RegExp {
  *   tirar dos rótulos o nome do emissor. Se a fonte do PDF não desenha algum caractere da troca, a regra não vale e
  *   o trecho é ofuscado;
  * - # comentário, até o fim da linha: para explicar de onde vem um item.
+ *
+ * Item escrito errado não vale: fica em erros, para o usuário corrigir.
  */
 export class Preservadas {
   private readonly palavras = new Conjunto();
@@ -60,13 +66,23 @@ export class Preservadas {
   private readonly regexes: RegExp[] = [];
   private readonly trocas: { readonly regex: RegExp; readonly troca: string }[] = [];
 
+  /** Os itens escritos errado, cada um com o motivo. */
+  readonly erros: string[] = [];
+
   constructor(texto: string) {
-    for (const [, frase, regex, flags, deTroca, troca, flagsDeTroca, palavra] of texto.matchAll(ITEM)) {
-      if (frase !== undefined) this.frases.adiciona(palavras(frase).join(" "));
-      else if (regex !== undefined) this.regexes.push(inteiro(regex, flags));
-      else if (deTroca !== undefined && troca !== undefined)
-        this.trocas.push({ regex: inteiro(deTroca, flagsDeTroca), troca: troca.replaceAll("\\/", "/") });
-      else if (palavra !== undefined) palavras(palavra).forEach(p => this.palavras.adiciona(p));
+    for (const [item, frase, regex, flags, deTroca, troca, flagsDeTroca, errado, palavra] of texto.matchAll(ITEM)) {
+      try {
+        if (frase !== undefined) this.frases.adiciona(palavras(frase).join(" "));
+        else if (regex !== undefined) this.regexes.push(inteiro(regex, flags));
+        else if (deTroca !== undefined && troca !== undefined)
+          this.trocas.push({ regex: inteiro(deTroca, flagsDeTroca), troca: troca.replaceAll("\\/", "/") });
+        else if (errado !== undefined) throw new ItemErrado(errado.startsWith('"') ? "aspas sem fechar" : "barra sem fechar");
+        else if (palavra !== undefined) palavras(palavra).forEach(p => this.palavras.adiciona(p));
+      } catch (erro) {
+        if (!(erro instanceof ItemErrado || erro instanceof SyntaxError)) throw erro;
+        const motivo = erro instanceof ItemErrado ? erro.message : "regex inválido";
+        this.erros.push(`${item.split("\n")[0]}: ${motivo}`);
+      }
     }
   }
 

@@ -116,4 +116,24 @@ describe("preservadas", () => {
     expect(preservadas.passa("BANCO", c => c !== "V")).toBeUndefined();
     expect(preservadas.passa("BANCO", () => true)).toBe("VERTO");
   });
+
+  it("aponta o item escrito errado e ignora só ele", () => {
+    const preservadas = new Preservadas(`saldo /(abc/ s/x/y /a[/i total "frase\nsem fim`);
+
+    expect(preservadas.erros).toEqual([
+      "/(abc/: regex inválido",
+      "s/x/y: barra sem fechar",
+      "/a[/i: regex inválido",
+      `"frase: aspas sem fechar`,
+    ]);
+    expect(preservadas.passa("Saldo Total")).toBe("Saldo Total");
+  });
+
+  it("aponta a flag que o regex não conhece", () => {
+    expect(new Preservadas("/abc/z").erros).toEqual(["/abc/z: regex inválido"]);
+  });
+
+  it("não aponta erro na lista bem escrita", () => {
+    expect(new Preservadas(`saldo "valor líquido" /\\d+/ s/a/b/ # comentário`).erros).toEqual([]);
+  });
 });
