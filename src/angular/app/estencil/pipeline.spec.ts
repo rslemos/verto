@@ -12,7 +12,7 @@ import type { Final } from "./estencil";
 import { abreFicha } from "./ficha";
 import type { Ficha } from "./ficha";
 import { Pipeline } from "./pipeline";
-import { EstencilZero } from "./zero";
+import { EstencilZero } from "./zero/zero";
 
 /** Reconhece qualquer arquivo com a confiança dada, ou nenhum, sem olhar o documento. */
 class EstencilFalso implements Estencil {

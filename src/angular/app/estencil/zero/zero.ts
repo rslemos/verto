@@ -1,11 +1,11 @@
 import { inject } from "@angular/core";
-import { Database } from "../database";
-import { gravaArquivo } from "./arquivo";
-import type { Documento } from "./documento";
-import type { DadosExtraidos } from "./estencil";
-import type { Final } from "./estencil";
-import { abreFicha } from "./ficha";
-import type { Ficha } from "./ficha";
+import { Database } from "../../database";
+import { gravaArquivo } from "../arquivo";
+import type { Documento } from "../documento";
+import type { DadosExtraidos } from "../estencil";
+import type { Final } from "../estencil";
+import { abreFicha } from "../ficha";
+import type { Ficha } from "../ficha";
 
 export interface DadosExtraidosEstencilZero extends DadosExtraidos {
   readonly estencilId: "zero";
