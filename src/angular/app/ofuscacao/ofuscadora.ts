@@ -113,11 +113,13 @@ export class Ofuscadora {
   }
 
   /**
-   * O que sai no lugar do trecho: o que a whitelist deixa passar (o próprio trecho, ou a troca), ou então o falso.
-   * Quem desenha diz que caracteres consegue desenhar; nos metadados, qualquer um.
+   * O que sai no lugar do trecho: o que a whitelist deixa passar (o próprio trecho, a troca, ou os pedaços capturados
+   * com o falso do resto), ou então o falso. Quem desenha diz que caracteres consegue desenhar; nos metadados,
+   * qualquer um.
    */
   private trecho(texto: string, desenha?: (caractere: string) => boolean): string {
-    return this.config.preservadas.passa(texto, desenha) ?? this.falsos.falso(texto);
+    const pedacos = this.config.preservadas.passa(texto, desenha);
+    return pedacos?.map(p => "passa" in p ? p.passa : this.falsos.falso(p.ofusca)).join("") ?? this.falsos.falso(texto);
   }
 
   private embaralhaStrings(objeto: PDFObject): PDFObject {

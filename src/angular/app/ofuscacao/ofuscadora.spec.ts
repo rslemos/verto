@@ -492,6 +492,19 @@ describe("Ofuscadora, fonte simples sem ToUnicode", () => {
     expect(textoWinAnsi(resultado)).toBe("Banco Verto");
   });
 
+  it("deixa o rótulo capturado pelo regex e ofusca o valor no mesmo trecho", async () => {
+    const valores = new Set<string>();
+    for (let vez = 0; vez < 20; vez++) {
+      const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (Base INSS     0,00) Tj ET");
+
+      const resultado = await ofuscado(doc, String.raw`/(Base INSS) +[\d.,]+/`);
+
+      expect(textoWinAnsi(resultado)).toMatch(/^Base INSS {5}\d,\d\d$/);
+      valores.add(textoWinAnsi(resultado).slice(-4));
+    }
+    expect(valores.size).toBeGreaterThan(1);
+  });
+
   it("embaralha a palavra acentuada inteira, trocando os acentos por letras sem acento", async () => {
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (Período DESCRIÇÃO) Tj ET");
