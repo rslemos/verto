@@ -3,7 +3,7 @@ import { computed } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
 import { Confirmation } from "./confirmation/confirmation";
-import { baixa } from "./download";
+import { Download } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
 import { ApresentaFicha } from "./estencil/apresenta-ficha";
 import { DocumentoAberto } from "./estencil/documento";
@@ -31,6 +31,7 @@ type Estado =
 export class App {
   private readonly pipeline = new Pipeline(inject(ESTENCEIS), new EstencilZero());
   private readonly falsos = inject(Falsos);
+  private readonly download = inject(Download);
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
@@ -76,7 +77,7 @@ export class App {
     this.salvando = true;
     try {
       ofuscadora.config = { preservadas: this.whitelist() };
-      baixa(await ofuscadora.resultadoOfuscado(), nomeOfuscado());
+      this.download.baixa(await ofuscadora.resultadoOfuscado(), nomeOfuscado());
       await this.volta();
     } finally {
       this.salvando = false;
