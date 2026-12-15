@@ -3,10 +3,10 @@ import { beforeEach } from "vitest";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import type { DbRow } from "../../../../electron/api";
-import { bancoNaJanela } from "../../../../testing/banco";
-import { documentoDeTeste } from "../../../../testing/documento";
-import { FERIAS } from "../../../../testing/ferias";
+import type { DbRow } from "../../../../../electron/api";
+import { bancoNaJanela } from "../../../../../testing/banco";
+import { documentoDeTeste } from "../../../../../testing/documento";
+import { FERIAS } from "../../../../../testing/ferias";
 import { EstencilFeriasBndes } from "./ferias";
 
 describe("EstencilFeriasBndes", () => {

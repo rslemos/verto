@@ -1,5 +1,5 @@
-import type { DadosExtraidosPagamentoBndes } from "../angular/app/estencil/bndes/pagamento";
-import type { Fisico } from "../angular/app/estencil/bndes/pagamento";
+import type { DadosExtraidosPagamentoBndes } from "../angular/app/estencil/bndes/pagamento/pagamento";
+import type { Fisico } from "../angular/app/estencil/bndes/pagamento/pagamento";
 import { resumo } from "../angular/app/estencil/resumo";
 import type { Texto } from "../angular/app/pdf/pdf";
 

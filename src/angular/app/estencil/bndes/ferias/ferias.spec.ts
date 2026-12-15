@@ -5,8 +5,8 @@ import { PDFDocument } from "pdf-lib";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import type { Texto } from "../../pdf/pdf";
-import { DocumentoAberto } from "../documento";
+import type { Texto } from "../../../pdf/pdf";
+import { DocumentoAberto } from "../../documento";
 import { EstencilFeriasBndes } from "./ferias";
 
 // amostras locais, fora do repositório até a ofuscação ser segura: amostras/ferias-bndes/ tem comprovantes de férias,

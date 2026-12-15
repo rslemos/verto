@@ -1,21 +1,21 @@
 import { inject } from "@angular/core";
-import { Database } from "../../database";
-import type { Texto } from "../../pdf/pdf";
-import { mapeia } from "../../util/objeto";
-import { gravaArquivo } from "../arquivo";
-import { abaixoDoRotulo } from "../caixa";
-import type { Caixa } from "../caixa";
-import { linhasDaTabela } from "../caixa";
-import type { Rotulo } from "../caixa";
-import { fracaoDeRotulos } from "../caixa";
-import { rotulosDaTabela } from "../caixa";
-import { semRotulo } from "../caixa";
-import type { TabelaFixa } from "../caixa";
-import type { Documento } from "../documento";
-import type { DadosExtraidos } from "../estencil";
-import type { Estencil } from "../estencil";
-import { resumo } from "../resumo";
-import type { Resumo } from "../resumo";
+import { Database } from "../../../database";
+import type { Texto } from "../../../pdf/pdf";
+import { mapeia } from "../../../util/objeto";
+import { gravaArquivo } from "../../arquivo";
+import { abaixoDoRotulo } from "../../caixa";
+import type { Caixa } from "../../caixa";
+import { linhasDaTabela } from "../../caixa";
+import type { Rotulo } from "../../caixa";
+import { fracaoDeRotulos } from "../../caixa";
+import { rotulosDaTabela } from "../../caixa";
+import { semRotulo } from "../../caixa";
+import type { TabelaFixa } from "../../caixa";
+import type { Documento } from "../../documento";
+import type { DadosExtraidos } from "../../estencil";
+import type { Estencil } from "../../estencil";
+import { resumo } from "../../resumo";
+import type { Resumo } from "../../resumo";
 import type { TipoDePagamento } from "./tipo-pagamento";
 
 /** Cada campo do cabeçalho, como lido: o texto e onde ele está no PDF. */

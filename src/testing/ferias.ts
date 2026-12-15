@@ -1,5 +1,5 @@
-import type { DadosExtraidosFeriasBndes } from "../angular/app/estencil/bndes/ferias";
-import type { Fisico } from "../angular/app/estencil/bndes/ferias";
+import type { DadosExtraidosFeriasBndes } from "../angular/app/estencil/bndes/ferias/ferias";
+import type { Fisico } from "../angular/app/estencil/bndes/ferias/ferias";
 import { resumo } from "../angular/app/estencil/resumo";
 import type { Texto } from "../angular/app/pdf/pdf";
 
