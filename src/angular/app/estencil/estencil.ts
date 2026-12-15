@@ -32,7 +32,7 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
 }
 
 /** Fica com o arquivo que nenhum estêncil reconhece: por isso reconhece qualquer um. */
-export interface Substituto<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
+export interface Final<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
   extends Estencil<D, C> {
   tentaExtrair(documento: Documento): Promise<D>;
 }
