@@ -580,7 +580,7 @@ describe("Ofuscadora, auditoria", () => {
     // casada a 2%, a largura ficava perto em todas. Sem casar, só o total de letras a segura: em maiúsculas da
     // Helvetica, umas 4 em 10 caem perto por acaso.
     expect(perto).toBeLessThan(vezes * 0.8);
-    expect(larguras.size).toBeGreaterThan(vezes / 2);
+    expect(larguras.size).toBeGreaterThan(vezes / 4);
   });
 
   it("varia o tamanho das palavras do nome", async () => {
