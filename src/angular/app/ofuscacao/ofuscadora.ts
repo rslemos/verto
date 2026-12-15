@@ -25,7 +25,6 @@ import type { EstadoTexto } from "./texto";
 import type { Exibicao } from "./texto";
 import type { Glifo } from "./texto";
 import { KERNING_MAXIMO } from "./texto";
-import type { Operacao } from "./texto";
 import { codigos } from "./texto";
 import { exibe } from "./texto";
 import { operacoes } from "./texto";
@@ -162,6 +161,9 @@ export class Ofuscadora {
       type Letra = { glifo: Glifo | undefined; caractere: string };
       let palavra: Letra[] = [];
       let trecho: Letra[][] = [];
+      // os Td dentro do trecho: num trecho embaralhado, a posição segue as letras novas
+      let internos: number[] = [];
+      const seguem = new Set<number>();
       let ultimoAvanco = 0;
       const fechaPalavra = () => {
         if (palavra.length > 0) trecho.push(palavra);
@@ -170,6 +172,8 @@ export class Ofuscadora {
       const fechaTrecho = () => {
         fechaPalavra();
         const preservado = preservaTrecho(trecho.map(p => p.map(l => l.caractere).join("")), this.config.preservadas);
+        if (!preservado) internos.forEach(i => seguem.add(i));
+        internos = [];
         for (const letras of preservado ? [] : trecho) {
           const caracteres = letras.map(l => l.caractere);
           let pedaco: Glifo[] = [];
@@ -188,7 +192,9 @@ export class Ofuscadora {
       ops.forEach((op, i) => {
         const numeros = op.operandos.flatMap(t => t.tipo === "numero" ? [t.valor] : []);
         const salto = (numeros[0] ?? 0) - ultimoAvanco > SALTO_ENTRE_PALAVRAS * estado.tamanho;
-        if (op.operador === "Td" || op.operador === "TD" ? numeros[1] !== 0 || salto : POSICIONA.has(op.operador)) fechaTrecho();
+        const td = op.operador === "Td" || op.operador === "TD";
+        if (td ? numeros[1] !== 0 || salto : POSICIONA.has(op.operador)) fechaTrecho();
+        else if (td) internos.push(i);
         switch (op.operador) {
           case "q": pilha.push({ ...estado }); break;
           case "Q": estado = pilha.pop() ?? estado; break;
@@ -234,8 +240,8 @@ export class Ofuscadora {
         if (op) exibicoes.set(i, exibe(op.operandos.filter(t => t.tipo === "string" || t.tipo === "numero" && op.operador === "TJ"), estadoAli, escolhas));
       }
 
-      // 2ª passada: posições. Dentro de uma palavra trocada, o avanço vem só da letra nova; na primeira âncora
-      // (letra não trocada, outra linha) a posição original volta, e o começo de cada palavra fica onde estava.
+      // 2ª passada: posições. Dentro de um trecho embaralhado, o avanço vem só das letras novas; no começo do trecho
+      // seguinte a posição original volta. Cada trecho começa onde estava; o tamanho dele não fica.
       const trocas: Troca[] = [...exibicoes.values()].flatMap(e => e.trocas);
       let anterior: Exibicao | undefined;
       ops.forEach((op, i) => {
@@ -248,9 +254,8 @@ export class Ofuscadora {
         if (op.operador === "Td" || op.operador === "TD") {
           const [tx, ty] = op.operandos;
           if (tx?.tipo !== "numero" || ty?.tipo !== "numero") return;
-          const proxima = this.proxima(ops, exibicoes, i);
           let novo: number;
-          if (ty.valor === 0 && anterior?.terminaTrocado && proxima?.comecaTrocado) {
+          if (seguem.has(i) && anterior) {
             const folga = tx.valor - anterior.avancoOriginal;
             novo = anterior.avancoNovo + (Math.abs(folga) < ARREDONDAMENTO * anterior.tamanho ? 0 : folga);
             deriva += novo - tx.valor;
@@ -266,18 +271,6 @@ export class Ofuscadora {
 
       if (trocas.length > 0) this.regrava(doc, ref, stream, aplica(dados, trocas));
     }
-  }
-
-  /** O próximo operador de texto antes de qualquer reposicionamento. */
-  private proxima(ops: readonly Operacao[], exibicoes: Map<number, Exibicao>, i: number): Exibicao | undefined {
-    for (let j = i + 1; j < ops.length; j++) {
-      const op = ops[j];
-      if (!op) break;
-      if (POSICIONA.has(op.operador)) return undefined;
-      const exibicao = exibicoes.get(j);
-      if (exibicao) return exibicao;
-    }
-    return undefined;
   }
 
   private formulario(doc: PDFDocument, recursos: PDFDict | undefined, chave: string, estado: EstadoTexto): void {

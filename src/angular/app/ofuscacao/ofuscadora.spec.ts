@@ -253,30 +253,31 @@ describe("Ofuscadora, no texto das páginas", () => {
     }
   });
 
-  it("mantém onde começa cada palavra", async () => {
+  it("mantém onde começa cada trecho, e as palavras dele seguem as letras novas", async () => {
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
       const resultado = await ofuscado(doc);
 
-      const posicoes = glifos(conteudo(resultado)).map(g => g.x);
-      expect(posicoes[0]).toBeCloseTo(0, 5);
-      expect(posicoes[2]).toBeCloseTo(11, 5);
-      expect(posicoes[3]).toBeCloseTo(14, 5);
+      const [primeira, segunda, espaco] = glifos(conteudo(resultado));
+      const largura = (c: string | undefined) => (LARGURA.get(GLIFOS.find(([, caractere]) => caractere === c)?.[0] ?? 0) ?? 0) / 100;
+      expect(primeira?.x).toBeCloseTo(0, 5);
+      expect(espaco?.x).toBeCloseTo(largura(primeira?.caractere) + largura(segunda?.caractere), 5);
     }
   });
 
-  it("escolhe letras que cabem no espaço da palavra original", async () => {
-    for (let vez = 0; vez < 20; vez++) {
+  it("sorteia as letras sem buscar a largura da palavra original", async () => {
+    // "Ab" tem 11 de largura; "AA", "BB", "aa"… não têm, e saem também
+    const larguras = new Set<number>();
+    for (let vez = 0; vez < 50; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
       const resultado = await ofuscado(doc);
 
-      // "Ab" tem 11 de largura; há trocas com a mesma largura (Ab, Ba), e a escolhida termina onde o espaço começa
-      const [, segunda, espaco] = glifos(conteudo(resultado));
-      const fim = (segunda?.x ?? 0) + (segunda?.caractere === "a" ? 4 : 5);
-      expect(fim).toBeCloseTo(espaco?.x ?? NaN, 5);
+      const [, , espaco] = glifos(conteudo(resultado));
+      larguras.add(espaco?.x ?? NaN);
     }
+    expect([...larguras].some(x => Math.abs(x - 11) > 0.01)).toBe(true);
   });
 
   it("volta a posição antes de mudar de linha com T*", async () => {
@@ -325,7 +326,6 @@ describe("Ofuscadora, no texto das páginas", () => {
   });
 
   it("embaralha o trecho inteiro quando uma palavra dele não está na whitelist", async () => {
-    // "Ab" sai "Ab" ou "Ba" (as de largura igual), meio a meio: em 20 vezes, alguma muda
     let mudou = false;
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom(PALAVRAS);
@@ -392,7 +392,6 @@ describe("Ofuscadora, no texto das páginas", () => {
     ofuscadora.config = { preservadas: new Set(["ab"]) };
     expect(await textoDoFormulario()).toContain(original);
     ofuscadora.config = { preservadas: new Set() };
-    // "Ab" sai "Ab" ou "Ba" (as de largura igual), meio a meio: em 20 vezes, alguma muda
     let mudou = false;
     for (let vez = 0; vez < 20; vez++) mudou ||= !(await textoDoFormulario()).includes(original);
     expect(mudou).toBe(true);
