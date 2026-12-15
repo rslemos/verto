@@ -20,4 +20,13 @@ describe("Falsos", () => {
 
     expect(vistos.size).toBe(20);
   });
+
+  it("dá ao zero um falso novo a cada vez", () => {
+    const falsos = new Falsos();
+
+    const vistos = new Set(Array.from({ length: 20 }, () => falsos.falso("0,00")));
+
+    expect(vistos.size).toBeGreaterThan(1);
+    for (const falso of vistos) expect(falso).toMatch(/^\d,\d\d$/);
+  });
 });
