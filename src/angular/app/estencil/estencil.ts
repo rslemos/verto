@@ -3,6 +3,7 @@ import type { Type } from "@angular/core";
 import type { WritableSignal } from "@angular/core";
 import type { Pdf } from "../pdf/pdf";
 import type { Documento } from "./documento";
+import type { Ficha } from "./ficha";
 
 export interface DadosExtraidos {
   readonly estencilId: string;
@@ -31,10 +32,13 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
   salva(documento: Documento, extraido: D, complemento: C): Promise<void>;
 }
 
-/** Fica com o arquivo que nenhum estêncil reconhece: por isso reconhece qualquer um. */
+/**
+ * Vê o documento depois da lista de estênceis, e sempre responde: com a ficha dele mesmo, ou com a do vencedor.
+ * - `vencedor`: a ficha do estêncil escolhido na lista; `undefined` se nenhum estêncil reconheceu o documento.
+ */
 export interface Final<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
-  extends Estencil<D, C> {
-  tentaExtrair(documento: Documento): Promise<D>;
+  extends Omit<Estencil<D, C>, "tentaExtrair"> {
+  finaliza(documento: Documento, vencedor: Ficha | undefined): Promise<Ficha>;
 }
 
 /**
