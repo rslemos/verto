@@ -9,11 +9,11 @@ import { ApresentaFicha } from "./estencil/apresenta-ficha";
 import { DocumentoAberto } from "./estencil/documento";
 import { ESTENCEIS } from "./estencil/estenceis";
 import type { Ficha } from "./estencil/ficha";
+import { EstencilOfuscadoraForm } from "./estencil/ofuscadora/ofuscadora-form";
 import { Pipeline } from "./estencil/pipeline";
 import { EstencilZero } from "./estencil/zero/zero";
 import { nomeOfuscado } from "./ofuscacao/embaralha";
 import { Falsos } from "./ofuscacao/falsos";
-import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
 import type { MotorOfuscadora } from "./ofuscacao/motor";
 import { Preservadas } from "./ofuscacao/preservadas";
 import { guardado } from "./util/guardado";
@@ -24,7 +24,7 @@ type Estado =
   | { readonly etapa: "ofuscacao"; readonly documento: DocumentoAberto; readonly ofuscadora: MotorOfuscadora };
 
 @Component({
-  imports: [Confirmation, DropZone, ApresentaFicha, OfuscacaoForm],
+  imports: [Confirmation, DropZone, ApresentaFicha, EstencilOfuscadoraForm],
   selector: "app-root",
   templateUrl: "./app.html",
 })
