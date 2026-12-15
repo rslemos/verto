@@ -5,20 +5,35 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { CONTRACHEQUE } from "../../../../testing/contracheque";
+import { documentoDeTeste } from "../../../../testing/documento";
+import { pdfDeTeste } from "../../../../testing/pdf";
+import { Confirmation } from "../../confirmation/confirmation";
+import { SemCaixa } from "../../confirmation/sem-caixa";
+import type { Pdf } from "../../pdf/pdf";
 import type { ComplementoPagamentoBndes } from "./pagamento";
+import type { DadosExtraidosPagamentoBndes } from "./pagamento";
 import { EstencilPagamentoBndesForm } from "./pagamento-form";
 
+// como o app usa o form: dentro da confirmação, sem caixa
 @Component({
-  imports: [EstencilPagamentoBndesForm],
-  template: `<app-estencil-pagamento-bndes-form [extraido]="extraido" [(complemento)]="complemento"/>`,
+  imports: [Confirmation, EstencilPagamentoBndesForm, SemCaixa],
+  template: `
+    <app-confirmation [documento]="documento" [badge]="{ texto: 'Pagamento' }">
+      <app-estencil-pagamento-bndes-form appSemCaixa [extraido]="extraido" [(complemento)]="complemento" [pdf]="pdf"/>
+    </app-confirmation>
+  `,
 })
 class Hospedeiro {
-  readonly extraido = CONTRACHEQUE;
+  readonly documento = documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf");
+  extraido: DadosExtraidosPagamentoBndes = CONTRACHEQUE;
   complemento: ComplementoPagamentoBndes = { tipo: undefined };
+  pdf: Pdf | undefined;
 }
 
-function monta() {
+function monta(pdf?: Pdf, extraido = CONTRACHEQUE) {
   const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentInstance.pdf = pdf;
+  fixture.componentInstance.extraido = extraido;
   fixture.detectChanges();
   return { hospedeiro: fixture.componentInstance, tela: page.elementLocator(fixture.nativeElement) };
 }
@@ -77,5 +92,31 @@ describe("EstencilPagamentoBndesForm", () => {
 
     await depuracao.click();
     await expect.element(tela.getByRole("table")).toBeVisible();
+  });
+
+  it("destaca no PDF o campo sob o mouse", async () => {
+    const { tela } = monta(await pdfDeTeste());
+    const documento = tela.getByRole("region", { name: "Documento" });
+    await expect.element(documento.getByText("um PDF qualquer")).toBeInTheDocument();
+
+    await tela.getByText("Fulano de Tal").hover();
+    await expect.element(documento.getByRole("mark")).toBeInTheDocument();
+
+    await tela.getByText("Fulano de Tal").unhover();
+    await expect.element(documento.getByRole("mark")).not.toBeInTheDocument();
+  });
+
+  it("destaca o campo sob o mouse no PDF", async () => {
+    const pdf = await pdfDeTeste("Fulano de Tal");
+    const [nome] = await pdf.textos(1);
+    if (!nome) throw new Error("o PDF de teste não tem texto");
+    const { cabecalho } = CONTRACHEQUE.fisico;
+    const { tela } = monta(pdf, { ...CONTRACHEQUE, fisico: { ...CONTRACHEQUE.fisico, cabecalho: { ...cabecalho, nome } } });
+    const campo = tela.getByRole("definition").filter({ hasText: "Fulano de Tal" });
+    await expect.element(campo).not.toHaveClass("apontado");
+
+    await tela.getByRole("region", { name: "Documento" }).getByText("Fulano de Tal").hover();
+
+    await expect.element(campo).toHaveClass("apontado");
   });
 });

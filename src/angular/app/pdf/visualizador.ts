@@ -1,18 +1,23 @@
 import { afterNextRender } from "@angular/core";
+import { afterRenderEffect } from "@angular/core";
 import { Component } from "@angular/core";
+import { computed } from "@angular/core";
 import { DestroyRef } from "@angular/core";
 import { effect } from "@angular/core";
 import { ElementRef } from "@angular/core";
 import { inject } from "@angular/core";
 import { input } from "@angular/core";
+import { model } from "@angular/core";
 import { signal } from "@angular/core";
 import { viewChild } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatIconButton } from "@angular/material/button";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFPageView } from "pdfjs-dist/web/pdf_viewer.mjs";
 import type { PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { Largura } from "../util/largura";
 import type { Pdf } from "./pdf";
+import type { Texto } from "./pdf";
 
 /** O PDF desenhado página a página, com o texto selecionável, e uma barra para a escala. */
 @Component({
@@ -22,7 +27,7 @@ import type { Pdf } from "./pdf";
   template: `
     <div class="barra" role="toolbar" aria-label="PDF">
       <button matIconButton type="button" aria-label="Diminuir" (click)="viewer()?.decreaseScale()">−</button>
-      <span class="escala">{{ escala() }}%</span>
+      <span class="escala">{{ porcentagem() }}%</span>
       <button matIconButton type="button" aria-label="Aumentar" (click)="viewer()?.increaseScale()">+</button>
       <button matButton type="button" class="ajuste" (click)="ajusta('page-width')">Ajustar à largura</button>
       <button matButton type="button" class="ajuste" (click)="ajusta('page-fit')">Ajustar à página</button>
@@ -38,8 +43,13 @@ import type { Pdf } from "./pdf";
       </span>
     </div>
     <div class="area">
-      <div #container class="container" appLargura (wheel)="roda($event)">
+      <div #container class="container" appLargura (wheel)="roda($event)" (mousemove)="move($event)"
+        (mouseleave)="apontado.set(undefined)">
         <div class="pdfViewer"></div>
+        @if (destaque(); as d) {
+          <mark #marca [style.left.px]="d.left" [style.top.px]="d.top" [style.width.px]="d.width" [style.height.px]="d.height">
+          </mark>
+        }
       </div>
     </div>
   `,
@@ -109,12 +119,26 @@ import type { Pdf } from "./pdf";
       inset: 0;
       overflow: auto;
     }
+
+    mark {
+      position: absolute;
+      pointer-events: none;
+      background-color: rgb(255 200 0 / .35);
+      outline: 2px solid rgb(230 160 0);
+      border-radius: 2px;
+    }
   `],
 })
 export class VisualizadorPdf {
   readonly pdf = input.required<Pdf>();
+  /** Os trechos que o mouse aponta ao passar sobre eles. */
+  readonly regioes = input<readonly Texto[]>([]);
+  /** O trecho destacado: apontado aqui pelo mouse, ou de fora. */
+  readonly apontado = model<Texto>();
 
-  protected readonly escala = signal(100);
+  /** 1 é 100%. */
+  protected readonly escala = signal(1);
+  protected readonly porcentagem = computed(() => Math.round(this.escala() * 100));
   protected readonly pagina = signal(1);
   protected readonly paginas = signal(0);
   protected readonly viewer = signal<PDFViewer | undefined>(undefined);
@@ -122,6 +146,28 @@ export class VisualizadorPdf {
 
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>("container");
   private readonly espaco = viewChild.required(Largura);
+  private readonly marca = viewChild<ElementRef<HTMLElement>>("marca");
+
+  /** Onde fica o destaque do trecho apontado, em pixels a partir do canto do container. */
+  protected readonly destaque = computed(() => {
+    const texto = this.apontado();
+    const viewer = this.viewer();
+    // as páginas mudam de lugar e de tamanho com a escala
+    this.escala();
+    if (!texto || !viewer) return undefined;
+    // os tipos do pdfjs declaram o getPageView sem tipo
+    const pagina: PDFPageView | undefined = viewer.getPageView(texto.pagina - 1);
+    if (!pagina) return undefined;
+    // o viewport já leva a escala e a conversão de pontos para pixels de CSS
+    const { scale } = pagina.viewport;
+    const { div } = pagina;
+    return {
+      left: div.offsetLeft + div.clientLeft + texto.x * scale,
+      top: div.offsetTop + div.clientTop + texto.y * scale,
+      width: texto.largura * scale,
+      height: texto.altura * scale,
+    };
+  });
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -131,6 +177,12 @@ export class VisualizadorPdf {
       this.viewer()?.setDocument(null);
     });
     afterNextRender(() => this.cria(desligado.signal));
+    // o trecho apontado vem à vista: o usuário não precisa procurá-lo no PDF. O destaque entra no effect porque, de
+    // um trecho direto a outro, o <mark> é o mesmo elemento: só o lugar dele muda
+    afterRenderEffect(() => {
+      this.destaque();
+      this.marca()?.nativeElement.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
     effect(() => {
       const viewer = this.viewer();
       if (!viewer || !this.documentoPdfjs) return;
@@ -170,6 +222,28 @@ export class VisualizadorPdf {
     viewer.updateScale({ steps: evento.deltaY < 0 ? 1 : -1, origin: [evento.clientX, evento.clientY] });
   }
 
+  protected move(evento: MouseEvent): void {
+    this.apontado.set(this.regiaoSob(evento));
+  }
+
+  /** A região sob o mouse: o ponto vai dos pixels da tela para os pontos da página, as medidas do `Texto`. */
+  private regiaoSob(evento: MouseEvent): Texto | undefined {
+    const viewer = this.viewer();
+    if (!viewer || !(evento.target instanceof Element)) return undefined;
+    // a página do pdfjs: a div com a classe page, que guarda o número dela
+    const div = evento.target.closest<HTMLElement>(".page");
+    const numero = Number(div?.dataset["pageNumber"]);
+    // os tipos do pdfjs declaram o getPageView sem tipo
+    const pagina: PDFPageView | undefined = viewer.getPageView(numero - 1);
+    if (!div || !pagina) return undefined;
+    const caixa = div.getBoundingClientRect();
+    const { scale } = pagina.viewport;
+    const x = (evento.clientX - caixa.left - div.clientLeft) / scale;
+    const y = (evento.clientY - caixa.top - div.clientTop) / scale;
+    return this.regioes().find(t =>
+      t.pagina === numero && t.x <= x && x <= t.x + t.largura && t.y <= y && y <= t.y + t.altura);
+  }
+
   protected vaiPara(pagina: number): void {
     const viewer = this.viewer();
     if (viewer) viewer.currentPageNumber = pagina;
@@ -194,7 +268,7 @@ export class VisualizadorPdf {
     const opcoes = { container: this.container().nativeElement, eventBus, abortSignal: desligado };
     const viewer = new PDFViewer(opcoes);
     eventBus.on("pagesinit", () => viewer.currentScaleValue = "page-width");
-    eventBus.on("scalechanging", ({ scale }: { scale: number }) => this.escala.set(Math.round(scale * 100)));
+    eventBus.on("scalechanging", ({ scale }: { scale: number }) => this.escala.set(scale));
     eventBus.on("pagechanging", ({ pageNumber }: { pageNumber: number }) => this.pagina.set(pageNumber));
     this.documentoPdfjs = documentoPdfjs;
     this.viewer.set(viewer);

@@ -1,6 +1,7 @@
 import { JsonPipe } from "@angular/common";
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
+import { inject } from "@angular/core";
 import { input } from "@angular/core";
 import { model } from "@angular/core";
 import { signal } from "@angular/core";
@@ -10,9 +11,12 @@ import { MatLabel } from "@angular/material/form-field";
 import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
 import type { Formulario } from "../estencil";
+import { Apontamento } from "../../confirmation/apontavel";
+import { Apontavel } from "../../confirmation/apontavel";
 import { Conteudo } from "../../confirmation/conteudo";
 import type { Pdf } from "../../pdf/pdf";
 import { VisualizadorPdf } from "../../pdf/visualizador";
+import { trechos } from "../resumo";
 import type { Campo } from "./campo";
 import type { Bases } from "./pagamento";
 import type { Cabecalho } from "./pagamento";
@@ -59,22 +63,26 @@ const BASES: readonly Campo<Bases>[] = [
 
 @Component({
   selector: "app-estencil-pagamento-bndes-form",
-  imports: [Conteudo, JsonPipe, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect, VisualizadorPdf],
+  providers: [Apontamento],
+  imports: [
+    Apontavel, Conteudo, JsonPipe, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect, VisualizadorPdf,
+  ],
   template: `
     @let r = resumo();
+    @let f = extraido().fisico;
     @if (pdf(); as pdf) {
-      <app-visualizador-pdf [pdf]="pdf"/>
+      <app-visualizador-pdf [pdf]="pdf" [regioes]="regioes()" [(apontado)]="apontamento.texto"/>
     }
     <app-conteudo>
     <div class="comprovante">
     <section class="topo">
       <div class="destaque" [class.oculto]="depurando()">
         <span class="nome">Data do pagamento</span>
-        <span class="valor">{{ r.cabecalho.dataPagamento }}</span>
+        <span class="valor" [appApontavel]="f.cabecalho.dataPagamento">{{ r.cabecalho.dataPagamento }}</span>
       </div>
       <div class="destaque" [class.oculto]="depurando()">
         <span class="nome">Competência</span>
-        <span class="valor">{{ r.cabecalho.competencia }}</span>
+        <span class="valor" [appApontavel]="f.cabecalho.competencia">{{ r.cabecalho.competencia }}</span>
       </div>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Tipo do pagamento</mat-label>
@@ -105,21 +113,22 @@ const BASES: readonly Campo<Bases>[] = [
         </thead>
         <tbody>
           @for (rubrica of r.rubricas; track $index) {
+            @let fr = f.rubricas[$index];
             <tr>
-              <td class="codigo">{{ rubrica.codigo }}</td>
-              <td>{{ rubrica.descricao }}</td>
-              <td class="numero">{{ rubrica.retro }}</td>
-              <td class="numero">{{ rubrica.quantidade }}</td>
-              <td class="numero">{{ rubrica.proventos }}</td>
-              <td class="numero">{{ rubrica.descontos }}</td>
+              <td class="codigo" [appApontavel]="fr?.codigo">{{ rubrica.codigo }}</td>
+              <td [appApontavel]="fr?.descricao">{{ rubrica.descricao }}</td>
+              <td class="numero" [appApontavel]="fr?.retro">{{ rubrica.retro }}</td>
+              <td class="numero" [appApontavel]="fr?.quantidade">{{ rubrica.quantidade }}</td>
+              <td class="numero" [appApontavel]="fr?.proventos">{{ rubrica.proventos }}</td>
+              <td class="numero" [appApontavel]="fr?.descontos">{{ rubrica.descontos }}</td>
             </tr>
           }
         </tbody>
         <tfoot>
           <tr>
             <th colspan="4">Total</th>
-            <td class="numero">{{ r.totais.proventos }}</td>
-            <td class="numero">{{ r.totais.descontos }}</td>
+            <td class="numero" [appApontavel]="f.totais.proventos">{{ r.totais.proventos }}</td>
+            <td class="numero" [appApontavel]="f.totais.descontos">{{ r.totais.descontos }}</td>
           </tr>
         </tfoot>
       </table>
@@ -130,7 +139,7 @@ const BASES: readonly Campo<Bases>[] = [
           <dl>
             @for (campo of previsoes; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd class="numero">{{ r.previsoes[campo[1]] ?? "—" }}</dd>
+              <dd class="numero" [appApontavel]="f.previsoes[campo[1]]">{{ r.previsoes[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
@@ -139,7 +148,7 @@ const BASES: readonly Campo<Bases>[] = [
           <dl>
             @for (campo of bases; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd class="numero">{{ r.bases[campo[1]] ?? "—" }}</dd>
+              <dd class="numero" [appApontavel]="f.bases[campo[1]]">{{ r.bases[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
@@ -148,7 +157,7 @@ const BASES: readonly Campo<Bases>[] = [
           <dl>
             @for (campo of empregado; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd>{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
+              <dd [appApontavel]="f.cabecalho[campo[1]]">{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
@@ -157,7 +166,7 @@ const BASES: readonly Campo<Bases>[] = [
           <dl>
             @for (campo of empresaEConta; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd>{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
+              <dd [appApontavel]="f.cabecalho[campo[1]]">{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
@@ -180,6 +189,8 @@ export class EstencilPagamentoBndesForm implements Formulario<DadosExtraidosPaga
   readonly pdf = input<Pdf>();
   protected readonly resumo = computed(() => this.extraido().resumo);
   protected readonly depurando = signal(false);
+  protected readonly apontamento = inject(Apontamento);
+  protected readonly regioes = computed(() => trechos(this.extraido().fisico));
   protected readonly tipos = TIPOS_DE_PAGAMENTO;
   protected readonly previsoes = PREVISOES;
   protected readonly bases = BASES;
