@@ -1,18 +1,33 @@
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import { normaliza } from "./preservadas";
 import { Preservadas } from "./preservadas";
 
 describe("preservadas", () => {
-  it("compara sem diferença de maiúsculas e sem pontuação", () => {
-    expect(normaliza("Saldo:")).toBe("saldo");
-    expect(normaliza("R$")).toBe("r");
-    expect(normaliza("DISPONÍVEL")).toBe("disponível");
+  it("compara sem pontuação", () => {
+    const preservadas = new Preservadas("saldo: r");
+
+    expect(preservadas.preserva("Saldo R$")).toBe(true);
+  });
+
+  it("não diferencia maiúsculas no que foi escrito só em minúsculas", () => {
+    const preservadas = new Preservadas(`disponível "valor líquido"`);
+
+    expect(preservadas.preserva("DISPONÍVEL")).toBe(true);
+    expect(preservadas.preserva("Valor Líquido")).toBe(true);
+  });
+
+  it("diferencia maiúsculas no que foi escrito com alguma maiúscula", () => {
+    const preservadas = new Preservadas(`Nome "Valor Líquido"`);
+
+    expect(preservadas.preserva("Nome")).toBe(true);
+    expect(preservadas.preserva("NOME")).toBe(false);
+    expect(preservadas.preserva("Valor Líquido")).toBe(true);
+    expect(preservadas.preserva("VALOR LÍQUIDO")).toBe(false);
   });
 
   it("lê palavras separadas por qualquer espaço, ignorando o que sobra vazio", () => {
-    const preservadas = new Preservadas("  Saldo\tR$\n\nTotal: -- ");
+    const preservadas = new Preservadas("  saldo\tr$\n\ntotal: -- ");
 
     expect(preservadas.preserva("Saldo R$ Total")).toBe(true);
     expect(preservadas.preserva("Saldo Final")).toBe(false);
@@ -33,7 +48,7 @@ describe("preservadas", () => {
   });
 
   it("preserva o trecho que é a frase entre aspas inteira", () => {
-    const preservadas = new Preservadas(`"Valor Líquido"`);
+    const preservadas = new Preservadas(`"valor líquido"`);
 
     expect(preservadas.preserva("VALOR LÍQUIDO:")).toBe(true);
     expect(preservadas.preserva("Valor")).toBe(false);
@@ -41,7 +56,7 @@ describe("preservadas", () => {
   });
 
   it("aceita frase e palavras soltas na mesma lista", () => {
-    const preservadas = new Preservadas(`"Banco do Brasil" saldo`);
+    const preservadas = new Preservadas(`"banco do brasil" saldo`);
 
     expect(preservadas.preserva("Banco do Brasil")).toBe(true);
     expect(preservadas.preserva("Saldo")).toBe(true);

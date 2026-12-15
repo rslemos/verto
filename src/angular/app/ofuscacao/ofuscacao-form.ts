@@ -18,7 +18,7 @@ import { SemCaixa } from "../confirmation/sem-caixa";
       <textarea #campo matInput rows="8"
         [value]="preservadas()"
         (input)="preservadas.set(campo.value)"></textarea>
-      <mat-hint>Separadas por espaço; "frase entre aspas" só passa inteira; # comenta até o fim da linha. Sem diferença de maiúsculas, ignorando pontuação. Rótulos do documento, nunca dados.</mat-hint>
+      <mat-hint>Separadas por espaço; "frase entre aspas" só passa inteira; # comenta até o fim da linha. Com alguma maiúscula, diferencia maiúsculas; a pontuação é ignorada. Rótulos do documento, nunca dados.</mat-hint>
     </mat-form-field>
     </app-conteudo>
   `,
