@@ -20,7 +20,7 @@ import type { Falsos } from "./falsos";
 import type { Fonte } from "./fonte";
 import { FonteNaoSuportada } from "./fonte";
 import { leFonte } from "./fonte";
-import { preservaTrecho } from "./preservadas";
+import { Preservadas } from "./preservadas";
 import type { Escolhas } from "./texto";
 import type { EstadoTexto } from "./texto";
 import type { Exibicao } from "./texto";
@@ -59,8 +59,8 @@ function usaObjectStreams(pdf: Uint8Array): boolean {
 }
 
 export interface Configuracao {
-  /** Palavras (rótulos do documento, já normalizadas) que passam como estão. */
-  readonly preservadas: ReadonlySet<string>;
+  /** Os rótulos do documento que passam como estão. */
+  readonly preservadas: Preservadas;
 }
 
 const nome = (texto: string) => PDFName.of(texto);
@@ -71,7 +71,7 @@ const nome = (texto: string) => PDFName.of(texto);
  * carregado.
  */
 export class Ofuscadora {
-  config: Configuracao = { preservadas: new Set() };
+  config: Configuracao = { preservadas: new Preservadas("") };
 
   // Chaveados pelos objetos de cada documento carregado: somem com ele, e um resultado não confunde os de outro.
   private readonly fontes = new WeakMap<PDFDict, Fonte>();
@@ -112,9 +112,9 @@ export class Ofuscadora {
     if (info && !(info instanceof PDFRef)) doc.context.trailerInfo.Info = this.embaralhaStrings(info);
   }
 
-  /** O falso do trecho, ou o próprio trecho se todas as palavras dele estão na whitelist. */
+  /** O falso do trecho, ou o próprio trecho se a whitelist o deixa passar. */
   private trecho(texto: string): string {
-    return preservaTrecho(texto.split(/\s+/u), this.config.preservadas) ? texto : this.falsos.falso(texto);
+    return this.config.preservadas.preserva(texto) ? texto : this.falsos.falso(texto);
   }
 
   private embaralhaStrings(objeto: PDFObject): PDFObject {
@@ -173,8 +173,8 @@ export class Ofuscadora {
       const ops = operacoes(tokeniza(dados));
 
       // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o falso trecho por trecho.
-      // Trecho é o texto entre dois reposicionamentos (quebra de linha, salto). Um trecho só fica como está se todas
-      // as palavras dele estão na whitelist.
+      // Trecho é o texto entre dois reposicionamentos (quebra de linha, salto). Um trecho só fica como está se a
+      // whitelist o deixa passar.
       const estados = new Map<number, EstadoTexto>();
       const escolhas: Escolhas = new Map();
       type Letra = { readonly caractere: string; readonly token: StringToken; readonly posicao: number; readonly fonte: Fonte };

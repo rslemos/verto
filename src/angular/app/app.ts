@@ -14,7 +14,7 @@ import { nomeOfuscado } from "./ofuscacao/embaralha";
 import { Falsos } from "./ofuscacao/falsos";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
 import type { Ofuscadora } from "./ofuscacao/ofuscadora";
-import { lePreservadas } from "./ofuscacao/preservadas";
+import { Preservadas } from "./ofuscacao/preservadas";
 
 type Estado =
   | { readonly etapa: "drop" }
@@ -73,7 +73,7 @@ export class App {
     if (this.salvando) return;
     this.salvando = true;
     try {
-      ofuscadora.config = { preservadas: lePreservadas(this.preservadas()) };
+      ofuscadora.config = { preservadas: new Preservadas(this.preservadas()) };
       baixa(await ofuscadora.resultadoOfuscado(), nomeOfuscado());
       await this.volta();
     } finally {

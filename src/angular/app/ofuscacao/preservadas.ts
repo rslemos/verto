@@ -3,16 +3,38 @@ export function normaliza(palavra: string): string {
   return palavra.toLocaleLowerCase("pt-BR").replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-/** As palavras que passam sem ofuscar, escritas separadas por espaço. */
-export function lePreservadas(texto: string): ReadonlySet<string> {
-  return new Set(texto.split(/\s+/).map(normaliza).filter(p => p !== ""));
+/** As palavras do texto, prontas para comparar. Palavra só de pontuação não conta. */
+function palavras(texto: string): string[] {
+  return texto.split(/\s+/u).map(normaliza).filter(p => p !== "");
 }
 
+// um item da lista
+const ITEM = new RegExp([
+  String.raw`"([^"]*)"`, // "frase entre aspas"
+  String.raw`(\S+)`, // palavra solta
+].join("|"), "gu");
+
 /**
- * Um trecho passa sem ofuscar só se todas as palavras dele estão na whitelist. Palavra só de pontuação não conta. Assim
- * "Data de Crédito" passa, mas "Banco do Brasil" não: o "do" no meio de um dado mostraria a forma do dado.
+ * A whitelist: os rótulos do documento que passam sem ofuscar. É escrita como itens separados por espaço:
+ * - palavra: o trecho passa se todas as palavras dele estão na lista. Assim "Data de Crédito" passa, mas "Banco do
+ *   Brasil" não: o "do" no meio de um dado mostraria a forma do dado;
+ * - "frase entre aspas": o trecho passa se é a frase inteira.
  */
-export function preservaTrecho(palavras: readonly string[], preservadas: ReadonlySet<string>): boolean {
-  const comparaveis = palavras.map(normaliza).filter(p => p !== "");
-  return comparaveis.length > 0 && comparaveis.every(p => preservadas.has(p));
+export class Preservadas {
+  private readonly palavras = new Set<string>();
+  private readonly frases = new Set<string>();
+
+  constructor(texto: string) {
+    for (const [, frase, palavra] of texto.matchAll(ITEM)) {
+      if (frase !== undefined) this.frases.add(palavras(frase).join(" "));
+      else if (palavra !== undefined) palavras(palavra).forEach(p => this.palavras.add(p));
+    }
+  }
+
+  /** Se o trecho passa sem ofuscar. */
+  preserva(trecho: string): boolean {
+    const comparaveis = palavras(trecho);
+    return comparaveis.length > 0
+      && (this.frases.has(comparaveis.join(" ")) || comparaveis.every(p => this.palavras.has(p)));
+  }
 }
