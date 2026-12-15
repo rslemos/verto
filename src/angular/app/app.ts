@@ -10,7 +10,7 @@ import { DocumentoAberto } from "./estencil/documento";
 import { ESTENCEIS } from "./estencil/estenceis";
 import type { Ficha } from "./estencil/ficha";
 import { Pipeline } from "./estencil/pipeline";
-import { EstencilZero } from "./estencil/zero";
+import { EstencilZero } from "./estencil/zero/zero";
 import { nomeOfuscado } from "./ofuscacao/embaralha";
 import { Falsos } from "./ofuscacao/falsos";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
