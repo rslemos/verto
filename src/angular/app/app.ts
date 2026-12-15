@@ -14,14 +14,14 @@ import { EstencilZero } from "./estencil/zero/zero";
 import { nomeOfuscado } from "./ofuscacao/embaralha";
 import { Falsos } from "./ofuscacao/falsos";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
-import type { Ofuscadora } from "./ofuscacao/ofuscadora";
+import type { MotorOfuscadora } from "./ofuscacao/motor";
 import { Preservadas } from "./ofuscacao/preservadas";
 import { guardado } from "./util/guardado";
 
 type Estado =
   | { readonly etapa: "drop" }
   | { readonly etapa: "confirmacao"; readonly documento: DocumentoAberto; readonly ficha: Ficha }
-  | { readonly etapa: "ofuscacao"; readonly documento: DocumentoAberto; readonly ofuscadora: Ofuscadora };
+  | { readonly etapa: "ofuscacao"; readonly documento: DocumentoAberto; readonly ofuscadora: MotorOfuscadora };
 
 @Component({
   imports: [Confirmation, DropZone, ApresentaFicha, OfuscacaoForm],
@@ -47,8 +47,8 @@ export class App {
       if (this.ofuscando()) {
         this.ofuscando.set(false);
         // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
-        const { Ofuscadora } = await import("./ofuscacao/ofuscadora");
-        this.estado.set({ etapa: "ofuscacao", documento, ofuscadora: await Ofuscadora.de(documento.comoBlob(), this.falsos) });
+        const { MotorOfuscadora } = await import("./ofuscacao/motor");
+        this.estado.set({ etapa: "ofuscacao", documento, ofuscadora: await MotorOfuscadora.de(documento.comoBlob(), this.falsos) });
         return;
       }
       const ficha = await this.pipeline.extrai(documento);
@@ -71,7 +71,7 @@ export class App {
     }
   }
 
-  protected async ofusca(ofuscadora: Ofuscadora): Promise<void> {
+  protected async ofusca(ofuscadora: MotorOfuscadora): Promise<void> {
     // impede download duplo por clique repetido em Confirmar
     if (this.salvando) return;
     this.salvando = true;
