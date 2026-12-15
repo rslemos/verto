@@ -13,8 +13,9 @@
   }
   @case ("ofuscacao") {
     <app-confirmation [documento]="e.documento" [badge]="{ texto: 'Ofuscação' }"
+      [podeConfirmar]="whitelist().erros.length === 0"
       (cancelled)="cancela()" (confirmed)="ofusca(e.ofuscadora)">
-      <app-ofuscacao-form [(preservadas)]="preservadas"/>
+      <app-ofuscacao-form [(preservadas)]="preservadas" [erros]="whitelist().erros"/>
     </app-confirmation>
   }
 }

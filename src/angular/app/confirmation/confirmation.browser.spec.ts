@@ -41,7 +41,7 @@ class FormFalso {
 @Component({
   imports: [Confirmation, FormFalso],
   template: `
-    <app-confirmation [documento]="documento" [badge]="badge" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
+    <app-confirmation [documento]="documento" [badge]="badge" [podeConfirmar]="podeConfirmar" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
       <app-form-falso [linhas]="linhas" [pdf]="pdf"/>
     </app-confirmation>
   `,
@@ -51,14 +51,17 @@ class Hospedeiro {
   pdf: Pdf | undefined = undefined;
   documento = documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf");
   badge: Badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
+  podeConfirmar = true;
   confirmou = false;
   cancelou = false;
 }
 
 function monta(
-  { documento, badge, linhas, pdf }: { documento?: Documento; badge?: Badge; linhas?: number; pdf?: Pdf } = {},
+  { documento, badge, linhas, pdf, podeConfirmar = true }:
+    { documento?: Documento; badge?: Badge; linhas?: number; pdf?: Pdf; podeConfirmar?: boolean } = {},
 ) {
   const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentInstance.podeConfirmar = podeConfirmar;
   fixture.componentInstance.pdf = pdf;
   if (linhas) fixture.componentInstance.linhas = Array.from({ length: linhas }, (_, i) => i + 1);
   if (documento) fixture.componentInstance.documento = documento;
@@ -143,6 +146,12 @@ describe("Confirmation", () => {
 
     expect(hospedeiro.confirmou).toBe(true);
     expect(hospedeiro.cancelou).toBe(false);
+  });
+
+  it("não deixa confirmar enquanto o form tem algo a corrigir", async () => {
+    const { tela } = monta({ podeConfirmar: false });
+
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
   });
 
   it("avisa quando o usuário cancela", async () => {

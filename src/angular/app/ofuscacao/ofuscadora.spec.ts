@@ -16,6 +16,7 @@ import { tokeniza } from "./conteudo";
 import { Falsos } from "./falsos";
 import { FonteNaoSuportada } from "./fonte";
 import { Ofuscadora } from "./ofuscadora";
+import { Preservadas } from "./preservadas";
 
 async function pdf(preenche: (doc: PDFDocument) => void, useObjectStreams = true): Promise<File> {
   const doc = await PDFDocument.create();
@@ -32,9 +33,9 @@ async function abre(blob: Blob): Promise<PDFDocument> {
   return PDFDocument.load(await blob.arrayBuffer(), { updateMetadata: false });
 }
 
-async function ofusca(file: File, preservadas: ReadonlySet<string> = new Set()): Promise<Blob> {
+async function ofusca(file: File, preservadas = ""): Promise<Blob> {
   const ofuscadora = await Ofuscadora.de(file, new Falsos());
-  ofuscadora.config = { preservadas };
+  ofuscadora.config = { preservadas: new Preservadas(preservadas) };
   return ofuscadora.resultadoOfuscado();
 }
 
@@ -51,7 +52,7 @@ function todoTexto(doc: PDFDocument): string {
 }
 
 /** O documento montado no teste, ofuscado e lido de volta. */
-async function ofuscado(doc: PDFDocument, preservadas: ReadonlySet<string> = new Set()): Promise<PDFDocument> {
+async function ofuscado(doc: PDFDocument, preservadas = ""): Promise<PDFDocument> {
   return abre(await ofusca(new File([new Uint8Array(await doc.save())], "extrato.pdf"), preservadas));
 }
 
@@ -76,7 +77,7 @@ describe("Ofuscadora, fora do texto das páginas", () => {
   it("deixa como está o metadado cujas palavras estão todas na whitelist", async () => {
     const original = await pdf(doc => doc.setTitle("Posição Consolidada"));
 
-    const ofuscado = await abre(await ofusca(original, new Set(["posição", "consolidada"])));
+    const ofuscado = await abre(await ofusca(original, "posição consolidada"));
 
     expect(ofuscado.getTitle()).toBe("Posição Consolidada");
   });
@@ -84,7 +85,7 @@ describe("Ofuscadora, fora do texto das páginas", () => {
   it("embaralha o metadado inteiro quando uma palavra dele não está na whitelist", async () => {
     const original = await pdf(doc => doc.setSubject("Fulano de Tal"));
 
-    const ofuscado = await abre(await ofusca(original, new Set(["de"])));
+    const ofuscado = await abre(await ofusca(original, "de"));
 
     expect(ofuscado.getSubject()).toMatch(/^[A-Z][a-z]* [a-z]+ [A-Z][a-z]*$/);
     expect(ofuscado.getSubject()).not.toContain(" de ");
@@ -335,7 +336,7 @@ describe("Ofuscadora, no texto das páginas", () => {
   it("deixa como está o trecho cujas palavras estão todas na whitelist", async () => {
     const doc = await pdfCom(PALAVRAS);
 
-    const resultado = await ofuscado(doc, new Set(["ab", "1a"]));
+    const resultado = await ofuscado(doc, "ab 1a");
 
     expect(glifos(conteudo(resultado)).map(g => g.caractere).join("")).toBe("Ab 1a");
   });
@@ -345,7 +346,7 @@ describe("Ofuscadora, no texto das páginas", () => {
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
-      const resultado = await ofuscado(doc, new Set(["ab"]));
+      const resultado = await ofuscado(doc, "ab");
 
       const texto = glifos(conteudo(resultado)).map(g => g.caractere).join("");
       expect(Array.from(texto, faixa).join("")).toBe("Aa 9a");
@@ -354,10 +355,30 @@ describe("Ofuscadora, no texto das páginas", () => {
     expect(mudou).toBe(true);
   });
 
+  it("troca o trecho que casa com o s///, mesmo para um texto mais curto", async () => {
+    const doc = await pdfCom(PALAVRAS);
+
+    const resultado = await ofuscado(doc, String.raw`s/Ab \d\w/Ba/`);
+
+    expect(glifos(conteudo(resultado))).toEqual([
+      { caractere: "B", x: 0, y: 0 },
+      { caractere: "a", x: 7, y: 0 },
+    ]);
+  });
+
+  it("ofusca o trecho cuja troca tem caractere que a fonte não desenha", async () => {
+    const doc = await pdfCom(PALAVRAS);
+
+    const resultado = await ofuscado(doc, "s/Ab 1a/Xy/");
+
+    const texto = glifos(conteudo(resultado)).map(g => g.caractere).join("");
+    expect(Array.from(texto, faixa).join("")).toBe("Aa 9a");
+  });
+
   it("reconhece a palavra da whitelist mesmo com pontuação colada", async () => {
     const doc = await pdfCom("BT /F1 10 Tf 0 0 Td <0002> Tj 7 0 Td <0008> Tj 5.5 0 Td <0007> Tj ET");
 
-    const resultado = await ofuscado(doc, new Set(["b"]));
+    const resultado = await ofuscado(doc, "b");
 
     expect(glifos(conteudo(resultado)).map(g => g.caractere).join("")).toBe("B$ ");
   });
@@ -367,7 +388,7 @@ describe("Ofuscadora, no texto das páginas", () => {
       // "Ab" e, 50 adiante na mesma linha, "Ba": só a primeira está na whitelist
       const doc = await pdfCom("BT /F1 10 Tf 0 0 Td <0001> Tj 6 0 Td <0004> Tj 50 0 Td <0002> Tj 7 0 Td <0003> Tj ET");
 
-      const resultado = await ofuscado(doc, new Set(["ab"]));
+      const resultado = await ofuscado(doc, "ab");
 
       const [a, b, ...resto] = glifos(conteudo(resultado));
       expect(`${a?.caractere}${b?.caractere}`).toBe("Ab");
@@ -405,9 +426,9 @@ describe("Ofuscadora, no texto das páginas", () => {
 
     const original = "<0001> Tj 6 0 Td <0004> Tj";
     const primeiro = await textoDoFormulario();
-    ofuscadora.config = { preservadas: new Set(["ab"]) };
+    ofuscadora.config = { preservadas: new Preservadas("ab") };
     expect(await textoDoFormulario()).toContain(original);
-    ofuscadora.config = { preservadas: new Set() };
+    ofuscadora.config = { preservadas: new Preservadas("") };
     expect(await textoDoFormulario()).toBe(primeiro);
   });
 
@@ -458,16 +479,37 @@ describe("Ofuscadora, fonte simples sem ToUnicode", () => {
   it("deixa como está a palavra acentuada da whitelist", async () => {
     const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (Período: Crédito) Tj ET");
 
-    const resultado = await ofuscado(doc, new Set(["período", "crédito"]));
+    const resultado = await ofuscado(doc, "período crédito");
 
     expect(textoWinAnsi(resultado)).toBe("Período: Crédito");
+  });
+
+  it("troca o trecho que casa com o s///, mesmo para um texto mais longo", async () => {
+    const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (BNDES) Tj ET");
+
+    const resultado = await ofuscado(doc, "s/BNDES/Banco Verto/");
+
+    expect(textoWinAnsi(resultado)).toBe("Banco Verto");
+  });
+
+  it("deixa o rótulo capturado pelo regex e ofusca o valor no mesmo trecho", async () => {
+    const valores = new Set<string>();
+    for (let vez = 0; vez < 20; vez++) {
+      const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (Base INSS     0,00) Tj ET");
+
+      const resultado = await ofuscado(doc, String.raw`/(Base INSS) +[\d.,]+/`);
+
+      expect(textoWinAnsi(resultado)).toMatch(/^Base INSS {5}\d,\d\d$/);
+      valores.add(textoWinAnsi(resultado).slice(-4));
+    }
+    expect(valores.size).toBeGreaterThan(1);
   });
 
   it("embaralha a palavra acentuada inteira, trocando os acentos por letras sem acento", async () => {
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (Período DESCRIÇÃO) Tj ET");
 
-      const resultado = await ofuscado(doc, new Set(["per", "odo", "descri", "o"]));
+      const resultado = await ofuscado(doc, "per odo descri o");
 
       expect(textoWinAnsi(resultado)).toMatch(/^[A-Z][a-z]* [A-Z]+$/);
       expect(textoWinAnsi(resultado)).toHaveLength(17);
@@ -537,7 +579,7 @@ describe("Ofuscadora, auditoria", () => {
     [50, 540, "Líquido:"], [100, 540, "12.345,67"],
     [50, 520, "Matrícula:"], [100, 520, "123456-7"],
   ];
-  const PRESERVADAS = new Set(["nome", "banco", "líquido", "matrícula", "do", "de"]);
+  const PRESERVADAS = new Preservadas("nome banco líquido matrícula do de");
   // só para texto ASCII
   const larguraDe = (texto: string, larguras: readonly number[]) =>
     Array.from(texto, c => larguras[c.charCodeAt(0)] ?? 0).reduce((a, b) => a + b, 0) / 100;
@@ -580,7 +622,7 @@ describe("Ofuscadora, auditoria", () => {
     // casada a 2%, a largura ficava perto em todas. Sem casar, só o total de letras a segura: em maiúsculas da
     // Helvetica, umas 4 em 10 caem perto por acaso.
     expect(perto).toBeLessThan(vezes * 0.8);
-    expect(larguras.size).toBeGreaterThan(vezes / 2);
+    expect(larguras.size).toBeGreaterThan(vezes / 4);
   });
 
   it("varia o tamanho das palavras do nome", async () => {

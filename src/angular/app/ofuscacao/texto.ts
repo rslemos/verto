@@ -32,8 +32,11 @@ export interface Exibicao {
 export const KERNING_MAXIMO = 100;
 export type StringToken = Extract<Token, { tipo: "string" }>;
 
-/** Os códigos novos de cada string, posição a posição; `undefined` onde o glifo fica. */
-export type Escolhas = Map<StringToken, (number | undefined)[]>;
+/**
+ * Os códigos novos de cada string, posição a posição: cada glifo vira nenhum, um ou vários códigos (o falso pode ter
+ * outro tamanho); `undefined` onde o glifo fica.
+ */
+export type Escolhas = Map<StringToken, (readonly number[] | undefined)[]>;
 
 export function operacoes(tokens: readonly Token[]): Operacao[] {
   const lista: Operacao[] = [];
@@ -92,12 +95,12 @@ export function exibe(operandos: readonly Token[], estado: EstadoTexto, escolhas
     }
     kerningPendente = undefined;
 
-    originais.forEach((codigo, i) => {
-      avancoOriginal += (fonte.largura(codigo) / 1000 * estado.tamanho + estado.espacamento) * estado.escala;
-      avancoNovo += (fonte.largura(novos[i] ?? codigo) / 1000 * estado.tamanho + estado.espacamento) * estado.escala;
-    });
+    const avanco = (codigo: number) => (fonte.largura(codigo) / 1000 * estado.tamanho + estado.espacamento) * estado.escala;
+    const finais = originais.flatMap((codigo, i) => novos[i] ?? [codigo]);
+    avancoOriginal += originais.reduce((total, codigo) => total + avanco(codigo), 0);
+    avancoNovo += finais.reduce((total, codigo) => total + avanco(codigo), 0);
     if (novos.some(n => n !== undefined)) {
-      const bytes = bytesDe(originais.map((codigo, i) => novos[i] ?? codigo), fonte.bytesPorCodigo);
+      const bytes = bytesDe(finais, fonte.bytesPorCodigo);
       trocas.push({ inicio: token.inicio, fim: token.fim, novo: escreveString(bytes, token.hex) });
     }
     if (originais.length > 0) {

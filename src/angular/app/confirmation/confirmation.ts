@@ -37,7 +37,7 @@ import { formatSize } from "./format-size";
 
     <footer>
       <button matButton type="button" (click)="cancelled.emit()">Cancelar</button>
-      <button matButton="filled" type="button" (click)="confirmed.emit()">Confirmar</button>
+      <button matButton="filled" type="button" [disabled]="!podeConfirmar()" (click)="confirmed.emit()">Confirmar</button>
     </footer>
   `,
   styles: [`
@@ -117,6 +117,8 @@ import { formatSize } from "./format-size";
 export class Confirmation {
   readonly documento = input.required<Documento>();
   readonly badge = input.required<Badge>();
+  /** Falso enquanto o form tem algo a corrigir. */
+  readonly podeConfirmar = input(true);
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
 

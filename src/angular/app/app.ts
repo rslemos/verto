@@ -1,4 +1,5 @@
 import { Component } from "@angular/core";
+import { computed } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
 import { Confirmation } from "./confirmation/confirmation";
@@ -14,7 +15,8 @@ import { nomeOfuscado } from "./ofuscacao/embaralha";
 import { Falsos } from "./ofuscacao/falsos";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
 import type { Ofuscadora } from "./ofuscacao/ofuscadora";
-import { lePreservadas } from "./ofuscacao/preservadas";
+import { Preservadas } from "./ofuscacao/preservadas";
+import { guardado } from "./util/guardado";
 
 type Estado =
   | { readonly etapa: "drop" }
@@ -33,7 +35,8 @@ export class App {
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
-  protected readonly preservadas = signal("");
+  protected readonly preservadas = guardado("verto.preservadas");
+  protected readonly whitelist = computed(() => new Preservadas(this.preservadas()));
   private salvando = false;
 
   protected async recebe(file: File): Promise<void> {
@@ -42,7 +45,6 @@ export class App {
     try {
       if (this.ofuscando()) {
         this.ofuscando.set(false);
-        this.preservadas.set("");
         // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
         const { Ofuscadora } = await import("./ofuscacao/ofuscadora");
         this.estado.set({ etapa: "ofuscacao", documento, ofuscadora: await Ofuscadora.de(documento.comoBlob(), this.falsos) });
@@ -73,7 +75,7 @@ export class App {
     if (this.salvando) return;
     this.salvando = true;
     try {
-      ofuscadora.config = { preservadas: lePreservadas(this.preservadas()) };
+      ofuscadora.config = { preservadas: this.whitelist() };
       baixa(await ofuscadora.resultadoOfuscado(), nomeOfuscado());
       await this.volta();
     } finally {
