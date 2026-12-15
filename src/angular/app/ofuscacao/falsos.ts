@@ -1,5 +1,5 @@
 import { Injectable } from "@angular/core";
-import { embaralha } from "./embaralha";
+import { embaralhaTexto } from "./embaralha";
 
 /**
  * O falso de cada texto original, lembrado enquanto o app está aberto: o mesmo valor sai igual em todo lugar, no
@@ -12,7 +12,7 @@ export class Falsos {
   falso(original: string): string {
     let falso = this.mapa.get(original);
     if (falso === undefined) {
-      falso = embaralha(original);
+      falso = embaralhaTexto(original);
       this.mapa.set(original, falso);
     }
     return falso;

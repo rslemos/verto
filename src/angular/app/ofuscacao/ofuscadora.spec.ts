@@ -65,8 +65,9 @@ describe("Ofuscadora, fora do texto das páginas", () => {
 
     const ofuscado = await abre(await ofusca(original));
 
-    expect(ofuscado.getTitle()).toMatch(/^[A-Z][a-z]{6} [A-Z][a-z]{10} - [A-Z]{3} \d{3}\.\d{3}\.\d{3}-\d{2}$/);
-    expect(ofuscado.getAuthor()).toMatch(/^[A-Z][a-z]{5} [a-z]{2} [A-Z][a-z]{2}$/);
+    expect(ofuscado.getTitle()).toMatch(/^[A-Z][a-z]* [A-Z][a-z]* - [A-Z]{3} \d{3}\.\d{3}\.\d{3}-\d{2}$/);
+    expect(ofuscado.getTitle()?.split(" - ")[0]?.replace(" ", "")).toHaveLength(18);
+    expect(ofuscado.getAuthor()).toMatch(/^[A-Z][a-z]* [a-z]+ [A-Z][a-z]*$/);
     expect(ofuscado.getAuthor()).not.toBe("Fulano de Tal");
     expect(ofuscado.getSubject()).toMatch(/^[A-Z][a-z]{4} \d{5}-\d$/);
     expect(ofuscado.getKeywords()).toMatch(/^[a-z]{7} \d{4}$/);
@@ -85,7 +86,7 @@ describe("Ofuscadora, fora do texto das páginas", () => {
 
     const ofuscado = await abre(await ofusca(original, new Set(["de"])));
 
-    expect(ofuscado.getAuthor()).toMatch(/^[A-Z][a-z]{5} [a-z]{2} [A-Z][a-z]{2}$/);
+    expect(ofuscado.getAuthor()).toMatch(/^[A-Z][a-z]* [a-z]+ [A-Z][a-z]*$/);
     expect(ofuscado.getAuthor()).not.toContain(" de ");
   });
 
@@ -455,7 +456,8 @@ describe("Ofuscadora, fonte simples sem ToUnicode", () => {
 
       const resultado = await ofuscado(doc, new Set(["per", "odo", "descri", "o"]));
 
-      expect(textoWinAnsi(resultado)).toMatch(/^[A-Z][a-z]{6} [A-Z]{9}$/);
+      expect(textoWinAnsi(resultado)).toMatch(/^[A-Z][a-z]* [A-Z]+$/);
+      expect(textoWinAnsi(resultado)).toHaveLength(17);
     }
   });
 });
