@@ -6,7 +6,7 @@
       (fileSelected)="recebe($event)"/>
   }
   @case ("confirmacao") {
-    <app-confirmation [documento]="e.documento" [badge]="e.ficha.badge"
+    <app-confirmation [documento]="e.documento" [badge]="e.ficha.badge" [podeConfirmar]="e.ficha.podeSalvar()"
       (cancelled)="cancela()" (confirmed)="confirma(e.ficha)">
       <ng-container [appFicha]="e.ficha"/>
     </app-confirmation>
