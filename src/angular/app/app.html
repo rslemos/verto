@@ -11,12 +11,4 @@
       <ng-container [appFicha]="e.ficha"/>
     </app-confirmation>
   }
-  @case ("ofuscacao") {
-    <app-confirmation [documento]="e.documento" [badge]="{ texto: 'Ofuscação' }"
-      [podeConfirmar]="whitelist().erros.length === 0"
-      (cancelled)="cancela()" (confirmed)="ofusca(e.ofuscadora)">
-      <app-estencil-ofuscadora-form [extraido]="{ estencilId: 'ofuscadora', confianca: 0 }"
-        [complemento]="{ preservadas: preservadas() }" (complementoChange)="preservadas.set($event.preservadas)"/>
-    </app-confirmation>
-  }
 }

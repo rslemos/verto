@@ -65,6 +65,7 @@ beforeEach(() => {
   banco = new BancoFalso();
   window.api = banco;
   download = new DownloadFalso();
+  localStorage.clear();
   TestBed.configureTestingModule({ providers: [{ provide: Download, useValue: download }] });
 });
 
@@ -129,5 +130,31 @@ describe("App", () => {
     expect(download.baixados).toHaveLength(1);
     expect(download.baixados[0]?.dados.type).toBe("application/pdf");
     expect(download.baixados[0]?.nome).toMatch(/^ofuscado-.+\.pdf$/);
+  });
+
+  it("guarda a whitelist ao confirmar, e não ao cancelar", async () => {
+    const { tela, seletor } = monta();
+    const ofusca = async () => {
+      await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
+      await userEvent.upload(seletor, await emBranco());
+      return tela.getByRole("textbox", { name: "Palavras preservadas" });
+    };
+
+    await (await ofusca()).fill("Saldo");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await (await ofusca()).fill("Saldo Total");
+    await tela.getByRole("button", { name: "Cancelar" }).click();
+
+    await expect.element(await ofusca()).toHaveValue("Saldo");
+  });
+
+  it("não deixa confirmar a ofuscação com a whitelist escrita errado", async () => {
+    const { tela, seletor } = monta();
+
+    await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
+    await userEvent.upload(seletor, await emBranco());
+    await tela.getByRole("textbox", { name: "Palavras preservadas" }).fill("/(abc/");
+
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
   });
 });
