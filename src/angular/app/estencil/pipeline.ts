@@ -1,18 +1,18 @@
 import type { Documento } from "./documento";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
-import type { Substituto } from "./estencil";
+import type { Final } from "./estencil";
 import { abreFicha } from "./ficha";
 import type { Ficha } from "./ficha";
 
 /**
  * Escolhe, entre os estênceis com que foi criado, o que melhor reconhece cada arquivo; o que nenhum reconhece fica
- * com o substituto.
+ * com o final.
  */
 export class Pipeline {
   constructor(
     private readonly estenceis: readonly Estencil[],
-    private readonly substituto: Substituto,
+    private readonly final: Final,
   ) {}
 
   /** Lê o documento sem fechá-lo: quem abriu o documento o fecha. */
@@ -26,6 +26,6 @@ export class Pipeline {
       if (extraido && (!melhor || extraido.confianca > melhor.extraido.confianca)) melhor = { estencil, extraido };
     }
     if (melhor) return abreFicha(melhor.estencil, melhor.extraido, documento);
-    return abreFicha(this.substituto, await this.substituto.tentaExtrair(documento), documento);
+    return abreFicha(this.final, await this.final.tentaExtrair(documento), documento);
   }
 }
