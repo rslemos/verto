@@ -6,8 +6,8 @@ import { abreFicha } from "./ficha";
 import type { Ficha } from "./ficha";
 
 /**
- * Escolhe, entre os estênceis com que foi criado, o que melhor reconhece cada arquivo; o que nenhum reconhece fica
- * com o final.
+ * Escolhe, entre os estênceis com que foi criado, o que melhor reconhece cada arquivo. Quem decide é o final:
+ * ele recebe a ficha do vencedor, se houver um, e devolve a ficha que fica com o arquivo.
  */
 export class Pipeline {
   constructor(
@@ -25,7 +25,6 @@ export class Pipeline {
       const extraido = await estencil.tentaExtrair(documento);
       if (extraido && (!melhor || extraido.confianca > melhor.extraido.confianca)) melhor = { estencil, extraido };
     }
-    if (melhor) return abreFicha(melhor.estencil, melhor.extraido, documento);
-    return abreFicha(this.final, await this.final.tentaExtrair(documento), documento);
+    return this.final.finaliza(documento, melhor && abreFicha(melhor.estencil, melhor.extraido, documento));
   }
 }
