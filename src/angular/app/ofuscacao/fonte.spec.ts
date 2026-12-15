@@ -31,17 +31,37 @@ describe("leFonte, fonte simples sem ToUnicode", () => {
     expect([0x2c, 0x2e, 0x3a, 0x24].map(c => fonte.caractere(c))).toEqual([",", ".", ":", "$"]);
   });
 
-  it("sorteia só letras e dígitos ASCII, mesmo lendo os acentos", async () => {
+  it("substitui só por letras ASCII, mesmo lendo os acentos", async () => {
     const fonte = await fonteSimples("WinAnsiEncoding");
 
-    expect(fonte.candidatos("minuscula").map(c => String.fromCharCode(c)).join("")).toBe("abcdefghijklmnopqrstuvwxyz");
-    expect(fonte.candidatos("maiuscula").map(c => String.fromCharCode(c)).join("")).toBe("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
-    expect(fonte.candidatos("digito").map(c => String.fromCharCode(c)).join("")).toBe("0123456789");
+    // ł não está na WinAnsi
+    expect(String.fromCharCode(fonte.codigo("ł") ?? 0)).toMatch(/^[a-z]$/);
   });
 
   it("sem codificação nomeada, lê só letras e dígitos ASCII", async () => {
     const fonte = await fonteSimples();
 
     expect([0x61, 0x35, 0xed, 0x2c].map(c => fonte.caractere(c))).toEqual(["a", "5", undefined, undefined]);
+  });
+
+  it("dá o código de cada caractere da codificação", async () => {
+    const fonte = await fonteSimples("WinAnsiEncoding");
+
+    expect(["a", "Z", "7", ",", " ", "í"].map(c => fonte.codigo(c))).toEqual([0x61, 0x5a, 0x37, 0x2c, 0x20, 0xed]);
+  });
+
+  it("dá um substituto fixo da mesma faixa ao caractere fora da fonte", async () => {
+    const fonte = await fonteSimples();
+
+    const substituto = fonte.codigo("é");
+
+    expect(String.fromCharCode(substituto ?? 0)).toMatch(/^[a-z]$/);
+    expect(fonte.codigo("é")).toBe(substituto);
+  });
+
+  it("não dá código à pontuação fora da fonte", async () => {
+    const fonte = await fonteSimples();
+
+    expect(fonte.codigo(":")).toBeUndefined();
   });
 });

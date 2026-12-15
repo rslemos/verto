@@ -13,32 +13,34 @@ import { aplica } from "./conteudo";
 import { escreveNumero } from "./conteudo";
 import type { Troca } from "./conteudo";
 import { tokeniza } from "./conteudo";
-import { embaralhaPreservando } from "./embaralha";
-import { faixaDe } from "./embaralha";
-import { semZeroAEsquerda } from "./embaralha";
+import { deslocaDataPdf } from "./datas";
+import { sorteiaDeslocamento } from "./datas";
+import { autorFalso } from "./embaralha";
+import type { Falsos } from "./falsos";
 import type { Fonte } from "./fonte";
 import { FonteNaoSuportada } from "./fonte";
 import { leFonte } from "./fonte";
-import { normaliza } from "./preservadas";
+import { preservaTrecho } from "./preservadas";
 import type { Escolhas } from "./texto";
 import type { EstadoTexto } from "./texto";
 import type { Exibicao } from "./texto";
-import type { Glifo } from "./texto";
+import type { StringToken } from "./texto";
 import { KERNING_MAXIMO } from "./texto";
-import type { Operacao } from "./texto";
 import { codigos } from "./texto";
 import { exibe } from "./texto";
 import { operacoes } from "./texto";
-import { sorteiaPalavra } from "./texto";
 
 // Strings que ficam, em qualquer dicionário: software que gerou o PDF (pista para reconhecer o documento, não é dado
-// pessoal), datas e idioma.
-const CHAVES_MANTIDAS = new Set(["/Creator", "/Producer", "/CreationDate", "/ModDate", "/Trapped", "/Lang"]);
+// pessoal) e idioma.
+const CHAVES_MANTIDAS = new Set(["/Creator", "/Producer", "/Trapped", "/Lang"]);
+// Datas do documento: andam todas juntas para um instante sorteado. Exatas, levavam de volta ao original (e num
+// contracheque, quase à competência).
+const DATAS = new Set(["/CreationDate", "/ModDate"]);
 const MOSTRA = new Set(["Tj", "TJ", "'", "\""]);
 const POSICIONA = new Set(["Td", "TD", "Tm", "T*", "'", "\"", "BT", "ET"]);
 // Avanço original que difere da largura do glifo menos que isso é arredondamento (que também diz qual era o glifo).
 const ARREDONDAMENTO = 0.1;
-// Salto além do avanço da letra anterior, em fração do tamanho da fonte, que separa palavras sem espaço desenhado
+// Salto além do avanço da letra anterior, em fração do tamanho da fonte, que separa trechos sem espaço desenhado
 // (uma coluna e a seguinte na mesma linha).
 const SALTO_ENTRE_PALAVRAS = 0.25;
 
@@ -74,17 +76,20 @@ export class Ofuscadora {
   // Chaveados pelos objetos de cada documento carregado: somem com ele, e um resultado não confunde os de outro.
   private readonly fontes = new WeakMap<PDFDict, Fonte>();
   private readonly feitos = new WeakSet<PDFRawStream>();
+  // o quanto as datas andam no resultado em construção
+  private deslocamento = 0;
 
-  private constructor(private readonly original: Uint8Array) {}
+  private constructor(private readonly original: Uint8Array, private readonly falsos: Falsos) {}
 
-  static async de(arquivo: Blob): Promise<Ofuscadora> {
-    return new Ofuscadora(new Uint8Array(await arquivo.arrayBuffer()));
+  static async de(arquivo: Blob, falsos: Falsos): Promise<Ofuscadora> {
+    return new Ofuscadora(new Uint8Array(await arquivo.arrayBuffer()), falsos);
   }
 
   /** Uma cópia do PDF com os dados pessoais embaralhados e a mesma aparência. */
   async resultadoOfuscado(): Promise<Blob> {
     // sem updateMetadata, a pdf-lib carimbaria o próprio nome como Producer
     const doc = await PDFDocument.load(this.original, { updateMetadata: false });
+    this.deslocamento = sorteiaDeslocamento(doc.getCreationDate() ?? doc.getModificationDate());
     this.foraDasPaginas(doc);
     this.paginas(doc);
     const bytes = await doc.save({ useObjectStreams: usaObjectStreams(this.original) });
@@ -107,14 +112,27 @@ export class Ofuscadora {
     if (info && !(info instanceof PDFRef)) doc.context.trailerInfo.Info = this.embaralhaStrings(info);
   }
 
+  /** O falso do trecho, ou o próprio trecho se todas as palavras dele estão na whitelist. */
+  private trecho(texto: string): string {
+    return preservaTrecho(texto.split(/\s+/u), this.config.preservadas) ? texto : this.falsos.falso(texto);
+  }
+
   private embaralhaStrings(objeto: PDFObject): PDFObject {
     if (objeto instanceof PDFString || objeto instanceof PDFHexString)
-      return textoPdf(embaralhaPreservando(objeto.decodeText(), this.config.preservadas));
+      return textoPdf(this.trecho(objeto.decodeText()));
     const dict = objeto instanceof PDFStream ? objeto.dict : objeto instanceof PDFDict ? objeto : undefined;
     if (dict) {
       dict.delete(nome("Metadata"));
-      for (const [chave, valor] of dict.entries())
-        if (!CHAVES_MANTIDAS.has(chave.asString())) dict.set(chave, this.embaralhaStrings(valor));
+      for (const [chave, valor] of dict.entries()) {
+        if (CHAVES_MANTIDAS.has(chave.asString())) continue;
+        const texto = valor instanceof PDFString || valor instanceof PDFHexString;
+        if (DATAS.has(chave.asString()) && texto)
+          dict.set(chave, textoPdf(deslocaDataPdf(valor.decodeText(), this.deslocamento)));
+        else if (chave.asString() === "/Author" && texto)
+          dict.set(chave, textoPdf(autorFalso()));
+        else
+          dict.set(chave, this.embaralhaStrings(valor));
+      }
     }
     if (objeto instanceof PDFArray) objeto.asArray().forEach((valor, i) => objeto.set(i, this.embaralhaStrings(valor)));
     return objeto;
@@ -154,32 +172,44 @@ export class Ofuscadora {
       const dados = decodePDFRawStream(stream).decode();
       const ops = operacoes(tokeniza(dados));
 
-      // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o sorteio palavra por palavra.
-      // Palavra aqui é a visual (entre espaços, quebras de linha e saltos); se está na whitelist, nada nela muda.
+      // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o falso trecho por trecho.
+      // Trecho é o texto entre dois reposicionamentos (quebra de linha, salto). Um trecho só fica como está se todas
+      // as palavras dele estão na whitelist.
       const estados = new Map<number, EstadoTexto>();
       const escolhas: Escolhas = new Map();
-      let palavra: { glifo: Glifo | undefined; caractere: string }[] = [];
+      type Letra = { readonly caractere: string; readonly token: StringToken; readonly posicao: number; readonly fonte: Fonte };
+      let trecho: Letra[] = [];
+      // os Td dentro do trecho: num trecho embaralhado, a posição segue as letras novas
+      let internos: number[] = [];
+      const seguem = new Set<number>();
       let ultimoAvanco = 0;
-      const fechaPalavra = () => {
-        const caracteres = palavra.map(p => p.caractere);
-        if (!this.config.preservadas.has(normaliza(caracteres.join("")))) {
-          let trecho: Glifo[] = [];
-          for (const [i, { glifo }] of [...palavra, { glifo: undefined }].entries()) {
-            if (glifo) {
-              trecho.push(!semZeroAEsquerda(caracteres, i) ? glifo
-                : { ...glifo, candidatos: glifo.candidatos.filter(c => glifo.fonte.caractere(c) !== "0") });
-            } else {
-              sorteiaPalavra(trecho, escolhas);
-              trecho = [];
-            }
+      const fechaTrecho = () => {
+        const texto = trecho.map(l => l.caractere).join("");
+        if (this.trecho(texto) !== texto) {
+          internos.forEach(i => seguem.add(i));
+          const falso = Array.from(this.trecho(texto));
+          let k = 0;
+          for (const letra of trecho) {
+            // um glifo pode valer mais de um caractere (ligadura): fica com o primeiro do pedaço falso
+            const tamanho = Array.from(letra.caractere).length;
+            const novo = falso.slice(k, k + tamanho).join("");
+            k += tamanho;
+            const codigo = letra.fonte.codigo(Array.from(novo)[0] ?? "");
+            if (codigo === undefined) continue;
+            const lista = escolhas.get(letra.token) ?? [];
+            lista[letra.posicao] = codigo;
+            escolhas.set(letra.token, lista);
           }
         }
-        palavra = [];
+        internos = [];
+        trecho = [];
       };
       ops.forEach((op, i) => {
         const numeros = op.operandos.flatMap(t => t.tipo === "numero" ? [t.valor] : []);
         const salto = (numeros[0] ?? 0) - ultimoAvanco > SALTO_ENTRE_PALAVRAS * estado.tamanho;
-        if (op.operador === "Td" || op.operador === "TD" ? numeros[1] !== 0 || salto : POSICIONA.has(op.operador)) fechaPalavra();
+        const td = op.operador === "Td" || op.operador === "TD";
+        if (td ? numeros[1] !== 0 || salto : POSICIONA.has(op.operador)) fechaTrecho();
+        else if (td) internos.push(i);
         switch (op.operador) {
           case "q": pilha.push({ ...estado }); break;
           case "Q": estado = pilha.pop() ?? estado; break;
@@ -204,19 +234,17 @@ export class Ofuscadora {
         estados.set(i, { ...estado });
         ultimoAvanco = 0;
         for (const token of op.operandos) {
-          if (token.tipo === "numero" && op.operador === "TJ" && Math.abs(token.valor) >= KERNING_MAXIMO) fechaPalavra();
+          if (token.tipo === "numero" && op.operador === "TJ" && Math.abs(token.valor) >= KERNING_MAXIMO) fechaTrecho();
           if (token.tipo !== "string") continue;
           codigos(token.bytes, fonte.bytesPorCodigo).forEach((original, posicao) => {
             ultimoAvanco += (fonte.largura(original) / 1000 * estado.tamanho + estado.espacamento) * estado.escala;
             const caractere = fonte.caractere(original);
-            if (caractere === undefined || /^\s*$/u.test(caractere)) return fechaPalavra();
-            const faixa = faixaDe(caractere);
-            const unidade = estado.tamanho * estado.escala / 1000;
-            palavra.push({ caractere, glifo: faixa && { token, posicao, original, fonte, candidatos: fonte.candidatos(faixa), unidade } });
+            if (caractere === undefined) return fechaTrecho();
+            trecho.push({ caractere, token, posicao, fonte });
           });
         }
       });
-      fechaPalavra();
+      fechaTrecho();
 
       const exibicoes = new Map<number, Exibicao>();
       for (const [i, estadoAli] of estados) {
@@ -224,8 +252,8 @@ export class Ofuscadora {
         if (op) exibicoes.set(i, exibe(op.operandos.filter(t => t.tipo === "string" || t.tipo === "numero" && op.operador === "TJ"), estadoAli, escolhas));
       }
 
-      // 2ª passada: posições. Dentro de uma palavra trocada, o avanço vem só da letra nova; na primeira âncora
-      // (letra não trocada, outra linha) a posição original volta, e o começo de cada palavra fica onde estava.
+      // 2ª passada: posições. Dentro de um trecho embaralhado, o avanço vem só das letras novas; no começo do trecho
+      // seguinte a posição original volta. Cada trecho começa onde estava; o tamanho dele não fica.
       const trocas: Troca[] = [...exibicoes.values()].flatMap(e => e.trocas);
       let anterior: Exibicao | undefined;
       ops.forEach((op, i) => {
@@ -238,9 +266,8 @@ export class Ofuscadora {
         if (op.operador === "Td" || op.operador === "TD") {
           const [tx, ty] = op.operandos;
           if (tx?.tipo !== "numero" || ty?.tipo !== "numero") return;
-          const proxima = this.proxima(ops, exibicoes, i);
           let novo: number;
-          if (ty.valor === 0 && anterior?.terminaTrocado && proxima?.comecaTrocado) {
+          if (seguem.has(i) && anterior) {
             const folga = tx.valor - anterior.avancoOriginal;
             novo = anterior.avancoNovo + (Math.abs(folga) < ARREDONDAMENTO * anterior.tamanho ? 0 : folga);
             deriva += novo - tx.valor;
@@ -256,18 +283,6 @@ export class Ofuscadora {
 
       if (trocas.length > 0) this.regrava(doc, ref, stream, aplica(dados, trocas));
     }
-  }
-
-  /** O próximo operador de texto antes de qualquer reposicionamento. */
-  private proxima(ops: readonly Operacao[], exibicoes: Map<number, Exibicao>, i: number): Exibicao | undefined {
-    for (let j = i + 1; j < ops.length; j++) {
-      const op = ops[j];
-      if (!op) break;
-      if (POSICIONA.has(op.operador)) return undefined;
-      const exibicao = exibicoes.get(j);
-      if (exibicao) return exibicao;
-    }
-    return undefined;
   }
 
   private formulario(doc: PDFDocument, recursos: PDFDict | undefined, chave: string, estado: EstadoTexto): void {

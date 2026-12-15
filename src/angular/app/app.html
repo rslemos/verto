@@ -13,7 +13,7 @@
   }
   @case ("ofuscacao") {
     <app-confirmation [documento]="e.documento" [badge]="{ texto: 'Ofuscação' }"
-      (cancelled)="cancela()" (confirmed)="ofusca(e.documento, e.ofuscadora)">
+      (cancelled)="cancela()" (confirmed)="ofusca(e.ofuscadora)">
       <app-ofuscacao-form [(preservadas)]="preservadas"/>
     </app-confirmation>
   }

@@ -1,5 +1,3 @@
-import { normaliza } from "./preservadas";
-
 export type Faixa = "digito" | "maiuscula" | "minuscula";
 
 const TROCAS: Record<Faixa, readonly string[]> = {
@@ -51,14 +49,43 @@ export function embaralha(texto: string): string {
   }).join("");
 }
 
-/** Embaralha palavra por palavra, deixando como estão as da whitelist (já normalizadas). */
-export function embaralhaPreservando(texto: string, preservadas: ReadonlySet<string>): string {
-  return texto.split(/(\s+)/).map(parte => preservadas.has(normaliza(parte)) ? parte : embaralha(parte)).join("");
+/** Uma palavra só de letras, com a caixa dada: maiúsculas, só a primeira maiúscula, ou minúsculas. */
+function letras(quantas: number, caixa: "maiusculas" | "primeira" | "minusculas"): string {
+  const molde = caixa === "maiusculas" ? "A".repeat(quantas) : caixa === "primeira" ? "A" + "a".repeat(quantas - 1) : "a".repeat(quantas);
+  return embaralha(molde);
 }
 
-/** Embaralha o nome, mantendo a extensão. */
-export function embaralhaNome(nome: string): string {
-  const ponto = nome.lastIndexOf(".");
-  if (ponto <= 0) return embaralha(nome);
-  return embaralha(nome.slice(0, ponto)) + nome.slice(ponto);
+/**
+ * Embaralha o texto, e entre duas palavras só de letras passa de 0 a 2 letras de uma para a outra (cada palavra fica
+ * com pelo menos uma): a quantidade de letras de cada palavra não confirma um nome. A caixa de cada palavra fica.
+ */
+export function embaralhaTexto(texto: string): string {
+  const partes = texto.split(/(\s+)/u);
+  const soLetras = (parte: string) => /^\p{L}+$/u.test(parte);
+  const tudoMaiusculo = !/\p{Ll}/u.test(texto);
+  const tamanhos = partes.map(parte => Array.from(parte).length);
+  for (let i = 0; i + 2 < partes.length; i += 2) {
+    if (!soLetras(partes[i] ?? "") || !soLetras(partes[i + 2] ?? "")) continue;
+    const antes = tamanhos[i] ?? 1;
+    const depois = tamanhos[i + 2] ?? 1;
+    // positivo: letras passam da palavra de antes para a de depois
+    const passam = Math.max(1 - depois, Math.min(antes - 1, sorteia([-2, -1, 0, 1, 2]) ?? 0));
+    tamanhos[i] = antes - passam;
+    tamanhos[i + 2] = depois + passam;
+  }
+  return partes.map((parte, i) => {
+    if (i % 2 === 1 || !soLetras(parte)) return i % 2 === 1 ? parte : embaralha(parte);
+    const caixa = tudoMaiusculo || /^\p{Lu}{2,}$/u.test(parte) ? "maiusculas" : /^\p{Lu}/u.test(parte) ? "primeira" : "minusculas";
+    return letras(tamanhos[i] ?? 1, caixa);
+  }).join("");
+}
+
+/** Um autor falso: de 4 a 12 letras minúsculas. O tamanho do original (um login, um nome) não fica. */
+export function autorFalso(): string {
+  return embaralha("a".repeat(4 + (sorteia(Array.from({ length: 9 }, (_, i) => i)) ?? 0)));
+}
+
+/** O nome do arquivo baixado: nada do nome original, nem o formato dele. */
+export function nomeOfuscado(): string {
+  return `ofuscado-${embaralha("a1a1a1a1")}.pdf`;
 }

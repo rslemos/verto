@@ -8,14 +8,17 @@ import type { Faixa } from "./embaralha";
 import { faixaDe } from "./embaralha";
 import { leToUnicode } from "./to-unicode";
 
-/** O que a ofuscação precisa saber de uma fonte: o caractere de cada código, a largura e as trocas possíveis. */
+/** O que a ofuscação precisa saber de uma fonte: o caractere de cada código, a largura e o código de cada caractere. */
 export interface Fonte {
   readonly bytesPorCodigo: 1 | 2;
   caractere(codigo: number): string | undefined;
   /** Em milésimos do tamanho da fonte, como o PDF guarda. */
   largura(codigo: number): number;
-  /** Os códigos da fonte cujo caractere é da faixa: só esses existem no subconjunto embutido. */
-  candidatos(faixa: Faixa): readonly number[];
+  /**
+   * O código que desenha o caractere. Se a fonte (subconjunto embutido) não o tem, um substituto fixo da mesma faixa,
+   * para o mesmo falso sair igual em toda parte; dígito que não é zero não vira zero. Sem substituto, nada.
+   */
+  codigo(caractere: string): number | undefined;
 }
 
 /** Melhor recusar do que entregar um PDF com texto que não deu para embaralhar. */
@@ -74,11 +77,19 @@ function monta(
     const faixa = faixaDe(caractere);
     if (faixa) porFaixa.set(faixa, [...(porFaixa.get(faixa) ?? []), codigo]);
   }
+  const porCaractere = new Map<string, number>();
+  for (const [codigo, caractere] of caracteres) if (!porCaractere.has(caractere)) porCaractere.set(caractere, codigo);
+  const candidatos = (faixa: Faixa) => porFaixa.get(faixa) ?? [];
+  const substituto = (caractere: string) => {
+    const faixa = faixaDe(caractere);
+    const opcoes = faixa ? candidatos(faixa).filter(c => caractere === "0" || caracteres.get(c) !== "0") : [];
+    return opcoes[(caractere.codePointAt(0) ?? 0) % opcoes.length];
+  };
   return {
     bytesPorCodigo,
     caractere: codigo => caracteres.get(codigo),
     largura,
-    candidatos: faixa => porFaixa.get(faixa) ?? [],
+    codigo: caractere => porCaractere.get(caractere) ?? substituto(caractere),
   };
 }
 
@@ -117,8 +128,8 @@ function caracteresDaCodificacao(codificacao: string | undefined): Map<number, s
 }
 
 /**
- * Só letras e dígitos ASCII entram no sorteio: com os acentos da codificação inteira (ÿ, š, ð…), mais da metade das
- * letras sorteadas sairia acentuada.
+ * Só letras e dígitos ASCII servem de substituto: com os acentos da codificação inteira (ÿ, š, ð…), mais da metade
+ * dos substitutos sairia acentuada.
  */
 function ascii(caracteres: Map<number, string>): Map<number, string> {
   return new Map([...caracteres].filter(([, c]) => /^[0-9A-Za-z]$/.test(c)));

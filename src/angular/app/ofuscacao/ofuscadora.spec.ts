@@ -7,11 +7,13 @@ import { PDFName } from "pdf-lib";
 import type { PDFObject } from "pdf-lib";
 import { PDFRawStream } from "pdf-lib";
 import { PDFString } from "pdf-lib";
+import { StandardFonts } from "pdf-lib";
 import type { PDFRef } from "pdf-lib";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { tokeniza } from "./conteudo";
+import { Falsos } from "./falsos";
 import { FonteNaoSuportada } from "./fonte";
 import { Ofuscadora } from "./ofuscadora";
 
@@ -31,7 +33,7 @@ async function abre(blob: Blob): Promise<PDFDocument> {
 }
 
 async function ofusca(file: File, preservadas: ReadonlySet<string> = new Set()): Promise<Blob> {
-  const ofuscadora = await Ofuscadora.de(file);
+  const ofuscadora = await Ofuscadora.de(file, new Falsos());
   ofuscadora.config = { preservadas };
   return ofuscadora.resultadoOfuscado();
 }
@@ -64,19 +66,28 @@ describe("Ofuscadora, fora do texto das páginas", () => {
 
     const ofuscado = await abre(await ofusca(original));
 
-    expect(ofuscado.getTitle()).toMatch(/^[A-Z][a-z]{6} [A-Z][a-z]{10} - [A-Z]{3} \d{3}\.\d{3}\.\d{3}-\d{2}$/);
-    expect(ofuscado.getAuthor()).toMatch(/^[A-Z][a-z]{5} [a-z]{2} [A-Z][a-z]{2}$/);
-    expect(ofuscado.getAuthor()).not.toBe("Fulano de Tal");
+    expect(ofuscado.getTitle()).toMatch(/^[A-Z][a-z]* [A-Z][a-z]* - [A-Z]{3} \d{3}\.\d{3}\.\d{3}-\d{2}$/);
+    expect(ofuscado.getTitle()?.split(" - ")[0]?.replace(" ", "")).toHaveLength(18);
+    expect(ofuscado.getAuthor()).toMatch(/^[a-z]{4,12}$/);
     expect(ofuscado.getSubject()).toMatch(/^[A-Z][a-z]{4} \d{5}-\d$/);
     expect(ofuscado.getKeywords()).toMatch(/^[a-z]{7} \d{4}$/);
   });
 
-  it("deixa como estão as palavras da whitelist nos metadados", async () => {
-    const original = await pdf(doc => doc.setTitle("Posição Consolidada - Fulano de Tal"));
+  it("deixa como está o metadado cujas palavras estão todas na whitelist", async () => {
+    const original = await pdf(doc => doc.setTitle("Posição Consolidada"));
 
     const ofuscado = await abre(await ofusca(original, new Set(["posição", "consolidada"])));
 
-    expect(ofuscado.getTitle()).toMatch(/^Posição Consolidada - [A-Z][a-z]{5} [a-z]{2} [A-Z][a-z]{2}$/);
+    expect(ofuscado.getTitle()).toBe("Posição Consolidada");
+  });
+
+  it("embaralha o metadado inteiro quando uma palavra dele não está na whitelist", async () => {
+    const original = await pdf(doc => doc.setSubject("Fulano de Tal"));
+
+    const ofuscado = await abre(await ofusca(original, new Set(["de"])));
+
+    expect(ofuscado.getSubject()).toMatch(/^[A-Z][a-z]* [a-z]+ [A-Z][a-z]*$/);
+    expect(ofuscado.getSubject()).not.toContain(" de ");
   });
 
   it("embaralha as strings de anotações, marcadores, formulários e objetos que nada referencia", async () => {
@@ -109,19 +120,32 @@ describe("Ofuscadora, fora do texto das páginas", () => {
     expect(todoTexto(ofuscado)).not.toContain("Fulano");
   });
 
-  it("mantém o software que gerou o PDF e as datas", async () => {
-    const criacao = new Date("2026-11-03T10:20:30Z");
+  it("mantém o software que gerou o PDF", async () => {
     const original = await pdf(doc => {
       doc.setCreator("Gerador de Extratos 4.2");
       doc.setProducer("Biblioteca PDF 1.0");
-      doc.setCreationDate(criacao);
     });
 
     const ofuscado = await abre(await ofusca(original));
 
     expect(ofuscado.getCreator()).toBe("Gerador de Extratos 4.2");
     expect(ofuscado.getProducer()).toBe("Biblioteca PDF 1.0");
-    expect(ofuscado.getCreationDate()).toEqual(criacao);
+  });
+
+  it("troca as datas por outras válidas, mantendo a diferença entre elas", async () => {
+    const criacao = new Date("2026-11-03T10:20:30Z");
+    const original = await pdf(doc => {
+      doc.setCreationDate(criacao);
+      doc.setModificationDate(new Date("2026-11-05T08:00:00Z"));
+    });
+
+    const ofuscado = await abre(await ofusca(original));
+
+    const novaCriacao = ofuscado.getCreationDate();
+    const novaModificacao = ofuscado.getModificationDate();
+    expect(novaCriacao?.getTime()).not.toBe(criacao.getTime());
+    expect(novaCriacao?.getFullYear()).toBeGreaterThanOrEqual(1999);
+    expect((novaModificacao?.getTime() ?? NaN) - (novaCriacao?.getTime() ?? NaN)).toBe(Date.UTC(2026, 10, 5, 8) - criacao.getTime());
   });
 
   it("grava com object streams quando o original usa", async () => {
@@ -244,30 +268,31 @@ describe("Ofuscadora, no texto das páginas", () => {
     }
   });
 
-  it("mantém onde começa cada palavra", async () => {
+  it("mantém onde começa cada trecho, e as palavras dele seguem as letras novas", async () => {
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
       const resultado = await ofuscado(doc);
 
-      const posicoes = glifos(conteudo(resultado)).map(g => g.x);
-      expect(posicoes[0]).toBeCloseTo(0, 5);
-      expect(posicoes[2]).toBeCloseTo(11, 5);
-      expect(posicoes[3]).toBeCloseTo(14, 5);
+      const [primeira, segunda, espaco] = glifos(conteudo(resultado));
+      const largura = (c: string | undefined) => (LARGURA.get(GLIFOS.find(([, caractere]) => caractere === c)?.[0] ?? 0) ?? 0) / 100;
+      expect(primeira?.x).toBeCloseTo(0, 5);
+      expect(espaco?.x).toBeCloseTo(largura(primeira?.caractere) + largura(segunda?.caractere), 5);
     }
   });
 
-  it("escolhe letras que cabem no espaço da palavra original", async () => {
-    for (let vez = 0; vez < 20; vez++) {
+  it("sorteia as letras sem buscar a largura da palavra original", async () => {
+    // "Ab" tem 11 de largura; "AA", "BB", "aa"… não têm, e saem também
+    const larguras = new Set<number>();
+    for (let vez = 0; vez < 50; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
       const resultado = await ofuscado(doc);
 
-      // "Ab" tem 11 de largura; há trocas com a mesma largura (Ab, Ba), e a escolhida termina onde o espaço começa
-      const [, segunda, espaco] = glifos(conteudo(resultado));
-      const fim = (segunda?.x ?? 0) + (segunda?.caractere === "a" ? 4 : 5);
-      expect(fim).toBeCloseTo(espaco?.x ?? NaN, 5);
+      const [, , espaco] = glifos(conteudo(resultado));
+      larguras.add(espaco?.x ?? NaN);
     }
+    expect([...larguras].some(x => Math.abs(x - 11) > 0.01)).toBe(true);
   });
 
   it("volta a posição antes de mudar de linha com T*", async () => {
@@ -307,16 +332,26 @@ describe("Ofuscadora, no texto das páginas", () => {
     expect(stream.dict.get(PDFName.of("Subtype"))?.toString()).toBe("/Form");
   });
 
-  it("deixa como estão as palavras da whitelist e embaralha as outras", async () => {
+  it("deixa como está o trecho cujas palavras estão todas na whitelist", async () => {
+    const doc = await pdfCom(PALAVRAS);
+
+    const resultado = await ofuscado(doc, new Set(["ab", "1a"]));
+
+    expect(glifos(conteudo(resultado)).map(g => g.caractere).join("")).toBe("Ab 1a");
+  });
+
+  it("embaralha o trecho inteiro quando uma palavra dele não está na whitelist", async () => {
+    let mudou = false;
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
       const resultado = await ofuscado(doc, new Set(["ab"]));
 
       const texto = glifos(conteudo(resultado)).map(g => g.caractere).join("");
-      expect(texto.slice(0, 3)).toBe("Ab ");
-      expect(Array.from(texto.slice(3), faixa).join("")).toBe("9a");
+      expect(Array.from(texto, faixa).join("")).toBe("Aa 9a");
+      mudou ||= !texto.startsWith("Ab");
     }
+    expect(mudou).toBe(true);
   });
 
   it("reconhece a palavra da whitelist mesmo com pontuação colada", async () => {
@@ -344,7 +379,8 @@ describe("Ofuscadora, no texto das páginas", () => {
     // "12 01", numa fonte com os dígitos 0, 1 e 2: só o 1 de "12" não pode virar 0; o 0 de "01" pode ficar ou mudar
     const conteudoNumeros = "BT /F1 10 Tf 0 0 Td <0005> Tj 5.5 0 Td <0006> Tj 5.5 0 Td <0007> Tj 3 0 Td <0009> Tj 5.5 0 Td <0005> Tj ET";
     const vistos = new Set<string>();
-    for (let vez = 0; vez < 50; vez++) {
+    // o zero só sai quando o sorteio dá zero (1 em 10): o substituto de um dígito fora da fonte nunca é zero
+    for (let vez = 0; vez < 200; vez++) {
       const resultado = await ofuscado(await pdfCom(conteudoNumeros));
 
       const texto = glifos(conteudo(resultado)).map(g => g.caractere).join("");
@@ -360,7 +396,7 @@ describe("Ofuscadora, no texto das páginas", () => {
       Type: "XObject", Subtype: "Form", BBox: [0, 0, 100, 100],
     }));
     doc.getPage(0).node.Resources()?.set(PDFName.of("XObject"), doc.context.obj({ Fm1: formulario }));
-    const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await doc.save())], "extrato.pdf"));
+    const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await doc.save())], "extrato.pdf"), new Falsos());
     const textoDoFormulario = async () => {
       const stream = (await abre(await ofuscadora.resultadoOfuscado())).context.lookup(formulario);
       if (!(stream instanceof PDFRawStream)) throw new Error("formulário sumiu");
@@ -368,14 +404,26 @@ describe("Ofuscadora, no texto das páginas", () => {
     };
 
     const original = "<0001> Tj 6 0 Td <0004> Tj";
-    await textoDoFormulario();
+    const primeiro = await textoDoFormulario();
     ofuscadora.config = { preservadas: new Set(["ab"]) };
     expect(await textoDoFormulario()).toContain(original);
     ofuscadora.config = { preservadas: new Set() };
-    // "Ab" sai "Ab" ou "Ba" (as de largura igual), meio a meio: em 20 vezes, alguma muda
-    let mudou = false;
-    for (let vez = 0; vez < 20; vez++) mudou ||= !(await textoDoFormulario()).includes(original);
-    expect(mudou).toBe(true);
+    expect(await textoDoFormulario()).toBe(primeiro);
+  });
+
+  it("dá o mesmo falso ao mesmo trecho, no documento e entre documentos", async () => {
+    const linhas = "BT /F1 10 Tf 12 TL 0 0 Td <00010003000200040005> Tj T* <00010003000200040005> Tj ET";
+    const falsos = new Falsos();
+    const ofusca = async () => {
+      const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await (await pdfCom(linhas)).save())], "extrato.pdf"), falsos);
+      return glifos(conteudo(await abre(await ofuscadora.resultadoOfuscado()))).map(g => g.caractere).join("");
+    };
+
+    const primeiro = await ofusca();
+    const segundo = await ofusca();
+
+    expect(primeiro.slice(0, 5)).toBe(primeiro.slice(5));
+    expect(segundo).toBe(primeiro);
   });
 
   it("recusa fonte que não sabe ler, em vez de deixar texto sem embaralhar", async () => {
@@ -421,7 +469,142 @@ describe("Ofuscadora, fonte simples sem ToUnicode", () => {
 
       const resultado = await ofuscado(doc, new Set(["per", "odo", "descri", "o"]));
 
-      expect(textoWinAnsi(resultado)).toMatch(/^[A-Z][a-z]{6} [A-Z]{9}$/);
+      expect(textoWinAnsi(resultado)).toMatch(/^[A-Z][a-z]* [A-Z]+$/);
+      expect(textoWinAnsi(resultado)).toHaveLength(17);
     }
+  });
+});
+
+/**
+ * Uma página como as dos comprovantes do BNDES: Helvetica WinAnsi não embutida (com as larguras de verdade), cada campo
+ * num BT … Td (…) Tj ET próprio.
+ */
+async function comprovante(campos: readonly (readonly [number, number, string])[]): Promise<{ doc: PDFDocument; larguras: number[] }> {
+  const doc = await PDFDocument.create();
+  const helvetica = await doc.embedFont(StandardFonts.Helvetica);
+  const caracteres = new TextDecoder("windows-1252").decode(Uint8Array.from({ length: 256 }, (_, i) => i));
+  const larguras = Array.from(caracteres, c => {
+    try {
+      return helvetica.widthOfTextAtSize(c, 1000);
+    } catch {
+      return 0;
+    }
+  });
+  const fonte = doc.context.register(doc.context.obj({
+    Type: "Font", Subtype: "Type1", BaseFont: "Helvetica", Encoding: "WinAnsiEncoding", FirstChar: 0, Widths: larguras,
+  }));
+  const pagina = doc.addPage();
+  pagina.node.set(PDFName.of("Resources"), doc.context.obj({ Font: { F1: fonte } }));
+  // fora do ASCII, o código WinAnsi em octal
+  const latin1 = (texto: string) => Array.from(texto, c => /[\x20-\x7e]/.test(c) ? c : `\\${caracteres.indexOf(c).toString(8)}`).join("");
+  const fluxo = campos.map(([x, y, texto]) => `BT /F1 10 Tf ${x} ${y} Td (${latin1(texto)}) Tj ET`).join("\n");
+  pagina.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(fluxo)));
+  doc.setCreationDate(new Date("2026-11-03T10:20:30Z"));
+  return { doc, larguras };
+}
+
+/** Cada campo da página: onde começa, onde termina e o texto (WinAnsi). */
+function campos(doc: PDFDocument, larguras: readonly number[]): { x: number; fim: number; texto: string }[] {
+  const lista: { x: number; fim: number; texto: string }[] = [];
+  let linha = 0;
+  let x = 0;
+  const pilha: number[] = [];
+  for (const token of tokeniza(Uint8Array.from(conteudo(doc), c => c.charCodeAt(0)))) {
+    if (token.tipo === "numero") pilha.push(token.valor);
+    if (token.tipo === "string") {
+      const texto = new TextDecoder("windows-1252").decode(token.bytes);
+      const largura = Array.from(token.bytes).reduce((total, b) => total + (larguras[b] ?? 0) / 100, 0);
+      lista.push({ x, fim: x + largura, texto });
+      x += largura;
+    }
+    if (token.tipo !== "operador") continue;
+    if (token.valor === "BT") linha = 0;
+    if (token.valor === "Td") {
+      linha += pilha.at(-2) ?? 0;
+      x = linha;
+    }
+    pilha.length = 0;
+  }
+  return lista;
+}
+
+describe("Ofuscadora, auditoria", () => {
+  const NOME = "FULANO BELTRANO DE TAL";
+  const CAMPOS: readonly (readonly [number, number, string])[] = [
+    ...Array.from({ length: 11 }, (_, i) => [50, 800 - i * 20, "Nome:"] as const),
+    ...Array.from({ length: 11 }, (_, i) => [100, 800 - i * 20, NOME] as const),
+    [50, 560, "Banco:"], [100, 560, "Banco do Brasil S.A."],
+    [50, 540, "Líquido:"], [100, 540, "12.345,67"],
+    [50, 520, "Matrícula:"], [100, 520, "123456-7"],
+  ];
+  const PRESERVADAS = new Set(["nome", "banco", "líquido", "matrícula", "do", "de"]);
+  // só para texto ASCII
+  const larguraDe = (texto: string, larguras: readonly number[]) =>
+    Array.from(texto, c => larguras[c.charCodeAt(0)] ?? 0).reduce((a, b) => a + b, 0) / 100;
+
+  async function auditado(falsos = new Falsos()) {
+    const { doc, larguras } = await comprovante(CAMPOS);
+    const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await doc.save())], "contracheque.pdf"), falsos);
+    ofuscadora.config = { preservadas: PRESERVADAS };
+    const resultado = await abre(await ofuscadora.resultadoOfuscado());
+    return { resultado, larguras, lista: campos(resultado, larguras) };
+  }
+
+  it("não deixa nenhuma palavra original fora da whitelist, em lugar nenhum do arquivo", async () => {
+    const { resultado } = await auditado();
+
+    const tudo = todoTexto(resultado);
+    for (const palavra of ["FULANO", "BELTRANO", "Brasil", "12.345,67", "123456"]) expect(tudo).not.toContain(palavra);
+    for (const rotulo of ["Nome:", "Banco:", "Matrícula:"]) expect(textoWinAnsi(resultado)).toContain(rotulo);
+  });
+
+  it("dá o mesmo falso ao nome nas 11 vezes", async () => {
+    const { lista } = await auditado();
+
+    const nomes = new Set(lista.filter(c => c.x === 100 && c.texto !== "").slice(0, 11).map(c => c.texto));
+    expect(nomes.size).toBe(1);
+  });
+
+  it("não deixa a largura do nome presa à original", async () => {
+    let perto = 0;
+    const larguras = new Set<number>();
+    const vezes = 40;
+    for (let vez = 0; vez < vezes; vez++) {
+      const { lista, larguras: daFonte } = await auditado();
+
+      const fim = lista.find(c => c.x === 100)?.fim ?? 0;
+      const original = larguraDe(NOME, daFonte);
+      if (Math.abs(fim - 100 - original) <= 0.02 * original) perto++;
+      larguras.add(Math.round(fim * 10));
+    }
+    // casada a 2%, a largura ficava perto em todas. Sem casar, só o total de letras a segura: em maiúsculas da
+    // Helvetica, umas 4 em 10 caem perto por acaso.
+    expect(perto).toBeLessThan(vezes * 0.8);
+    expect(larguras.size).toBeGreaterThan(vezes / 2);
+  });
+
+  it("varia o tamanho das palavras do nome", async () => {
+    const formas = new Set<string>();
+    for (let vez = 0; vez < 30; vez++) {
+      const { lista } = await auditado();
+
+      formas.add((lista.find(c => c.x === 100)?.texto ?? "").split(" ").map(p => p.length).join("+"));
+    }
+    expect(formas.size).toBeGreaterThan(1);
+  });
+
+  it("não deixa palavra da whitelist dentro de um dado", async () => {
+    const { lista } = await auditado();
+
+    const banco = lista.find(c => c.x === 100 && /\S \S/.test(c.texto) && c.texto.endsWith("."));
+    expect(banco?.texto).toMatch(/^\w+ \w+ \w+ \w\.\w\.$/);
+    expect(banco?.texto).not.toMatch(/ do /);
+    expect(lista.find(c => c.x === 100)?.texto).not.toMatch(/ DE /);
+  });
+
+  it("troca a data de criação", async () => {
+    const { resultado } = await auditado();
+
+    expect(resultado.getCreationDate()?.getTime()).not.toBe(Date.UTC(2026, 10, 3, 10, 20, 30));
   });
 });
