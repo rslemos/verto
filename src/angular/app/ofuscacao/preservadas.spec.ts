@@ -78,4 +78,26 @@ describe("preservadas", () => {
     expect(preservadas.preserva("Nº #3")).toBe(true);
     expect(preservadas.preserva("Total")).toBe(true);
   });
+
+  it("preserva o trecho inteiro que casa com o regex", () => {
+    const preservadas = new Preservadas(String.raw`/Pág \d+ de \d+/`);
+
+    expect(preservadas.preserva("Pág 1 de 2")).toBe(true);
+    expect(preservadas.preserva("PÁG 1 DE 2")).toBe(false);
+    expect(preservadas.preserva("Pág 1 de 2 - Fulano")).toBe(false);
+  });
+
+  it("aplica as flags do regex", () => {
+    const preservadas = new Preservadas(String.raw`/pág \d+ de \d+/gi`);
+
+    expect(preservadas.preserva("PÁG 1 DE 2")).toBe(true);
+    expect(preservadas.preserva("PÁG 1 DE 2")).toBe(true);
+  });
+
+  it("lê o regex com espaço, barra escapada e #", () => {
+    const preservadas = new Preservadas(String.raw`/\d+\/\d+ #\d/ saldo`);
+
+    expect(preservadas.preserva("12/2026 #3")).toBe(true);
+    expect(preservadas.preserva("Saldo")).toBe(true);
+  });
 });
