@@ -16,6 +16,7 @@ import { Falsos } from "./ofuscacao/falsos";
 import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
 import type { Ofuscadora } from "./ofuscacao/ofuscadora";
 import { Preservadas } from "./ofuscacao/preservadas";
+import { guardado } from "./util/guardado";
 
 type Estado =
   | { readonly etapa: "drop" }
@@ -34,7 +35,7 @@ export class App {
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
-  protected readonly preservadas = signal("");
+  protected readonly preservadas = guardado("verto.preservadas");
   protected readonly whitelist = computed(() => new Preservadas(this.preservadas()));
   private salvando = false;
 
@@ -44,7 +45,6 @@ export class App {
     try {
       if (this.ofuscando()) {
         this.ofuscando.set(false);
-        this.preservadas.set("");
         // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
         const { Ofuscadora } = await import("./ofuscacao/ofuscadora");
         this.estado.set({ etapa: "ofuscacao", documento, ofuscadora: await Ofuscadora.de(documento.comoBlob(), this.falsos) });
