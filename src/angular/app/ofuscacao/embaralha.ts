@@ -80,6 +80,11 @@ export function embaralhaTexto(texto: string): string {
   }).join("");
 }
 
+/** Um autor falso: de 4 a 12 letras minúsculas. O tamanho do original (um login, um nome) não fica. */
+export function autorFalso(): string {
+  return embaralha("a".repeat(4 + (sorteia(Array.from({ length: 9 }, (_, i) => i)) ?? 0)));
+}
+
 /** Embaralha o nome, mantendo a extensão. */
 export function embaralhaNome(nome: string): string {
   const ponto = nome.lastIndexOf(".");

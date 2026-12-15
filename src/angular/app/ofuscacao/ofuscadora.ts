@@ -15,6 +15,7 @@ import type { Troca } from "./conteudo";
 import { tokeniza } from "./conteudo";
 import { deslocaDataPdf } from "./datas";
 import { sorteiaDeslocamento } from "./datas";
+import { autorFalso } from "./embaralha";
 import type { Falsos } from "./falsos";
 import type { Fonte } from "./fonte";
 import { FonteNaoSuportada } from "./fonte";
@@ -124,8 +125,11 @@ export class Ofuscadora {
       dict.delete(nome("Metadata"));
       for (const [chave, valor] of dict.entries()) {
         if (CHAVES_MANTIDAS.has(chave.asString())) continue;
-        if (DATAS.has(chave.asString()) && (valor instanceof PDFString || valor instanceof PDFHexString))
+        const texto = valor instanceof PDFString || valor instanceof PDFHexString;
+        if (DATAS.has(chave.asString()) && texto)
           dict.set(chave, textoPdf(deslocaDataPdf(valor.decodeText(), this.deslocamento)));
+        else if (chave.asString() === "/Author" && texto)
+          dict.set(chave, textoPdf(autorFalso()));
         else
           dict.set(chave, this.embaralhaStrings(valor));
       }

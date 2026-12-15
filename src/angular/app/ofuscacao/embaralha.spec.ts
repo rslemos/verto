@@ -1,6 +1,7 @@
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
+import { autorFalso } from "./embaralha";
 import { embaralha } from "./embaralha";
 import { embaralhaNome } from "./embaralha";
 import { embaralhaTexto } from "./embaralha";
@@ -62,6 +63,15 @@ describe("embaralhaTexto", () => {
 
   it("não passa letras para palavra com dígito ou pontuação", () => {
     for (let i = 0; i < 50; i++) expect(formato(embaralhaTexto("Banco S.A. 1234"))).toBe("Aaaaa A.A. 9999");
+  });
+});
+
+describe("autorFalso", () => {
+  it("dá de 4 a 12 letras, com tamanho variado", () => {
+    const autores = Array.from({ length: 200 }, autorFalso);
+
+    for (const autor of autores) expect(autor).toMatch(/^[a-z]{4,12}$/);
+    expect(new Set(autores.map(a => a.length)).size).toBeGreaterThan(5);
   });
 });
 

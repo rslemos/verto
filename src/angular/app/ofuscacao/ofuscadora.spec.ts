@@ -67,8 +67,7 @@ describe("Ofuscadora, fora do texto das páginas", () => {
 
     expect(ofuscado.getTitle()).toMatch(/^[A-Z][a-z]* [A-Z][a-z]* - [A-Z]{3} \d{3}\.\d{3}\.\d{3}-\d{2}$/);
     expect(ofuscado.getTitle()?.split(" - ")[0]?.replace(" ", "")).toHaveLength(18);
-    expect(ofuscado.getAuthor()).toMatch(/^[A-Z][a-z]* [a-z]+ [A-Z][a-z]*$/);
-    expect(ofuscado.getAuthor()).not.toBe("Fulano de Tal");
+    expect(ofuscado.getAuthor()).toMatch(/^[a-z]{4,12}$/);
     expect(ofuscado.getSubject()).toMatch(/^[A-Z][a-z]{4} \d{5}-\d$/);
     expect(ofuscado.getKeywords()).toMatch(/^[a-z]{7} \d{4}$/);
   });
@@ -82,12 +81,12 @@ describe("Ofuscadora, fora do texto das páginas", () => {
   });
 
   it("embaralha o metadado inteiro quando uma palavra dele não está na whitelist", async () => {
-    const original = await pdf(doc => doc.setAuthor("Fulano de Tal"));
+    const original = await pdf(doc => doc.setSubject("Fulano de Tal"));
 
     const ofuscado = await abre(await ofusca(original, new Set(["de"])));
 
-    expect(ofuscado.getAuthor()).toMatch(/^[A-Z][a-z]* [a-z]+ [A-Z][a-z]*$/);
-    expect(ofuscado.getAuthor()).not.toContain(" de ");
+    expect(ofuscado.getSubject()).toMatch(/^[A-Z][a-z]* [a-z]+ [A-Z][a-z]*$/);
+    expect(ofuscado.getSubject()).not.toContain(" de ");
   });
 
   it("embaralha as strings de anotações, marcadores, formulários e objetos que nada referencia", async () => {
