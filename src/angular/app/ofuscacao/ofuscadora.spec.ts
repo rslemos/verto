@@ -71,12 +71,21 @@ describe("Ofuscadora, fora do texto das páginas", () => {
     expect(ofuscado.getKeywords()).toMatch(/^[a-z]{7} \d{4}$/);
   });
 
-  it("deixa como estão as palavras da whitelist nos metadados", async () => {
-    const original = await pdf(doc => doc.setTitle("Posição Consolidada - Fulano de Tal"));
+  it("deixa como está o metadado cujas palavras estão todas na whitelist", async () => {
+    const original = await pdf(doc => doc.setTitle("Posição Consolidada"));
 
     const ofuscado = await abre(await ofusca(original, new Set(["posição", "consolidada"])));
 
-    expect(ofuscado.getTitle()).toMatch(/^Posição Consolidada - [A-Z][a-z]{5} [a-z]{2} [A-Z][a-z]{2}$/);
+    expect(ofuscado.getTitle()).toBe("Posição Consolidada");
+  });
+
+  it("embaralha o metadado inteiro quando uma palavra dele não está na whitelist", async () => {
+    const original = await pdf(doc => doc.setAuthor("Fulano de Tal"));
+
+    const ofuscado = await abre(await ofusca(original, new Set(["de"])));
+
+    expect(ofuscado.getAuthor()).toMatch(/^[A-Z][a-z]{5} [a-z]{2} [A-Z][a-z]{2}$/);
+    expect(ofuscado.getAuthor()).not.toContain(" de ");
   });
 
   it("embaralha as strings de anotações, marcadores, formulários e objetos que nada referencia", async () => {
@@ -307,16 +316,27 @@ describe("Ofuscadora, no texto das páginas", () => {
     expect(stream.dict.get(PDFName.of("Subtype"))?.toString()).toBe("/Form");
   });
 
-  it("deixa como estão as palavras da whitelist e embaralha as outras", async () => {
+  it("deixa como está o trecho cujas palavras estão todas na whitelist", async () => {
+    const doc = await pdfCom(PALAVRAS);
+
+    const resultado = await ofuscado(doc, new Set(["ab", "1a"]));
+
+    expect(glifos(conteudo(resultado)).map(g => g.caractere).join("")).toBe("Ab 1a");
+  });
+
+  it("embaralha o trecho inteiro quando uma palavra dele não está na whitelist", async () => {
+    // "Ab" sai "Ab" ou "Ba" (as de largura igual), meio a meio: em 20 vezes, alguma muda
+    let mudou = false;
     for (let vez = 0; vez < 20; vez++) {
       const doc = await pdfCom(PALAVRAS);
 
       const resultado = await ofuscado(doc, new Set(["ab"]));
 
       const texto = glifos(conteudo(resultado)).map(g => g.caractere).join("");
-      expect(texto.slice(0, 3)).toBe("Ab ");
-      expect(Array.from(texto.slice(3), faixa).join("")).toBe("9a");
+      expect(Array.from(texto, faixa).join("")).toBe("Aa 9a");
+      mudou ||= !texto.startsWith("Ab");
     }
+    expect(mudou).toBe(true);
   });
 
   it("reconhece a palavra da whitelist mesmo com pontuação colada", async () => {

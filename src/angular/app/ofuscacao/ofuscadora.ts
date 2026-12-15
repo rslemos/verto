@@ -19,7 +19,7 @@ import { semZeroAEsquerda } from "./embaralha";
 import type { Fonte } from "./fonte";
 import { FonteNaoSuportada } from "./fonte";
 import { leFonte } from "./fonte";
-import { normaliza } from "./preservadas";
+import { preservaTrecho } from "./preservadas";
 import type { Escolhas } from "./texto";
 import type { EstadoTexto } from "./texto";
 import type { Exibicao } from "./texto";
@@ -154,32 +154,41 @@ export class Ofuscadora {
       const dados = decodePDFRawStream(stream).decode();
       const ops = operacoes(tokeniza(dados));
 
-      // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o sorteio palavra por palavra.
-      // Palavra aqui é a visual (entre espaços, quebras de linha e saltos); se está na whitelist, nada nela muda.
+      // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o sorteio trecho por trecho.
+      // Trecho é o texto entre dois reposicionamentos (quebra de linha, salto); palavra é o pedaço do trecho entre
+      // espaços. Um trecho só fica como está se todas as palavras dele estão na whitelist.
       const estados = new Map<number, EstadoTexto>();
       const escolhas: Escolhas = new Map();
-      let palavra: { glifo: Glifo | undefined; caractere: string }[] = [];
+      type Letra = { glifo: Glifo | undefined; caractere: string };
+      let palavra: Letra[] = [];
+      let trecho: Letra[][] = [];
       let ultimoAvanco = 0;
       const fechaPalavra = () => {
-        const caracteres = palavra.map(p => p.caractere);
-        if (!this.config.preservadas.has(normaliza(caracteres.join("")))) {
-          let trecho: Glifo[] = [];
-          for (const [i, { glifo }] of [...palavra, { glifo: undefined }].entries()) {
+        if (palavra.length > 0) trecho.push(palavra);
+        palavra = [];
+      };
+      const fechaTrecho = () => {
+        fechaPalavra();
+        const preservado = preservaTrecho(trecho.map(p => p.map(l => l.caractere).join("")), this.config.preservadas);
+        for (const letras of preservado ? [] : trecho) {
+          const caracteres = letras.map(l => l.caractere);
+          let pedaco: Glifo[] = [];
+          for (const [i, { glifo }] of [...letras, { glifo: undefined }].entries()) {
             if (glifo) {
-              trecho.push(!semZeroAEsquerda(caracteres, i) ? glifo
+              pedaco.push(!semZeroAEsquerda(caracteres, i) ? glifo
                 : { ...glifo, candidatos: glifo.candidatos.filter(c => glifo.fonte.caractere(c) !== "0") });
             } else {
-              sorteiaPalavra(trecho, escolhas);
-              trecho = [];
+              sorteiaPalavra(pedaco, escolhas);
+              pedaco = [];
             }
           }
         }
-        palavra = [];
+        trecho = [];
       };
       ops.forEach((op, i) => {
         const numeros = op.operandos.flatMap(t => t.tipo === "numero" ? [t.valor] : []);
         const salto = (numeros[0] ?? 0) - ultimoAvanco > SALTO_ENTRE_PALAVRAS * estado.tamanho;
-        if (op.operador === "Td" || op.operador === "TD" ? numeros[1] !== 0 || salto : POSICIONA.has(op.operador)) fechaPalavra();
+        if (op.operador === "Td" || op.operador === "TD" ? numeros[1] !== 0 || salto : POSICIONA.has(op.operador)) fechaTrecho();
         switch (op.operador) {
           case "q": pilha.push({ ...estado }); break;
           case "Q": estado = pilha.pop() ?? estado; break;
@@ -204,19 +213,20 @@ export class Ofuscadora {
         estados.set(i, { ...estado });
         ultimoAvanco = 0;
         for (const token of op.operandos) {
-          if (token.tipo === "numero" && op.operador === "TJ" && Math.abs(token.valor) >= KERNING_MAXIMO) fechaPalavra();
+          if (token.tipo === "numero" && op.operador === "TJ" && Math.abs(token.valor) >= KERNING_MAXIMO) fechaTrecho();
           if (token.tipo !== "string") continue;
           codigos(token.bytes, fonte.bytesPorCodigo).forEach((original, posicao) => {
             ultimoAvanco += (fonte.largura(original) / 1000 * estado.tamanho + estado.espacamento) * estado.escala;
             const caractere = fonte.caractere(original);
-            if (caractere === undefined || /^\s*$/u.test(caractere)) return fechaPalavra();
+            if (caractere === undefined) return fechaTrecho();
+            if (/^\s*$/u.test(caractere)) return fechaPalavra();
             const faixa = faixaDe(caractere);
             const unidade = estado.tamanho * estado.escala / 1000;
             palavra.push({ caractere, glifo: faixa && { token, posicao, original, fonte, candidatos: fonte.candidatos(faixa), unidade } });
           });
         }
       });
-      fechaPalavra();
+      fechaTrecho();
 
       const exibicoes = new Map<number, Exibicao>();
       for (const [i, estadoAli] of estados) {

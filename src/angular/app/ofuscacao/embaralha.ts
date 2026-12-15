@@ -1,4 +1,4 @@
-import { normaliza } from "./preservadas";
+import { preservaTrecho } from "./preservadas";
 
 export type Faixa = "digito" | "maiuscula" | "minuscula";
 
@@ -51,9 +51,9 @@ export function embaralha(texto: string): string {
   }).join("");
 }
 
-/** Embaralha palavra por palavra, deixando como estão as da whitelist (já normalizadas). */
+/** Embaralha o texto inteiro, a não ser que todas as palavras dele estejam na whitelist (já normalizadas). */
 export function embaralhaPreservando(texto: string, preservadas: ReadonlySet<string>): string {
-  return texto.split(/(\s+)/).map(parte => preservadas.has(normaliza(parte)) ? parte : embaralha(parte)).join("");
+  return preservaTrecho(texto.split(/\s+/), preservadas) ? texto : embaralha(texto);
 }
 
 /** Embaralha o nome, mantendo a extensão. */
