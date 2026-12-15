@@ -70,7 +70,7 @@ const nome = (texto: string) => PDFName.of(texto);
  * resultado sai da configuração do momento. Todo resultado parte do original, porque a pdf-lib altera o documento
  * carregado.
  */
-export class Ofuscadora {
+export class MotorOfuscadora {
   config: Configuracao = { preservadas: new Preservadas("") };
 
   // Chaveados pelos objetos de cada documento carregado: somem com ele, e um resultado não confunde os de outro.
@@ -81,8 +81,8 @@ export class Ofuscadora {
 
   private constructor(private readonly original: Uint8Array, private readonly falsos: Falsos) {}
 
-  static async de(arquivo: Blob, falsos: Falsos): Promise<Ofuscadora> {
-    return new Ofuscadora(new Uint8Array(await arquivo.arrayBuffer()), falsos);
+  static async de(arquivo: Blob, falsos: Falsos): Promise<MotorOfuscadora> {
+    return new MotorOfuscadora(new Uint8Array(await arquivo.arrayBuffer()), falsos);
   }
 
   /** Uma cópia do PDF com os dados pessoais embaralhados e a mesma aparência. */

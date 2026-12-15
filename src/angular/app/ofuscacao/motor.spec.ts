@@ -15,7 +15,7 @@ import { it } from "vitest";
 import { tokeniza } from "./conteudo";
 import { Falsos } from "./falsos";
 import { FonteNaoSuportada } from "./fonte";
-import { Ofuscadora } from "./ofuscadora";
+import { MotorOfuscadora } from "./motor";
 import { Preservadas } from "./preservadas";
 
 async function pdf(preenche: (doc: PDFDocument) => void, useObjectStreams = true): Promise<File> {
@@ -34,7 +34,7 @@ async function abre(blob: Blob): Promise<PDFDocument> {
 }
 
 async function ofusca(file: File, preservadas = ""): Promise<Blob> {
-  const ofuscadora = await Ofuscadora.de(file, new Falsos());
+  const ofuscadora = await MotorOfuscadora.de(file, new Falsos());
   ofuscadora.config = { preservadas: new Preservadas(preservadas) };
   return ofuscadora.resultadoOfuscado();
 }
@@ -56,7 +56,7 @@ async function ofuscado(doc: PDFDocument, preservadas = ""): Promise<PDFDocument
   return abre(await ofusca(new File([new Uint8Array(await doc.save())], "extrato.pdf"), preservadas));
 }
 
-describe("Ofuscadora, fora do texto das páginas", () => {
+describe("MotorOfuscadora, fora do texto das páginas", () => {
   it("embaralha título, autor, assunto e palavras-chave, mantendo o formato", async () => {
     const original = await pdf(doc => {
       doc.setTitle("Posição Consolidada - CPF 123.456.789-00");
@@ -246,7 +246,7 @@ const faixa = (c: string) => /\d/.test(c) ? "9" : /[A-Z]/.test(c) ? "A" : /[a-z]
 // "Ab 1a", uma letra por Td, cada avanço exatamente a largura da letra original
 const PALAVRAS = "BT /F1 10 Tf 0 0 Td <0001> Tj 6 0 Td <0004> Tj 5 0 Td <0007> Tj 3 0 Td <0005> Tj 5.5 0 Td <0003> Tj ET";
 
-describe("Ofuscadora, no texto das páginas", () => {
+describe("MotorOfuscadora, no texto das páginas", () => {
   it("troca cada letra e dígito por outro da mesma faixa que existe na fonte, e mantém o espaço", async () => {
     const doc = await pdfCom(PALAVRAS);
 
@@ -417,7 +417,8 @@ describe("Ofuscadora, no texto das páginas", () => {
       Type: "XObject", Subtype: "Form", BBox: [0, 0, 100, 100],
     }));
     doc.getPage(0).node.Resources()?.set(PDFName.of("XObject"), doc.context.obj({ Fm1: formulario }));
-    const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await doc.save())], "extrato.pdf"), new Falsos());
+    const arquivo = new File([new Uint8Array(await doc.save())], "extrato.pdf");
+    const ofuscadora = await MotorOfuscadora.de(arquivo, new Falsos());
     const textoDoFormulario = async () => {
       const stream = (await abre(await ofuscadora.resultadoOfuscado())).context.lookup(formulario);
       if (!(stream instanceof PDFRawStream)) throw new Error("formulário sumiu");
@@ -436,7 +437,8 @@ describe("Ofuscadora, no texto das páginas", () => {
     const linhas = "BT /F1 10 Tf 12 TL 0 0 Td <00010003000200040005> Tj T* <00010003000200040005> Tj ET";
     const falsos = new Falsos();
     const ofusca = async () => {
-      const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await (await pdfCom(linhas)).save())], "extrato.pdf"), falsos);
+      const arquivo = new File([new Uint8Array(await (await pdfCom(linhas)).save())], "extrato.pdf");
+      const ofuscadora = await MotorOfuscadora.de(arquivo, falsos);
       return glifos(conteudo(await abre(await ofuscadora.resultadoOfuscado()))).map(g => g.caractere).join("");
     };
 
@@ -475,7 +477,7 @@ function textoWinAnsi(doc: PDFDocument): string {
   return new TextDecoder("windows-1252").decode(Uint8Array.from(bytes));
 }
 
-describe("Ofuscadora, fonte simples sem ToUnicode", () => {
+describe("MotorOfuscadora, fonte simples sem ToUnicode", () => {
   it("deixa como está a palavra acentuada da whitelist", async () => {
     const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (Período: Crédito) Tj ET");
 
@@ -570,7 +572,7 @@ function campos(doc: PDFDocument, larguras: readonly number[]): { x: number; fim
   return lista;
 }
 
-describe("Ofuscadora, auditoria", () => {
+describe("MotorOfuscadora, auditoria", () => {
   const NOME = "FULANO BELTRANO DE TAL";
   const CAMPOS: readonly (readonly [number, number, string])[] = [
     ...Array.from({ length: 11 }, (_, i) => [50, 800 - i * 20, "Nome:"] as const),
@@ -586,7 +588,8 @@ describe("Ofuscadora, auditoria", () => {
 
   async function auditado(falsos = new Falsos()) {
     const { doc, larguras } = await comprovante(CAMPOS);
-    const ofuscadora = await Ofuscadora.de(new File([new Uint8Array(await doc.save())], "contracheque.pdf"), falsos);
+    const arquivo = new File([new Uint8Array(await doc.save())], "contracheque.pdf");
+    const ofuscadora = await MotorOfuscadora.de(arquivo, falsos);
     ofuscadora.config = { preservadas: PRESERVADAS };
     const resultado = await abre(await ofuscadora.resultadoOfuscado());
     return { resultado, larguras, lista: campos(resultado, larguras) };
