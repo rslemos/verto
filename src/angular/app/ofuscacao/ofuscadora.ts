@@ -112,9 +112,12 @@ export class Ofuscadora {
     if (info && !(info instanceof PDFRef)) doc.context.trailerInfo.Info = this.embaralhaStrings(info);
   }
 
-  /** O falso do trecho, ou o próprio trecho se a whitelist o deixa passar. */
-  private trecho(texto: string): string {
-    return this.config.preservadas.preserva(texto) ? texto : this.falsos.falso(texto);
+  /**
+   * O que sai no lugar do trecho: o que a whitelist deixa passar (o próprio trecho, ou a troca), ou então o falso.
+   * Quem desenha diz que caracteres consegue desenhar; nos metadados, qualquer um.
+   */
+  private trecho(texto: string, desenha?: (caractere: string) => boolean): string {
+    return this.config.preservadas.passa(texto, desenha) ?? this.falsos.falso(texto);
   }
 
   private embaralhaStrings(objeto: PDFObject): PDFObject {
@@ -173,8 +176,8 @@ export class Ofuscadora {
       const ops = operacoes(tokeniza(dados));
 
       // 1ª passada: o estado (fonte, tamanho) que vale em cada operador de texto, e o falso trecho por trecho.
-      // Trecho é o texto entre dois reposicionamentos (quebra de linha, salto). Um trecho só fica como está se a
-      // whitelist o deixa passar.
+      // Trecho é o texto entre dois reposicionamentos (quebra de linha, salto). Um trecho só fica como está (ou sai
+      // trocado) se a whitelist o deixa passar.
       const estados = new Map<number, EstadoTexto>();
       const escolhas: Escolhas = new Map();
       type Letra = { readonly caractere: string; readonly token: StringToken; readonly posicao: number; readonly fonte: Fonte };
@@ -185,21 +188,21 @@ export class Ofuscadora {
       let ultimoAvanco = 0;
       const fechaTrecho = () => {
         const texto = trecho.map(l => l.caractere).join("");
-        if (this.trecho(texto) !== texto) {
+        const fontes = new Set(trecho.map(l => l.fonte));
+        const saida = this.trecho(texto, caractere => [...fontes].every(f => f.tem(caractere)));
+        if (saida !== texto) {
           internos.forEach(i => seguem.add(i));
-          const falso = Array.from(this.trecho(texto));
+          const falso = Array.from(saida);
           let k = 0;
-          for (const letra of trecho) {
-            // um glifo pode valer mais de um caractere (ligadura): fica com o primeiro do pedaço falso
-            const tamanho = Array.from(letra.caractere).length;
-            const novo = falso.slice(k, k + tamanho).join("");
-            k += tamanho;
-            const codigo = letra.fonte.codigo(Array.from(novo)[0] ?? "");
-            if (codigo === undefined) continue;
+          trecho.forEach((letra, i) => {
+            // um glifo pode valer mais de um caractere (ligadura); o último glifo leva o que sobrar do falso
+            const ate = i === trecho.length - 1 ? falso.length : k + Array.from(letra.caractere).length;
+            const novo = falso.slice(k, ate);
+            k = ate;
             const lista = escolhas.get(letra.token) ?? [];
-            lista[letra.posicao] = codigo;
+            lista[letra.posicao] = novo.flatMap(c => letra.fonte.codigo(c) ?? []);
             escolhas.set(letra.token, lista);
-          }
+          });
         }
         internos = [];
         trecho = [];

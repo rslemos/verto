@@ -355,6 +355,26 @@ describe("Ofuscadora, no texto das páginas", () => {
     expect(mudou).toBe(true);
   });
 
+  it("troca o trecho que casa com o s///, mesmo para um texto mais curto", async () => {
+    const doc = await pdfCom(PALAVRAS);
+
+    const resultado = await ofuscado(doc, String.raw`s/Ab \d\w/Ba/`);
+
+    expect(glifos(conteudo(resultado))).toEqual([
+      { caractere: "B", x: 0, y: 0 },
+      { caractere: "a", x: 7, y: 0 },
+    ]);
+  });
+
+  it("ofusca o trecho cuja troca tem caractere que a fonte não desenha", async () => {
+    const doc = await pdfCom(PALAVRAS);
+
+    const resultado = await ofuscado(doc, "s/Ab 1a/Xy/");
+
+    const texto = glifos(conteudo(resultado)).map(g => g.caractere).join("");
+    expect(Array.from(texto, faixa).join("")).toBe("Aa 9a");
+  });
+
   it("reconhece a palavra da whitelist mesmo com pontuação colada", async () => {
     const doc = await pdfCom("BT /F1 10 Tf 0 0 Td <0002> Tj 7 0 Td <0008> Tj 5.5 0 Td <0007> Tj ET");
 
@@ -462,6 +482,14 @@ describe("Ofuscadora, fonte simples sem ToUnicode", () => {
     const resultado = await ofuscado(doc, "período crédito");
 
     expect(textoWinAnsi(resultado)).toBe("Período: Crédito");
+  });
+
+  it("troca o trecho que casa com o s///, mesmo para um texto mais longo", async () => {
+    const doc = await pdfComWinAnsi("BT /F1 10 Tf 0 0 Td (BNDES) Tj ET");
+
+    const resultado = await ofuscado(doc, "s/BNDES/Banco Verto/");
+
+    expect(textoWinAnsi(resultado)).toBe("Banco Verto");
   });
 
   it("embaralha a palavra acentuada inteira, trocando os acentos por letras sem acento", async () => {

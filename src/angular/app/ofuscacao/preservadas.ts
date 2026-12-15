@@ -31,8 +31,14 @@ const ITEM = new RegExp([
   String.raw`"([^"]*)"`, // "frase entre aspas"
   String.raw`(?<=^|\s)#.*`, // comentário
   String.raw`(?<=^|\s)\/(${DELIMITADO})\/([a-z]*)(?=\s|$)`, // /regex/flags
+  String.raw`(?<=^|\s)s\/(${DELIMITADO})\/(${DELIMITADO})\/([a-z]*)(?=\s|$)`, // s/regex/troca/flags
   String.raw`(\S+)`, // palavra solta
 ].join("|"), "gu");
+
+/** O regex que casa com o trecho inteiro, como se viesse entre ^ e $. */
+function inteiro(regex: string, flags: string | undefined): RegExp {
+  return new RegExp(`^(?:${regex})$`, flags);
+}
 
 /**
  * A whitelist: os rótulos do documento que passam sem ofuscar. É escrita como itens separados por espaço, sempre
@@ -43,24 +49,42 @@ const ITEM = new RegExp([
  * - com alguma maiúscula, a palavra ou a frase diferencia maiúsculas; só em minúsculas, não diferencia;
  * - /regex/flags: o trecho passa se o regex casa com ele inteiro, como se viesse entre ^ e $. O regex vê o trecho como
  *   está, com maiúsculas e pontuação. Casar só um pedaço não basta: o resto do trecho mostraria a forma do dado;
+ * - s/regex/troca/flags: o trecho que casa com o regex (pela mesma regra) sai com a troca, sem ofuscar. Serve para
+ *   tirar dos rótulos o nome do emissor. Se a fonte do PDF não desenha algum caractere da troca, a regra não vale e
+ *   o trecho é ofuscado;
  * - # comentário, até o fim da linha: para explicar de onde vem um item.
  */
 export class Preservadas {
   private readonly palavras = new Conjunto();
   private readonly frases = new Conjunto();
   private readonly regexes: RegExp[] = [];
+  private readonly trocas: { readonly regex: RegExp; readonly troca: string }[] = [];
 
   constructor(texto: string) {
-    for (const [, frase, regex, flags, palavra] of texto.matchAll(ITEM)) {
+    for (const [, frase, regex, flags, deTroca, troca, flagsDeTroca, palavra] of texto.matchAll(ITEM)) {
       if (frase !== undefined) this.frases.adiciona(palavras(frase).join(" "));
-      else if (regex !== undefined) this.regexes.push(new RegExp(`^(?:${regex})$`, flags));
+      else if (regex !== undefined) this.regexes.push(inteiro(regex, flags));
+      else if (deTroca !== undefined && troca !== undefined)
+        this.trocas.push({ regex: inteiro(deTroca, flagsDeTroca), troca: troca.replaceAll("\\/", "/") });
       else if (palavra !== undefined) palavras(palavra).forEach(p => this.palavras.adiciona(p));
     }
   }
 
-  /** Se o trecho passa sem ofuscar. */
-  preserva(trecho: string): boolean {
-    // search, e não test: com a flag g, o test lembraria onde parou
+  /**
+   * O que sai no lugar do trecho sem ofuscar: o próprio trecho, ou a troca de um s///. Nada, se o trecho deve ser
+   * ofuscado. Quem desenha diz que caracteres consegue desenhar.
+   */
+  passa(trecho: string, desenha: (caractere: string) => boolean = () => true): string | undefined {
+    for (const { regex, troca } of this.trocas) {
+      // search, e não test: com a flag g, o test lembraria onde parou
+      if (trecho.search(regex) !== 0) continue;
+      const trocado = trecho.replace(regex, troca);
+      if (Array.from(trocado).every(desenha)) return trocado;
+    }
+    return this.preserva(trecho) ? trecho : undefined;
+  }
+
+  private preserva(trecho: string): boolean {
     if (this.regexes.some(r => trecho.search(r) === 0)) return true;
     const comparaveis = palavras(trecho);
     return comparaveis.length > 0

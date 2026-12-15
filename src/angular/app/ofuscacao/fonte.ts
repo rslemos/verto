@@ -19,6 +19,8 @@ export interface Fonte {
    * para o mesmo falso sair igual em toda parte; dígito que não é zero não vira zero. Sem substituto, nada.
    */
   codigo(caractere: string): number | undefined;
+  /** Se a fonte desenha o próprio caractere, sem substituto. */
+  tem(caractere: string): boolean;
 }
 
 /** Melhor recusar do que entregar um PDF com texto que não deu para embaralhar. */
@@ -90,6 +92,7 @@ function monta(
     caractere: codigo => caracteres.get(codigo),
     largura,
     codigo: caractere => porCaractere.get(caractere) ?? substituto(caractere),
+    tem: caractere => porCaractere.has(caractere),
   };
 }
 
