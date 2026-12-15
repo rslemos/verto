@@ -23,7 +23,7 @@ export interface ComplementoOfuscadora {
 /** O final do modo ofuscar. Salvar, para a ofuscadora, é baixar o PDF ofuscado. */
 export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, ComplementoOfuscadora> {
   readonly id = "ofuscadora" as const;
-  readonly badge = { texto: "Ofuscação" };
+  readonly badge = { icone: "ofuscacao.svg", alt: "Máscara", texto: "Ofuscação" };
   private readonly falsos = inject(Falsos);
   private readonly download = inject(Download);
   /** A última whitelist confirmada. */

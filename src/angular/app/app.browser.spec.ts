@@ -122,6 +122,7 @@ describe("App", () => {
     await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
     await userEvent.upload(seletor, await emBranco());
     await expect.element(tela.getByText("Ofuscação")).toBeVisible();
+    await expect.element(tela.getByRole("img", { name: "Máscara" })).toBeVisible();
     await expect.element(tela.getByRole("textbox", { name: "Palavras preservadas" })).toBeVisible();
     await tela.getByRole("button", { name: "Confirmar" }).click();
 
