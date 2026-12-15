@@ -5,7 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import { DocumentoAberto } from "../documento";
+import { DocumentoAberto } from "../../documento";
 import { EstencilPagamentoBndes } from "./pagamento";
 
 // amostras locais, fora do repositório até a ofuscação ser segura: amostras/pagamento-bndes/ tem contracheques,

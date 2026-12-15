@@ -6,31 +6,26 @@ import { input } from "@angular/core";
 import { model } from "@angular/core";
 import { signal } from "@angular/core";
 import { MatIconButton } from "@angular/material/button";
-import type { Formulario } from "../estencil";
-import { Apontamento } from "../../confirmation/apontavel";
-import { Apontavel } from "../../confirmation/apontavel";
-import { Conteudo } from "../../confirmation/conteudo";
-import type { Pdf } from "../../pdf/pdf";
-import { VisualizadorPdf } from "../../pdf/visualizador";
-import { trechos } from "../resumo";
-import type { Campo } from "./campo";
-import type { Cabecalho } from "./ferias";
-import type { ComplementoFeriasBndes } from "./ferias";
-import type { DadosExtraidosFeriasBndes } from "./ferias";
-import type { Recibo } from "./ferias";
+import { MatFormField } from "@angular/material/form-field";
+import { MatLabel } from "@angular/material/form-field";
+import { MatOption } from "@angular/material/select";
+import { MatSelect } from "@angular/material/select";
+import type { Formulario } from "../../estencil";
+import { Apontamento } from "../../../confirmation/apontavel";
+import { Apontavel } from "../../../confirmation/apontavel";
+import { Conteudo } from "../../../confirmation/conteudo";
+import type { Pdf } from "../../../pdf/pdf";
+import { VisualizadorPdf } from "../../../pdf/visualizador";
+import { trechos } from "../../resumo";
+import type { Campo } from "../campo";
+import type { Bases } from "./pagamento";
+import type { Cabecalho } from "./pagamento";
+import type { ComplementoPagamentoBndes } from "./pagamento";
+import type { DadosExtraidosPagamentoBndes } from "./pagamento";
+import type { Previsoes } from "./pagamento";
+import { TIPOS_DE_PAGAMENTO } from "./tipo-pagamento";
 
-const FERIAS: readonly Campo<Cabecalho>[] = [
-  ["Período aquisitivo", "periodoAquisitivo"],
-  ["Período(s) concedido(s)", "periodosConcedidos"],
-];
-
-// do recibo, só o que não repete o cabeçalho
-const RECIBO: readonly Campo<Recibo>[] = [
-  ["Data da comunicação", "dataComunicacao"],
-  ["Situação", "situacao"],
-];
-
-// a página sai: o comprovante tem uma só
+// a página sai: ela muda de página para página e não diz nada do pagamento
 const EMPREGADO: readonly Campo<Cabecalho>[] = [
   ["Nome", "nome"],
   ["Matrícula", "matricula"],
@@ -38,19 +33,40 @@ const EMPREGADO: readonly Campo<Cabecalho>[] = [
   ["Função", "funcao"],
   ["Plano/nível/faixa/grau", "plano"],
   ["Lotação", "lotacao"],
+  ["Prédio", "predio"],
+  ["Admissão", "admissao"],
+  ["Dependentes no IR", "dependentesIr"],
 ];
 
 const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
   ["Empresa", "empresa"],
+  ["CNPJ", "cnpj"],
   ["Banco", "banco"],
+  ["Agência", "agencia"],
   ["Conta", "conta"],
-  ["Data de emissão", "dataEmissao"],
+];
+
+const PREVISOES: readonly Campo<Previsoes>[] = [
+  ["Pagamento líquido", "pagamentoLiquido"],
+  ["Remuneração contratual", "remuneracaoContratual"],
+  ["Próximo adiantamento", "proximoAdiantamento"],
+  ["FGTS a depositar", "fgtsADepositar"],
+];
+
+const BASES: readonly Campo<Bases>[] = [
+  ["IR", "ir"],
+  ["INSS", "inss"],
+  ["FGTS", "fgts"],
+  ["Associações", "associacoes"],
+  ["FAPES", "fapes"],
 ];
 
 @Component({
-  selector: "app-estencil-ferias-bndes-form",
+  selector: "app-estencil-pagamento-bndes-form",
   providers: [Apontamento],
-  imports: [Apontavel, Conteudo, JsonPipe, MatIconButton, VisualizadorPdf],
+  imports: [
+    Apontavel, Conteudo, JsonPipe, MatFormField, MatIconButton, MatLabel, MatOption, MatSelect, VisualizadorPdf,
+  ],
   template: `
     @let r = resumo();
     @let f = extraido().fisico;
@@ -61,13 +77,22 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
     <div class="comprovante">
     <section class="topo">
       <div class="destaque" [class.oculto]="depurando()">
-        <span class="nome">Data do crédito</span>
-        <span class="valor" [appApontavel]="f.cabecalho.dataCredito">{{ r.cabecalho.dataCredito }}</span>
+        <span class="nome">Data do pagamento</span>
+        <span class="valor" [appApontavel]="f.cabecalho.dataPagamento">{{ r.cabecalho.dataPagamento }}</span>
       </div>
       <div class="destaque" [class.oculto]="depurando()">
-        <span class="nome">Valor líquido</span>
-        <span class="valor numero" [appApontavel]="f.valorLiquido">{{ r.valorLiquido }}</span>
+        <span class="nome">Competência</span>
+        <span class="valor" [appApontavel]="f.cabecalho.competencia">{{ r.cabecalho.competencia }}</span>
       </div>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Tipo do pagamento</mat-label>
+        <mat-select [value]="complemento().tipo" (valueChange)="complemento.set({ tipo: $event })">
+          <mat-option [value]="undefined">—</mat-option>
+          @for (t of tipos; track t.valor) {
+            <mat-option [value]="t.valor">{{ t.descricao }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
       <button mat-icon-button class="depuracao" [class.ligada]="depurando()" (click)="depurando.update(d => !d)"
         [attr.aria-pressed]="depurando()" title="Ver JSON">🐞</button>
     </section>
@@ -80,6 +105,7 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
           <tr>
             <th>Cód.</th>
             <th>Descrição</th>
+            <th class="numero">Retro</th>
             <th class="numero">Quant.</th>
             <th class="numero">Proventos</th>
             <th class="numero">Descontos</th>
@@ -91,6 +117,7 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
             <tr>
               <td class="codigo" [appApontavel]="fr?.codigo">{{ rubrica.codigo }}</td>
               <td [appApontavel]="fr?.descricao">{{ rubrica.descricao }}</td>
+              <td class="numero" [appApontavel]="fr?.retro">{{ rubrica.retro }}</td>
               <td class="numero" [appApontavel]="fr?.quantidade">{{ rubrica.quantidade }}</td>
               <td class="numero" [appApontavel]="fr?.proventos">{{ rubrica.proventos }}</td>
               <td class="numero" [appApontavel]="fr?.descontos">{{ rubrica.descontos }}</td>
@@ -99,7 +126,7 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
         </tbody>
         <tfoot>
           <tr>
-            <th colspan="3">Total</th>
+            <th colspan="4">Total</th>
             <td class="numero" [appApontavel]="f.totais.proventos">{{ r.totais.proventos }}</td>
             <td class="numero" [appApontavel]="f.totais.descontos">{{ r.totais.descontos }}</td>
           </tr>
@@ -108,20 +135,20 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
 
       <section class="quadros">
         <div class="quadro">
-          <h3>Férias</h3>
+          <h3>Previsões</h3>
           <dl>
-            @for (campo of ferias; track campo[1]) {
+            @for (campo of previsoes; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd [appApontavel]="f.cabecalho[campo[1]]">{{ r.cabecalho[campo[1]] ?? "—" }}</dd>
+              <dd class="numero" [appApontavel]="f.previsoes[campo[1]]">{{ r.previsoes[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
         <div class="quadro">
-          <h3>Recibo de quitação</h3>
+          <h3>Bases de cálculo</h3>
           <dl>
-            @for (campo of recibo; track campo[1]) {
+            @for (campo of bases; track campo[1]) {
               <dt>{{ campo[0] }}</dt>
-              <dd [appApontavel]="f.recibo[campo[1]]">{{ r.recibo[campo[1]] ?? "—" }}</dd>
+              <dd class="numero" [appApontavel]="f.bases[campo[1]]">{{ r.bases[campo[1]] ?? "—" }}</dd>
             }
           </dl>
         </div>
@@ -148,24 +175,25 @@ const EMPRESA_E_CONTA: readonly Campo<Cabecalho>[] = [
     </div>
     </app-conteudo>
   `,
-  styleUrl: "./confirmacao.scss",
+  styleUrl: "../confirmacao.scss",
   styles: [`
-    .depuracao {
+    mat-form-field {
+      width: 260px;
       margin-left: auto;
     }
   `],
 })
-export class EstencilFeriasBndesForm implements Formulario<DadosExtraidosFeriasBndes, ComplementoFeriasBndes> {
-  readonly extraido = input.required<DadosExtraidosFeriasBndes>();
-  // o comprovante de férias não pede nada ao usuário: o complemento fica só pelo contrato
-  readonly complemento = model.required<ComplementoFeriasBndes>();
+export class EstencilPagamentoBndesForm implements Formulario<DadosExtraidosPagamentoBndes, ComplementoPagamentoBndes> {
+  readonly extraido = input.required<DadosExtraidosPagamentoBndes>();
+  readonly complemento = model.required<ComplementoPagamentoBndes>();
   readonly pdf = input<Pdf>();
   protected readonly resumo = computed(() => this.extraido().resumo);
   protected readonly depurando = signal(false);
   protected readonly apontamento = inject(Apontamento);
   protected readonly regioes = computed(() => trechos(this.extraido().fisico));
-  protected readonly ferias = FERIAS;
-  protected readonly recibo = RECIBO;
+  protected readonly tipos = TIPOS_DE_PAGAMENTO;
+  protected readonly previsoes = PREVISOES;
+  protected readonly bases = BASES;
   protected readonly empregado = EMPREGADO;
   protected readonly empresaEConta = EMPRESA_E_CONTA;
 }
