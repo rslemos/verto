@@ -14,9 +14,11 @@ html {
   @include mat.theme-overrides((
     primary: #3584e4,
   ));
-  // o menu com a letra e os cantos do resto do app: o padrão do M3 é label em negrito, e cantos quase retos
+  // o menu com a letra, a cor e os cantos do resto do app: o padrão do M3 é label em negrito, fundo tingido de
+  // azul e cantos quase retos
   @include mat.menu-overrides((
-    container-shape: var(--mat-sys-corner-medium),
+    container-color: var(--color-surface),
+    container-shape: var(--mat-sys-corner-small),
     item-label-text-font: var(--mat-sys-body-large-font),
     item-label-text-size: var(--mat-sys-body-medium-size),
     item-label-text-weight: var(--mat-sys-body-medium-weight),
@@ -39,6 +41,22 @@ html {
   --color-text-secondary: #77767b;
   --color-text-muted:     #9a9996;
   --color-ofuscacao:      #9141ac;
+}
+
+// o menu não encosta no botão que o abriu
+.cdk-overlay-pane .mat-mdc-menu-panel {
+  margin: 4px 0;
+  border: 1px solid var(--color-border);
+}
+
+// o item do M3 tem a altura de toque do celular (48px); no desktop, com o mouse, fica esparso
+// (o pai a mais é para ganhar do estilo do próprio menu, que entra no documento depois deste)
+.mat-mdc-menu-panel .mat-mdc-menu-content {
+  padding: 4px 0;
+}
+
+.mat-mdc-menu-panel .mat-mdc-menu-item {
+  min-height: 36px;
 }
 
 body {
