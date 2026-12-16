@@ -6,14 +6,14 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
-import type { DbBeginResult } from "../../electron/api";
-import type { DbEndResult } from "../../electron/api";
-import type { DbResult } from "../../electron/api";
-import type { DbValue } from "../../electron/api";
-import type { ElectronApi } from "../../electron/api";
-import type { TxId } from "../../electron/api";
-import { App } from "./app";
-import { Download } from "./download";
+import type { DbBeginResult } from "../../../electron/api";
+import type { DbEndResult } from "../../../electron/api";
+import type { DbResult } from "../../../electron/api";
+import type { DbValue } from "../../../electron/api";
+import type { ElectronApi } from "../../../electron/api";
+import type { TxId } from "../../../electron/api";
+import { Importacao } from "./importacao";
+import { Download } from "../download";
 
 interface Instrucao {
   readonly sql: string;
@@ -70,25 +70,25 @@ beforeEach(() => {
 });
 
 function monta() {
-  const fixture = TestBed.createComponent(App);
+  const fixture = TestBed.createComponent(Importacao);
   fixture.detectChanges();
   const tela = page.elementLocator(fixture.nativeElement);
   // a janela de escolha de arquivo é do sistema: o arquivo escolhido chega pelo campo escondido que ela preenche
   const campo = tela.element().querySelector("input[type=file]");
-  if (!(campo instanceof HTMLInputElement)) throw new Error("o App não mostra o campo de arquivo");
+  if (!(campo instanceof HTMLInputElement)) throw new Error("a importação não mostra o campo de arquivo");
   return { tela, seletor: page.elementLocator(campo) };
 }
 
 const NOTA = new File(["só texto"], "nota.txt", { type: "text/plain" });
 
-/** Um PDF de uma página em branco: o teste do App confere o caminho, não a ofuscação. */
+/** Um PDF de uma página em branco: o teste da importação confere o caminho, não a ofuscação. */
 async function emBranco(): Promise<File> {
   const doc = await PDFDocument.create();
   doc.addPage();
   return new File([new Uint8Array(await doc.save())], "branco.pdf", { type: "application/pdf" });
 }
 
-describe("App", () => {
+describe("Importacao", () => {
   it("grava o arquivo não reconhecido com a observação do usuário", async () => {
     const { tela, seletor } = monta();
 
