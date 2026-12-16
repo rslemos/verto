@@ -23,7 +23,8 @@ describe("acesso ao banco", () => {
     return inicio.tx;
   }
 
-  const INSERE = "INSERT INTO arquivo (nome, tamanho, mimetype, estencil) VALUES ($1, 1, '', 'zero')";
+  // cada teste grava um arquivo só: um hash fixo basta
+  const INSERE = `INSERT INTO arquivo (nome, tamanho, mimetype, estencil, sha256) VALUES ($1, 1, '', 'zero', '${"0".repeat(64)}')`;
 
   beforeEach(async () => {
     postgres = await postgresDeTeste();

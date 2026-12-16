@@ -3,12 +3,25 @@ import type { Type } from "@angular/core";
 import type { WritableSignal } from "@angular/core";
 import type { Pdf } from "../pdf/pdf";
 import type { Documento } from "./documento";
+import type { Importado } from "./documento";
 import type { Ficha } from "./ficha";
 
 export interface DadosExtraidos {
   readonly estencilId: string;
   /** De 0 a 1: o quanto o arquivo parece ser do tipo do estêncil. */
   readonly confianca: number;
+  /** O arquivo já gravado com o mesmo conteúdo. Só existe no duplicado, e o duplicado nunca é gravado. */
+  readonly importado?: Importado;
+}
+
+/**
+ * Por que o usuário não pode salvar o arquivo.
+ * - `motivo`: para quem decide sem tela, como a importação de um lote.
+ * - `mensagem`: para o usuário, na tela.
+ */
+export interface Impedimento {
+  readonly motivo: "duplicado" | "invalido";
+  readonly mensagem: string;
 }
 
 /** Quem leu o arquivo, como aparece no cabeçalho da confirmação: o texto, e o ícone só com o seu texto alternativo. */
@@ -30,8 +43,8 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
   /** Carrega o form do estêncil só quando ele é usado: o form não entra no pacote inicial do app. */
   formulario(): Promise<Type<Formulario<D, C>>>;
   salva(documento: Documento, extraido: D, complemento: C): Promise<void>;
-  /** Se o complemento editado pelo usuário já pode ser salvo. Sem este método, sempre pode. */
-  podeSalvar?(complemento: C): boolean;
+  /** Se o extraído, com o complemento editado pelo usuário, já pode ser salvo. Sem este método, sempre pode. */
+  podeSalvar?(extraido: D, complemento: C): true | Impedimento;
 }
 
 /**

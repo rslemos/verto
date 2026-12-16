@@ -6,6 +6,7 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import type { Texto } from "../../../pdf/pdf";
+import { nuncaImportado } from "../../../../../testing/documento";
 import { DocumentoAberto } from "../../documento";
 import { EstencilFeriasBndes } from "./ferias";
 
@@ -34,7 +35,7 @@ function confereOsPeriodos(aquisitivo: Texto | undefined, concedidos: Texto | un
 const estencil = () => TestBed.runInInjectionContext(() => new EstencilFeriasBndes());
 
 async function tentaExtrair(bytes: Uint8Array) {
-  await using documento = new DocumentoAberto(new File([new Uint8Array(bytes)], "ferias.pdf"));
+  await using documento = new DocumentoAberto(new File([new Uint8Array(bytes)], "ferias.pdf"), nuncaImportado);
   // o await é necessário: sem ele, o documento fecha antes de o estêncil terminar de ler
   return await estencil().tentaExtrair(documento);
 }

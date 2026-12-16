@@ -9,6 +9,7 @@ import { documentoDeTeste } from "../../../testing/documento";
 import { pdfDeTeste } from "../../../testing/pdf";
 import type { Documento } from "../estencil/documento";
 import type { Badge } from "../estencil/estencil";
+import type { Impedimento } from "../estencil/estencil";
 import type { Pdf } from "../pdf/pdf";
 import { VisualizadorPdf } from "../pdf/visualizador";
 import { Confirmation } from "./confirmation";
@@ -51,14 +52,14 @@ class Hospedeiro {
   pdf: Pdf | undefined = undefined;
   documento = documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf");
   badge: Badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
-  podeConfirmar = true;
+  podeConfirmar: true | Impedimento = true;
   confirmou = false;
   cancelou = false;
 }
 
 function monta(
   { documento, badge, linhas, pdf, podeConfirmar = true }:
-    { documento?: Documento; badge?: Badge; linhas?: number; pdf?: Pdf; podeConfirmar?: boolean } = {},
+    { documento?: Documento; badge?: Badge; linhas?: number; pdf?: Pdf; podeConfirmar?: true | Impedimento } = {},
 ) {
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.podeConfirmar = podeConfirmar;
@@ -148,10 +149,11 @@ describe("Confirmation", () => {
     expect(hospedeiro.cancelou).toBe(false);
   });
 
-  it("não deixa confirmar enquanto o form tem algo a corrigir", async () => {
-    const { tela } = monta({ podeConfirmar: false });
+  it("não deixa confirmar enquanto há um impedimento, e mostra o porquê", async () => {
+    const { tela } = monta({ podeConfirmar: { motivo: "invalido", mensagem: "Nota: falta preencher" } });
 
     await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    await expect.element(tela.getByText("Nota: falta preencher")).toBeVisible();
   });
 
   it("avisa quando o usuário cancela", async () => {

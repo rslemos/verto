@@ -3,6 +3,7 @@ import { Database } from "../../../database";
 import type { Texto } from "../../../pdf/pdf";
 import { mapeia } from "../../../util/objeto";
 import { gravaArquivo } from "../../arquivo";
+import { inedito } from "../../arquivo";
 import { abaixoDoRotulo } from "../../caixa";
 import type { Caixa } from "../../caixa";
 import { linhasDaTabela } from "../../caixa";
@@ -14,6 +15,7 @@ import type { TabelaFixa } from "../../caixa";
 import type { Documento } from "../../documento";
 import type { DadosExtraidos } from "../../estencil";
 import type { Estencil } from "../../estencil";
+import type { Impedimento } from "../../estencil";
 import { resumo } from "../../resumo";
 import type { Resumo } from "../../resumo";
 import type { TipoDePagamento } from "./tipo-pagamento";
@@ -187,7 +189,12 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
       previsoes: mapeia(PREVISOES, rotulo => abaixoDoRotulo(textos, rotulo)),
       bases: mapeia(BASES, rotulo => abaixoDoRotulo(textos, rotulo)),
     };
-    return { estencilId: "pagamento-bndes", confianca, resumo: resumo(fisico), fisico };
+    const importado = await documento.jaImportado();
+    return { estencilId: "pagamento-bndes", confianca, resumo: resumo(fisico), fisico, ...(importado && { importado }) };
+  }
+
+  podeSalvar(extraido: DadosExtraidosPagamentoBndes): true | Impedimento {
+    return inedito(extraido);
   }
 
   complementoInicial(): ComplementoPagamentoBndes {

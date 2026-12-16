@@ -23,7 +23,8 @@ interface Instrucao {
 /**
  * O banco do outro lado do IPC. Guarda as instruções de cada transação confirmada.
  * A transação desfeita não deixa nada.
- * Toda consulta devolve uma linha com id 1, como o INSERT ... RETURNING id do arquivo.
+ * O SELECT procura, pelo hash, o arquivo gravado nas transações confirmadas.
+ * As outras instruções devolvem uma linha com id 1, como o INSERT ... RETURNING id do arquivo.
  */
 class BancoFalso implements ElectronApi {
   readonly confirmadas: (readonly Instrucao[])[] = [];
@@ -38,7 +39,18 @@ class BancoFalso implements ElectronApi {
 
   async "db:query"(sql: string, params: readonly DbValue[], tx: TxId | null): Promise<DbResult> {
     if (tx !== null) this.abertas.get(tx)?.push({ sql, params });
+    if (sql.startsWith("SELECT")) {
+      const rows = this.arquivosGravados(params[0]);
+      return { ok: true, rows, rowCount: rows.length };
+    }
     return { ok: true, rows: [{ id: 1 }], rowCount: 1 };
+  }
+
+  /** O INSERT em arquivo leva o estêncil e o hash nos dois últimos parâmetros. */
+  private arquivosGravados(sha256: DbValue | undefined) {
+    return this.confirmadas.flat()
+      .filter(({ sql, params }) => sql.startsWith("INSERT INTO arquivo ") && params[4] === sha256)
+      .map(({ params }) => ({ criado_em: new Date(), estencil: params[3] }));
   }
 
   async "db:end"(tx: TxId, acao: "commit" | "rollback"): Promise<DbEndResult> {
@@ -105,6 +117,21 @@ describe("Importacao", () => {
     });
   });
 
+  it("não deixa gravar de novo o arquivo já importado, e diz quando foi importado", async () => {
+    const { tela, seletor } = monta();
+    await userEvent.upload(seletor, NOTA);
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("Arraste um arquivo aqui")).toBeVisible();
+
+    await userEvent.upload(seletor, new File([NOTA], "copia da nota.txt", { type: "text/plain" }));
+
+    await expect.element(tela.getByText(/^Arquivo já importado em .+, pelo estêncil zero\.$/)).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    await tela.getByRole("button", { name: "Cancelar" }).click();
+    await expect.element(tela.getByText("Arraste um arquivo aqui")).toBeVisible();
+    expect(banco.confirmadas).toHaveLength(1);
+  });
+
   it("volta à área de soltar sem gravar nada quando o usuário cancela", async () => {
     const { tela, seletor } = monta();
 
@@ -149,7 +176,7 @@ describe("Importacao", () => {
     await expect.element(await ofusca()).toHaveValue("Saldo");
   });
 
-  it("não deixa confirmar a ofuscação com a whitelist escrita errado", async () => {
+  it("não deixa confirmar a ofuscação com a whitelist escrita errado, e diz por quê", async () => {
     const { tela, seletor } = monta();
 
     await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
@@ -157,5 +184,6 @@ describe("Importacao", () => {
     await tela.getByRole("textbox", { name: "Palavras preservadas" }).fill("/(abc/");
 
     await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    await expect.element(tela.getByText(/^Palavras preservadas com erro: \/\(abc\/: /)).toBeVisible();
   });
 });
