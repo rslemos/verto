@@ -10,6 +10,7 @@ import { Conteudo } from "../../confirmation/conteudo";
 import { SemCaixa } from "../../confirmation/sem-caixa";
 import { Preservadas } from "../../ofuscacao/preservadas";
 import type { Pdf } from "../../pdf/pdf";
+import { VisualizadorPdf } from "../../pdf/visualizador";
 import type { Formulario } from "../estencil";
 import type { ComplementoOfuscadora } from "./ofuscadora";
 import type { DadosExtraidosOfuscadora } from "./ofuscadora";
@@ -17,8 +18,11 @@ import type { DadosExtraidosOfuscadora } from "./ofuscadora";
 @Component({
   selector: "app-estencil-ofuscadora-form",
   hostDirectives: [SemCaixa],
-  imports: [Conteudo, MatFormField, MatHint, MatInput, MatLabel],
+  imports: [Conteudo, MatFormField, MatHint, MatInput, MatLabel, VisualizadorPdf],
   template: `
+    @if (pdf(); as pdf) {
+      <app-visualizador-pdf [pdf]="pdf"/>
+    }
     <app-conteudo>
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>Palavras preservadas</mat-label>
@@ -45,7 +49,7 @@ import type { DadosExtraidosOfuscadora } from "./ofuscadora";
   `],
 })
 export class EstencilOfuscadoraForm implements Formulario<DadosExtraidosOfuscadora, ComplementoOfuscadora> {
-  // a ofuscadora não extrai nada para mostrar, e o form não mostra o PDF: os dois ficam só pelo contrato
+  // a ofuscadora não extrai nada para mostrar: o extraído fica só pelo contrato
   readonly extraido = input.required<DadosExtraidosOfuscadora>();
   readonly complemento = model.required<ComplementoOfuscadora>();
   readonly pdf = input<Pdf>();
