@@ -1,5 +1,6 @@
 import type { Queryable } from "../database";
 import type { Documento } from "./documento";
+import type { Importado } from "./documento";
 
 /** O SHA-256 do conteúdo, em hexadecimal, como na coluna `arquivo.sha256`. */
 async function sha256(dados: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -29,4 +30,16 @@ export async function gravaArquivo(tx: Queryable, documento: Documento, estencil
     [id, dados],
   );
   return id;
+}
+
+/** Procura o arquivo gravado com o mesmo conteúdo. */
+export async function procuraImportado(db: Queryable, conteudo: Blob): Promise<Importado | undefined> {
+  const hash = await sha256(new Uint8Array(await conteudo.arrayBuffer()));
+  const [linha] = await db.query("SELECT criado_em, estencil FROM arquivo WHERE sha256 = $1", [hash]);
+  if (!linha) return undefined;
+  const quando = linha["criado_em"];
+  const estencilId = linha["estencil"];
+  if (!(quando instanceof Date) || typeof estencilId !== "string")
+    throw new Error(`SELECT em arquivo devolveu linha inesperada: ${String(quando)}, ${String(estencilId)}`);
+  return { quando, estencilId };
 }

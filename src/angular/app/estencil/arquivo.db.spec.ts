@@ -8,6 +8,7 @@ import { bancoNaJanela } from "../../../testing/banco";
 import { documentoDeTeste } from "../../../testing/documento";
 import { Database } from "../database";
 import { gravaArquivo } from "./arquivo";
+import { procuraImportado } from "./arquivo";
 
 // o SHA-256 de "abc", do exemplo da norma (FIPS 180-2)
 const SHA256_DE_ABC = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
@@ -34,5 +35,31 @@ describe("gravaArquivo", () => {
       db.transaction(tx => gravaArquivo(tx, documentoDeTeste("abc", "copia.pdf"), "zero")),
     ).rejects.toMatchObject({ constraint: "arquivo_sha256_unico" });
     expect(await consulta("SELECT nome FROM arquivo")).toEqual([{ nome: "extrato.pdf" }]);
+  });
+});
+
+describe("procuraImportado", () => {
+  let consulta: (sql: string) => Promise<DbRow[]>;
+  let db: Database;
+
+  beforeEach(async () => {
+    consulta = await bancoNaJanela();
+    db = TestBed.inject(Database);
+  });
+
+  it("diz quando e com que estêncil o mesmo conteúdo foi gravado", async () => {
+    await db.transaction(tx => gravaArquivo(tx, documentoDeTeste("abc", "extrato.pdf"), "pagamento-bndes"));
+    const [gravado] = await consulta("SELECT criado_em FROM arquivo");
+
+    expect(await procuraImportado(db, new Blob(["abc"]))).toEqual({
+      quando: gravado?.["criado_em"],
+      estencilId: "pagamento-bndes",
+    });
+  });
+
+  it("não acha o conteúdo nunca gravado", async () => {
+    await db.transaction(tx => gravaArquivo(tx, documentoDeTeste("abc", "extrato.pdf"), "zero"));
+
+    expect(await procuraImportado(db, new Blob(["abd"]))).toBeUndefined();
   });
 });

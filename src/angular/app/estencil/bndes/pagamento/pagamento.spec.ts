@@ -5,6 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
+import { nuncaImportado } from "../../../../../testing/documento";
 import { DocumentoAberto } from "../../documento";
 import { EstencilPagamentoBndes } from "./pagamento";
 
@@ -20,7 +21,7 @@ const outros = amostras.filter(f => !f.startsWith(DESTE_ESTENCIL));
 const estencil = () => TestBed.runInInjectionContext(() => new EstencilPagamentoBndes());
 
 async function tentaExtrair(bytes: Uint8Array) {
-  await using documento = new DocumentoAberto(new File([new Uint8Array(bytes)], "extrato.pdf"));
+  await using documento = new DocumentoAberto(new File([new Uint8Array(bytes)], "extrato.pdf"), nuncaImportado);
   // o await é necessário: sem ele, o documento fecha antes de o estêncil terminar de ler
   return await estencil().tentaExtrair(documento);
 }
@@ -53,7 +54,8 @@ describe("EstencilPagamentoBndes", () => {
   });
 
   it.skipIf(contracheques.length === 0).each(contracheques)("junta as rubricas de todas as páginas da amostra %s", async amostra => {
-    await using documento = new DocumentoAberto(new File([await readFile(`${AMOSTRAS}/${amostra}`)], amostra));
+    const arquivo = new File([await readFile(`${AMOSTRAS}/${amostra}`)], amostra);
+    await using documento = new DocumentoAberto(arquivo, nuncaImportado);
     const paginas = (await documento.comoPdf())?.paginas ?? 0;
     const extraido = await estencil().tentaExtrair(documento);
     const paginasDasRubricas = new Set(extraido?.fisico.rubricas.map(rubrica => rubrica.codigo?.pagina));

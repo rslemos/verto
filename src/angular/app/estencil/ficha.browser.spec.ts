@@ -80,7 +80,7 @@ class Hospedeiro {
 
 /** Um documento com o PDF dado, ou sem PDF. */
 function documentoFalso(pdf?: Pdf): Documento {
-  return { nome: ARQUIVO.name, comoBlob: () => ARQUIVO, comoPdf: async () => pdf };
+  return { nome: ARQUIVO.name, comoBlob: () => ARQUIVO, comoPdf: async () => pdf, jaImportado: async () => undefined };
 }
 
 const EXTRAIDO: DadosExtraidosFalso = { estencilId: "falso", confianca: 1, titulo: "Extrato de março" };
