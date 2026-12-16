@@ -46,6 +46,7 @@ class FormFalso {
   template: `
     <app-confirmation [documento]="documento()" [badge]="badge"
       [nome]="{ singular: 'pagamento do BNDES', plural: 'pagamentos do BNDES' }"
+      [acoes]="acoes" [(acao)]="acao"
       [podeConfirmar]="podeConfirmar" [lote]="lote()" [aviso]="aviso"
       (confirmed)="confirmou = true; aosProximos = $event.aosProximos" (stopped)="parou = true"
       (cancelled)="cancelou = true; todosOsDuplicados = $event.todosOsDuplicados">
@@ -62,6 +63,8 @@ class Hospedeiro {
   podeConfirmar: true | Impedimento = true;
   readonly lote = signal<PosicaoNoLote | undefined>(undefined);
   aviso: string | undefined = undefined;
+  readonly acoes = ["Importar", "Ofuscar"];
+  acao = "Importar";
   confirmou = false;
   cancelou = false;
   parou = false;
@@ -128,6 +131,16 @@ describe("Confirmation", () => {
 
     await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
     expect(tela.getByRole("img").query()).toBeNull();
+  });
+
+  it("mostra no menu do selo a ação escolhida, e avisa quando o usuário escolhe outra", async () => {
+    const { hospedeiro, tela } = monta();
+    await tela.getByRole("button", { name: "Pagamento: o que fazer com o arquivo" }).click();
+    await expect.element(page.getByRole("menuitemradio", { name: "Importar" })).toBeChecked();
+
+    await page.getByRole("menuitemradio", { name: "Ofuscar" }).click();
+
+    expect(hospedeiro.acao).toBe("Ofuscar");
   });
 
   it("diz quando o tipo do arquivo é desconhecido", async () => {

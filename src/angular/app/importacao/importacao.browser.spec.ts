@@ -241,6 +241,12 @@ async function importaAntes(tela: Locator, seletor: Locator, arquivo: File): Pro
   await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
 }
 
+/** Escolhe no menu do selo o que fazer com o arquivo. */
+async function escolhe(tela: Locator, acao: string): Promise<void> {
+  await tela.getByRole("button", { name: /: o que fazer com o arquivo$/ }).click();
+  await page.getByRole("menuitemradio", { name: acao }).click();
+}
+
 describe("Importacao", () => {
   it("grava o arquivo não reconhecido com a observação do usuário", async () => {
     const { tela, seletor } = monta();
@@ -612,5 +618,59 @@ describe("Importacao", () => {
 
     await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
     await expect.element(tela.getByText(/^Palavras preservadas com erro: \/\(abc\/: /)).toBeVisible();
+  });
+
+  it("ofusca o arquivo quando o usuário escolhe Ofuscar na confirmação, sem gravar nada", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, await emBranco());
+    await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
+    await escolhe(tela, "Ofuscar");
+    await expect.element(tela.getByText("Ofuscação")).toBeVisible();
+    await expect.element(tela.getByRole("textbox", { name: "Palavras preservadas" })).toBeVisible();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    expect(banco.confirmadas).toHaveLength(0);
+    expect(download.baixados).toHaveLength(1);
+  });
+
+  it("guarda o complemento editado quando o usuário vai a Ofuscar e volta a Importar", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, FATURA_JANEIRO);
+    await tela.getByRole("textbox", { name: "Nota" }).fill("da fatura");
+    await escolhe(tela, "Ofuscar");
+    await tela.getByRole("textbox", { name: "Palavras preservadas" }).fill("Saldo");
+    await escolhe(tela, "Importar");
+    await expect.element(tela.getByRole("textbox", { name: "Nota" })).toHaveValue("da fatura");
+    await escolhe(tela, "Ofuscar");
+
+    await expect.element(tela.getByRole("textbox", { name: "Palavras preservadas" })).toHaveValue("Saldo");
+  });
+
+  it("segue com os próximos arquivos do lote na ação que o usuário deixou", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, [await emBranco("janeiro.pdf"), await emBranco("fevereiro.pdf")]);
+    await escolhe(tela, "Ofuscar");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("fevereiro.pdf")).toBeVisible();
+    await expect.element(tela.getByText("Ofuscação")).toBeVisible();
+  });
+
+  it("deixa ofuscar o arquivo já importado", async () => {
+    const { tela, seletor } = monta();
+    const pdf = await emBranco();
+    await importaAntes(tela, seletor, pdf);
+
+    await userEvent.upload(seletor, new File([pdf], "copia.pdf", { type: "application/pdf" }));
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    await escolhe(tela, "Ofuscar");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    expect(download.baixados).toHaveLength(1);
   });
 });

@@ -37,6 +37,7 @@
   }
   @case ("confirmacao") {
     <app-confirmation [documento]="e.documento" [badge]="e.ficha.badge" [nome]="e.ficha.nome"
+      [acoes]="acoes" [acao]="e.lote.final.acao" (acaoChange)="escolhe(e, $event)"
       [podeConfirmar]="e.ficha.podeSalvar()" [lote]="posicaoNoLote()" [aviso]="e.aviso"
       (cancelled)="cancela(e, $event.todosOsDuplicados)" (stopped)="para()"
       (confirmed)="confirma(e, $event.aosProximos)">

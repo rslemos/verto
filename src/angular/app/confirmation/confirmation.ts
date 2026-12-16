@@ -2,11 +2,10 @@ import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
 import { linkedSignal } from "@angular/core";
+import { model } from "@angular/core";
 import { output } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatCheckbox } from "@angular/material/checkbox";
-import { MatChip } from "@angular/material/chips";
-import { MatChipSet } from "@angular/material/chips";
 import { MatMenu } from "@angular/material/menu";
 import { MatMenuItem } from "@angular/material/menu";
 import { MatMenuTrigger } from "@angular/material/menu";
@@ -24,7 +23,7 @@ export interface PosicaoNoLote {
 
 @Component({
   selector: "app-confirmation",
-  imports: [MatButton, MatCheckbox, MatChip, MatChipSet, MatMenu, MatMenuItem, MatMenuTrigger],
+  imports: [MatButton, MatCheckbox, MatMenu, MatMenuItem, MatMenuTrigger],
   template: `
     <header>
       <div class="metadata">
@@ -34,14 +33,26 @@ export interface PosicaoNoLote {
           <span>{{ tipo() || "tipo desconhecido" }}</span>
         </div>
       </div>
-      <mat-chip-set>
-        <mat-chip>
-          @if (icone(); as i) {
-            <img class="icone" [src]="i.icone" [alt]="i.alt"/>
-          }
-          {{ badge().texto }}
-        </mat-chip>
-      </mat-chip-set>
+      <!-- o selo diz o que vai acontecer com o arquivo; o menu dele troca isso, discreto (ofuscar é coisa de
+           desenvolvedor) -->
+      <button matButton="outlined" class="selo" type="button" [matMenuTriggerFor]="acoesDoArquivo"
+        [attr.aria-label]="badge().texto + ': o que fazer com o arquivo'">
+        @if (icone(); as i) {
+          <img matButtonIcon [src]="i.icone" [alt]="i.alt"/>
+        }
+        {{ badge().texto }}
+        <svg matButtonIcon iconPositionEnd viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+      </button>
+      <mat-menu #acoesDoArquivo xPosition="before">
+        @for (a of acoes(); track a) {
+          <button mat-menu-item role="menuitemradio" type="button" [attr.aria-checked]="a === acao()"
+            (click)="acao.set(a)">
+            <svg matMenuItemIcon class="marca" [class.marcada]="a === acao()" viewBox="0 0 24 24"
+              aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+            {{ a }}
+          </button>
+        }
+      </mat-menu>
     </header>
 
     <main>
@@ -150,10 +161,45 @@ export interface PosicaoNoLote {
       min-width: 0;
     }
 
-    .icone {
+    // o selo continua com cara de chip, como era antes de ganhar o menu: neutro, baixo, de cantos pequenos
+    .selo {
+      height: 32px;
+      padding: 0 8px 0 12px;
+      gap: 8px;
+      --mat-button-outlined-container-shape: var(--mat-sys-corner-small);
+      --mat-button-outlined-outline-color: var(--color-border);
+      --mat-button-outlined-label-text-color: var(--mat-sys-on-surface-variant);
+      --mat-button-outlined-label-text-font: var(--mat-sys-label-large-font);
+      --mat-button-outlined-label-text-tracking: 0;
+    }
+
+    // o ícone do estêncil vem colorido: sem a cor do texto
+    .selo img {
+      width: auto;
       height: 18px;
-      margin-right: 8px;
-      vertical-align: middle;
+      margin: 0;
+    }
+
+    .selo svg {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      fill: currentColor;
+    }
+
+    .marca {
+      width: 18px;
+      height: 18px;
+      margin-right: 12px;
+      flex-shrink: 0;
+      visibility: hidden;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+    }
+
+    .marca.marcada {
+      visibility: visible;
     }
 
     footer {
@@ -215,6 +261,10 @@ export class Confirmation {
   readonly documento = input.required<Documento>();
   readonly badge = input.required<Badge>();
   readonly nome = input.required<Nome>();
+  /** O que o usuário pode fazer com o arquivo, como "Importar" e "Ofuscar". */
+  readonly acoes = input.required<readonly string[]>();
+  /** A ação escolhida no menu do selo. */
+  readonly acao = model.required<string>();
   /** Só num lote: o arquivo sozinho não tem posição. */
   readonly lote = input<PosicaoNoLote>();
   /** `true`, ou o impedimento: o Confirmar fica desligado, e a mensagem aparece ao lado. */

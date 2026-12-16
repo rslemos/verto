@@ -25,13 +25,14 @@ import { EstencilZero } from "../estencil/zero/zero";
 
 /**
  * Os arquivos recebidos juntos. Todos passam pelo mesmo pipeline, um por vez, na ordem em que chegaram, e depois
- * pelo mesmo final.
+ * pelo final escolhido.
  */
 interface Lote {
   readonly pipeline: Pipeline;
-  readonly final: Final;
-  /** A sessão do final, que dura o lote, como as dos estênceis no pipeline. */
-  readonly sessaoDoFinal: Sessao;
+  /** O final escolhido pelo usuário: vale para o arquivo da tela e para os seguintes. */
+  final: Final;
+  /** A sessão de cada final, que dura o lote, como as dos estênceis no pipeline. */
+  readonly sessoes: ReadonlyMap<Final, Sessao>;
   readonly arquivos: readonly File[];
   /** Os estênceis no automático: os arquivos deles são salvos sem tela. */
   readonly automaticos: Set<string>;
@@ -75,6 +76,11 @@ interface Confirmacao {
   /** A posição do arquivo da confirmação no lote. */
   readonly posicao: number;
   readonly documento: DocumentoAberto;
+  /** A ficha que saiu do pipeline; `undefined` se nenhum estêncil reconheceu o arquivo. */
+  readonly melhor: Ficha | undefined;
+  /** A ficha de cada final já escolhido para o arquivo: na volta a um final, o complemento editado continua lá. */
+  readonly fichas: Map<Final, Ficha>;
+  /** A ficha do final do lote. */
   readonly ficha: Ficha;
   /** Por que o automático parou neste arquivo, quando o estêncil aceitou salvar, mas o salvar falhou. */
   readonly aviso?: string;
@@ -162,6 +168,9 @@ export class Importacao {
   private readonly estenceis = inject(ESTENCEIS);
   private readonly zero = new EstencilZero();
   private readonly ofuscadora = new EstencilOfuscadora();
+  /** Os finais do menu do selo da confirmação, na ordem do menu. */
+  private readonly finais: readonly Final[] = [this.zero, this.ofuscadora];
+  protected readonly acoes = this.finais.map(({ acao }) => acao);
   private readonly db = inject(Database);
   /** O nome de cada estêncil pelo id: a mensagem do arquivo já importado diz como foi importado. */
   private readonly nomes = new Map(
@@ -181,15 +190,13 @@ export class Importacao {
   private ocupada: Estado | undefined;
 
   protected async recebe(arquivos: readonly File[]): Promise<void> {
-    // um pipeline novo a cada lote: as sessões dos estênceis começam do zero.
-    // A ofuscadora ainda não usa o melhor: nenhum estêncil precisa ler o arquivo.
-    const pipeline = new Pipeline(this.ofuscando() ? [] : this.estenceis);
-    const final: Final = this.ofuscando() ? this.ofuscadora : this.zero;
-    this.ofuscando.set(false);
+    // um pipeline e sessões novos a cada lote: as sessões dos estênceis e dos finais começam do zero
     const lote: Lote = {
-      pipeline, final, sessaoDoFinal: new Sessao(final), arquivos, automaticos: new Set<string>(),
-      pulaDuplicados: false, parado: false, passagens: [],
+      pipeline: new Pipeline(this.estenceis), final: this.ofuscando() ? this.ofuscadora : this.zero,
+      sessoes: new Map(this.finais.map(final => [final, new Sessao(final)])), arquivos,
+      automaticos: new Set<string>(), pulaDuplicados: false, parado: false, passagens: [],
     };
+    this.ofuscando.set(false);
     await this.abre(lote, 0);
   }
 
@@ -213,6 +220,23 @@ export class Importacao {
       lote.passagens.push({ nome: documento.nome, destino: destinoDoPulado(ficha) });
       await this.abre(lote, posicao + 1);
     });
+  }
+
+  /**
+   * Troca o final do lote pelo da ação do menu do selo. O arquivo da tela passa à ficha desse final, aberta
+   * na primeira vez, e os arquivos seguintes vão para esse final.
+   */
+  protected async escolhe(confirmacao: Confirmacao, acao: string | undefined): Promise<void> {
+    const final = this.finais.find(final => final.acao === acao);
+    if (!final || final === confirmacao.lote.final) return;
+    confirmacao.lote.final = final;
+    const { documento, melhor, fichas } = confirmacao;
+    const ficha = fichas.get(final) ?? await finaliza(confirmacao.lote, documento, melhor);
+    fichas.set(final, ficha);
+    // o usuário pode ter saído da tela enquanto a ficha abria
+    if (this.estado() !== confirmacao) return;
+    const { lote, posicao } = confirmacao;
+    this.estado.set({ etapa: "confirmacao", lote, posicao, documento, melhor, fichas, ficha });
   }
 
   /** Os arquivos já gravados ficam. O arquivo da tela e os seguintes ficam de fora. */
@@ -287,9 +311,11 @@ export class Importacao {
       lote.passagens.push({ nome: arquivo.name, destino });
       return this.abre(lote, posicao + 1);
     };
+    let melhor: Ficha | undefined;
     let ficha: Ficha;
     try {
-      ficha = await lote.final.finaliza(documento, await lote.pipeline.extrai(documento), lote.sessaoDoFinal);
+      melhor = await lote.pipeline.extrai(documento);
+      ficha = await finaliza(lote, documento, melhor);
     } catch {
       // o tratamento do erro de leitura fica para a #22: por ora, o arquivo só fica de fora
       return passa({ tipo: "naoLido" });
@@ -315,7 +341,10 @@ export class Importacao {
     }
     // outro impedimento, ou erro ao salvar: o usuário decide na tela, e os próximos do estêncil voltam a ter tela
     if (automatico && !duplicado) lote.automaticos.delete(ficha.estencilId);
-    await this.troca({ etapa: "confirmacao", lote, posicao, documento, ficha, ...(aviso !== undefined && { aviso }) });
+    await this.troca({
+      etapa: "confirmacao", lote, posicao, documento, melhor, fichas: new Map([[lote.final, ficha]]), ficha,
+      ...(aviso !== undefined && { aviso }),
+    });
   }
 
   /**
@@ -335,6 +364,13 @@ export class Importacao {
     this.estado.set(novo);
     if (anterior.etapa === "confirmacao") await anterior.documento[Symbol.asyncDispose]();
   }
+}
+
+/** A ficha do documento no final do lote, aberta na sessão do final. */
+function finaliza(lote: Lote, documento: DocumentoAberto, melhor: Ficha | undefined): Promise<Ficha> {
+  const sessao = lote.sessoes.get(lote.final);
+  if (!sessao) throw new Error(`o lote não tem a sessão do final ${lote.final.id}`);
+  return lote.final.finaliza(documento, melhor, sessao);
 }
 
 /** Salva a ficha. Devolve `undefined` se salvou; senão, a mensagem do erro, para o usuário. */
