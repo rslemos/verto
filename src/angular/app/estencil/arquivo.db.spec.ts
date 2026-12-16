@@ -51,15 +51,21 @@ describe("procuraImportado", () => {
     await db.transaction(tx => gravaArquivo(tx, documentoDeTeste("abc", "extrato.pdf"), "pagamento-bndes"));
     const [gravado] = await consulta("SELECT criado_em FROM arquivo");
 
-    expect(await procuraImportado(db, new Blob(["abc"]))).toEqual({
+    expect(await procuraImportado(db, new Blob(["abc"]), new Map([["pagamento-bndes", "pagamento do BNDES"]]))).toEqual({
       quando: gravado?.["criado_em"],
-      estencilId: "pagamento-bndes",
+      estencil: "pagamento do BNDES",
     });
+  });
+
+  it("diz o id do estêncil que não existe mais", async () => {
+    await db.transaction(tx => gravaArquivo(tx, documentoDeTeste("abc", "extrato.pdf"), "aposentado"));
+
+    expect(await procuraImportado(db, new Blob(["abc"]), new Map())).toMatchObject({ estencil: "aposentado" });
   });
 
   it("não acha o conteúdo nunca gravado", async () => {
     await db.transaction(tx => gravaArquivo(tx, documentoDeTeste("abc", "extrato.pdf"), "zero"));
 
-    expect(await procuraImportado(db, new Blob(["abd"]))).toBeUndefined();
+    expect(await procuraImportado(db, new Blob(["abd"]), new Map())).toBeUndefined();
   });
 });

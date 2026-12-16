@@ -62,7 +62,7 @@ describe("DocumentoAberto", () => {
   });
 
   it("diz se o arquivo já foi importado, com a resposta da consulta", async () => {
-    const importado: Importado = { quando: new Date("2026-03-20T10:00:00Z"), estencilId: "pagamento-bndes" };
+    const importado: Importado = { quando: new Date("2026-03-20T10:00:00Z"), estencil: "pagamento do BNDES" };
     await using documento = new DocumentoAberto(arquivo("conteúdo"), async () => importado);
     expect(await documento.jaImportado()).toBe(importado);
   });

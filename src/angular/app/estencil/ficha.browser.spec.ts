@@ -15,8 +15,8 @@ import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 import type { Formulario } from "./estencil";
 import type { Impedimento } from "./estencil";
-import { abreFicha } from "./ficha";
 import type { Ficha } from "./ficha";
+import { Sessao } from "./ficha";
 
 interface DadosExtraidosFalso extends DadosExtraidos {
   readonly estencilId: "falso";
@@ -45,11 +45,15 @@ class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
 class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly id = "falso";
   readonly badge = { texto: "Falso" };
+  readonly nome = { singular: "falso", plural: "falsos" };
   readonly salvos: { documento: Documento; extraido: DadosExtraidosFalso; complemento: ComplementoFalso }[] = [];
   readonly podeSalvar?: (extraido: DadosExtraidosFalso, complemento: ComplementoFalso) => true | Impedimento;
 
-  /** Com `exigeNota`, só salva com a nota preenchida. O impedimento cita o título do extraído. */
-  constructor(exigeNota = false) {
+  /**
+   * Com `exigeNota`, só salva com a nota preenchida. O impedimento cita o título do extraído.
+   * O form só chega depois da `chegadaDoForm`.
+   */
+  constructor(exigeNota = false, private readonly chegadaDoForm = Promise.resolve()) {
     if (exigeNota)
       this.podeSalvar = ({ titulo }, { nota }) =>
         nota.trim() !== "" || { motivo: "invalido", mensagem: `${titulo}: falta a nota` };
@@ -65,6 +69,7 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   }
 
   async formulario() {
+    await this.chegadaDoForm;
     return FormFalso;
   }
 
@@ -75,10 +80,10 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
 
 @Component({
   imports: [ApresentaFicha],
-  template: `<ng-container [appFicha]="ficha"/>`,
+  template: `<ng-container [appFicha]="ficha()"/>`,
 })
 class Hospedeiro {
-  ficha!: Ficha;
+  readonly ficha = input.required<Ficha>();
 }
 
 /** Um documento com o PDF dado, ou sem PDF. */
@@ -89,17 +94,28 @@ function documentoFalso(pdf?: Pdf): Documento {
 const EXTRAIDO: DadosExtraidosFalso = { estencilId: "falso", confianca: 1, titulo: "Extrato de março" };
 const ARQUIVO = new File(["%PDF-1.7"], "extrato.pdf", { type: "application/pdf" });
 
+/** Apresenta a ficha num hospedeiro. O `troca` põe outra ficha no lugar dela. */
+function apresenta(ficha: Ficha) {
+  const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentRef.setInput("ficha", ficha);
+  fixture.detectChanges();
+  const troca = (outra: Ficha) => {
+    fixture.componentRef.setInput("ficha", outra);
+    fixture.detectChanges();
+  };
+  return { tela: page.elementLocator(fixture.nativeElement), troca };
+}
+
 function monta(pdf?: Pdf, exigeNota = false) {
   const estencil = new EstencilFalso(exigeNota);
   const documento = documentoFalso(pdf);
-  const ficha = abreFicha(estencil, EXTRAIDO, documento);
-  const fixture = TestBed.createComponent(Hospedeiro);
-  fixture.componentInstance.ficha = ficha;
-  fixture.detectChanges();
-  return { documento, estencil, ficha, tela: page.elementLocator(fixture.nativeElement) };
+  const ficha = new Sessao(estencil).abreFicha(EXTRAIDO, documento);
+  return { documento, estencil, ficha, ...apresenta(ficha) };
 }
 
-describe("abreFicha", () => {
+const ABRIL: DadosExtraidosFalso = { ...EXTRAIDO, titulo: "Extrato de abril" };
+
+describe("Sessao", () => {
   it("traz o badge do estêncil", () => {
     const { ficha } = monta();
 
@@ -139,6 +155,30 @@ describe("abreFicha", () => {
     expect(estencil.salvos).toEqual([{ documento, extraido: EXTRAIDO, complemento: { nota: "a conferir" } }]);
   });
 
+  it("abre a próxima ficha do estêncil com o último complemento salvo", async () => {
+    const sessao = new Sessao(new EstencilFalso());
+    const primeira = sessao.abreFicha(EXTRAIDO, documentoFalso());
+    const { tela, troca } = apresenta(primeira);
+    await tela.getByRole("textbox", { name: "Nota" }).fill("conferida");
+    await primeira.salva();
+
+    troca(sessao.abreFicha(ABRIL, documentoFalso()));
+
+    await expect.element(tela.getByRole("heading", { name: "Extrato de abril" })).toBeVisible();
+    await expect.element(tela.getByRole("textbox", { name: "Nota" })).toHaveValue("conferida");
+  });
+
+  it("abre a próxima ficha com o complemento inicial quando o usuário não salva a anterior", async () => {
+    const sessao = new Sessao(new EstencilFalso());
+    const { tela, troca } = apresenta(sessao.abreFicha(EXTRAIDO, documentoFalso()));
+    await tela.getByRole("textbox", { name: "Nota" }).fill("conferida");
+
+    troca(sessao.abreFicha(ABRIL, documentoFalso()));
+
+    await expect.element(tela.getByRole("heading", { name: "Extrato de abril" })).toBeVisible();
+    await expect.element(tela.getByRole("textbox", { name: "Nota" })).toHaveValue("a conferir");
+  });
+
   it("pode salvar quando o estêncil não barra o salvar", async () => {
     const { ficha, tela } = monta();
 
@@ -166,5 +206,31 @@ describe("abreFicha", () => {
     const { tela } = monta();
 
     await expect.element(tela.getByText("sem PDF")).toBeVisible();
+  });
+});
+
+describe("ApresentaFicha", () => {
+  it("descarta o form da ficha anterior quando ele chega depois da ficha nova", async () => {
+    let soltaForm = () => {};
+    const chegadaDoForm = new Promise<void>(resolve => (soltaForm = resolve));
+    const extraido = { ...EXTRAIDO, titulo: "Extrato de fevereiro" };
+    const anterior = new Sessao(new EstencilFalso(false, chegadaDoForm)).abreFicha(extraido, documentoFalso());
+    let apresentacaoAnterior: Promise<void> | undefined;
+    const fixture = TestBed.createComponent(Hospedeiro);
+    fixture.componentRef.setInput("ficha", {
+      ...anterior,
+      apresenta: (lugar, descarte) => (apresentacaoAnterior = anterior.apresenta(lugar, descarte)),
+    } satisfies Ficha);
+    fixture.detectChanges();
+    const tela = page.elementLocator(fixture.nativeElement);
+
+    fixture.componentRef.setInput("ficha", new Sessao(new EstencilFalso()).abreFicha(EXTRAIDO, documentoFalso()));
+    fixture.detectChanges();
+    await expect.element(tela.getByRole("heading", { name: "Extrato de março" })).toBeVisible();
+    soltaForm();
+    await apresentacaoAnterior;
+    await fixture.whenStable();
+
+    expect(tela.getByRole("heading").elements().map(titulo => titulo.textContent)).toEqual(["Extrato de março"]);
   });
 });

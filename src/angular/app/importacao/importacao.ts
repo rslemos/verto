@@ -1,7 +1,15 @@
 import { Component } from "@angular/core";
+import { computed } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
+import { MatButton } from "@angular/material/button";
+import { MatCard } from "@angular/material/card";
+import { MatCardActions } from "@angular/material/card";
+import { MatCardContent } from "@angular/material/card";
+import { MatCardHeader } from "@angular/material/card";
+import { MatCardTitle } from "@angular/material/card";
 import { Confirmation } from "../confirmation/confirmation";
+import type { PosicaoNoLote } from "../confirmation/confirmation";
 import { Database } from "../database";
 import { DropZone } from "../drop-zone/drop-zone";
 import { ApresentaFicha } from "../estencil/apresenta-ficha";
@@ -13,60 +21,325 @@ import { EstencilOfuscadora } from "../estencil/ofuscadora/ofuscadora";
 import { Pipeline } from "../estencil/pipeline";
 import { EstencilZero } from "../estencil/zero/zero";
 
+/** Os arquivos recebidos juntos. Todos passam pelo mesmo pipeline, um por vez, na ordem em que chegaram. */
+interface Lote {
+  readonly pipeline: Pipeline;
+  readonly arquivos: readonly File[];
+  /** Os estênceis no automático: os arquivos deles são salvos sem tela. */
+  readonly automaticos: Set<string>;
+  /** O usuário pediu pular todos os arquivos já importados: eles são pulados sem tela. */
+  pulaDuplicados: boolean;
+  /** O usuário parou o lote enquanto o automático salvava: o lote termina depois do arquivo que estava salvando. */
+  parado: boolean;
+  /** O destino de cada arquivo que já passou, na ordem do lote. */
+  readonly passagens: Passagem[];
+}
+
+/** O que aconteceu com um arquivo do lote. */
+interface Passagem {
+  readonly nome: string;
+  readonly destino:
+    | { readonly tipo: "salvo" }
+    | { readonly tipo: "duplicado"; readonly mensagem: string }
+    | { readonly tipo: "pulado" }
+    | { readonly tipo: "naoLido" };
+}
+
+/** O fim do lote de mais de um arquivo. */
+interface Resumo {
+  /** Como o final do lote chama o arquivo salvo: "importado", por exemplo. */
+  readonly salvo: string;
+  readonly passagens: readonly Passagem[];
+  /** Os arquivos que ficaram sem passar, quando o usuário parou o lote. */
+  readonly interrompidos: readonly string[];
+}
+
 type Estado =
-  | { readonly etapa: "drop" }
-  | { readonly etapa: "confirmacao"; readonly documento: DocumentoAberto; readonly ficha: Ficha };
+  /** O resumo do lote anterior fica por cima da área de soltar, até o usuário fechá-lo ou soltar outro lote. */
+  | { readonly etapa: "drop"; readonly resumo?: Resumo }
+  /** O automático salva, sem tela, o arquivo da posição dada no lote. */
+  | { readonly etapa: "importando"; readonly lote: Lote; readonly posicao: number }
+  | Confirmacao;
+
+interface Confirmacao {
+  readonly etapa: "confirmacao";
+  readonly lote: Lote;
+  /** A posição do arquivo da confirmação no lote. */
+  readonly posicao: number;
+  readonly documento: DocumentoAberto;
+  readonly ficha: Ficha;
+  /** Por que o automático parou neste arquivo, quando o estêncil aceitou salvar, mas o salvar falhou. */
+  readonly aviso?: string;
+}
 
 @Component({
-  imports: [Confirmation, DropZone, ApresentaFicha],
+  imports: [
+    ApresentaFicha, Confirmation, DropZone, MatButton, MatCard, MatCardActions, MatCardContent, MatCardHeader,
+    MatCardTitle,
+  ],
   selector: "app-importacao",
   templateUrl: "./importacao.html",
+  styles: [`
+    .importando {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      font: var(--mat-sys-title-medium);
+      color: var(--color-text-secondary);
+    }
+
+    // por cima da área de soltar, no meio da tela
+    .resumo {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(640px, 80vw);
+      max-height: 80vh;
+      box-shadow: var(--mat-sys-level3);
+    }
+
+    // a lista longa rola dentro do card: o título e o OK ficam à vista
+    mat-card-content {
+      overflow-y: auto;
+    }
+
+    .contagens {
+      margin-top: 0;
+      font: var(--mat-sys-body-large);
+    }
+
+    ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font: var(--mat-sys-body-medium);
+    }
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 4px 0;
+    }
+
+    .destino {
+      color: var(--color-text-secondary);
+      text-align: right;
+      white-space: pre-line;
+    }
+
+    .interrompido {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0;
+      color: var(--mat-sys-error);
+      font: var(--mat-sys-label-large);
+    }
+
+    .interrompido::before,
+    .interrompido::after {
+      content: "";
+      flex: 1;
+      border-top: 1px solid currentColor;
+    }
+  `],
 })
 export class Importacao {
-  private readonly normal = new Pipeline(inject(ESTENCEIS), new EstencilZero());
-  // a ofuscadora ainda não usa o vencedor: nenhum estêncil precisa ler o arquivo
-  private readonly ofuscar = new Pipeline([], new EstencilOfuscadora());
+  private readonly estenceis = inject(ESTENCEIS);
+  private readonly zero = new EstencilZero();
+  private readonly ofuscadora = new EstencilOfuscadora();
   private readonly db = inject(Database);
+  /** O nome de cada estêncil pelo id: a mensagem do arquivo já importado diz como foi importado. */
+  private readonly nomes = new Map(
+    [...this.estenceis, this.zero, this.ofuscadora].map(({ id, nome }) => [id, nome.singular]),
+  );
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
-  /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
-  protected readonly ofuscando = signal(false);
-  private salvando = false;
-
-  protected async recebe(file: File): Promise<void> {
-    // a importação abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
-    const documento = new DocumentoAberto(file, conteudo => procuraImportado(this.db, conteudo));
-    const pipeline = this.ofuscando() ? this.ofuscar : this.normal;
-    this.ofuscando.set(false);
-    try {
-      const ficha = await pipeline.extrai(documento);
-      this.estado.set({ etapa: "confirmacao", documento, ficha });
-    } catch (erro) {
-      await documento[Symbol.asyncDispose]();
-      throw erro;
-    }
-  }
-
-  protected async confirma(ficha: Ficha): Promise<void> {
-    // impede gravação dupla por clique repetido em Confirmar
-    if (this.salvando) return;
-    this.salvando = true;
-    try {
-      await ficha.salva();
-      await this.volta();
-    } finally {
-      this.salvando = false;
-    }
-  }
-
-  protected async cancela(): Promise<void> {
-    await this.volta();
-  }
-
-  /** Volta à área de soltar. O documento da confirmação, se houver, é fechado. */
-  private async volta(): Promise<void> {
+  /** A posição do arquivo da confirmação no lote. O lote de um arquivo só não tem posição. */
+  protected readonly posicaoNoLote = computed((): PosicaoNoLote | undefined => {
     const estado = this.estado();
-    this.estado.set({ etapa: "drop" });
-    if (estado.etapa !== "drop") await estado.documento[Symbol.asyncDispose]();
+    if (estado.etapa !== "confirmacao" || estado.lote.arquivos.length === 1) return undefined;
+    return { numero: estado.posicao + 1, total: estado.lote.arquivos.length };
+  });
+  /** Armado por Alt+clique na área de soltar; vale para um lote só. */
+  protected readonly ofuscando = signal(false);
+  /** A tela em que um clique já está trabalhando. */
+  private ocupada: Estado | undefined;
+
+  protected async recebe(arquivos: readonly File[]): Promise<void> {
+    // um pipeline novo a cada lote: as sessões dos estênceis começam do zero.
+    // A ofuscadora ainda não usa o vencedor: nenhum estêncil precisa ler o arquivo.
+    const pipeline = this.ofuscando() ? new Pipeline([], this.ofuscadora) : new Pipeline(this.estenceis, this.zero);
+    this.ofuscando.set(false);
+    const lote: Lote = {
+      pipeline, arquivos, automaticos: new Set<string>(), pulaDuplicados: false, parado: false, passagens: [],
+    };
+    await this.abre(lote, 0);
   }
+
+  /** Com `aosProximos`, o estêncil do arquivo entra no automático. */
+  protected async confirma({ lote, posicao, documento, ficha }: Confirmacao, aosProximos: boolean): Promise<void> {
+    await this.semRepetir(async () => {
+      if (aosProximos) lote.automaticos.add(ficha.estencilId);
+      await ficha.salva();
+      lote.passagens.push({ nome: documento.nome, destino: { tipo: "salvo" } });
+      await this.abre(lote, posicao + 1);
+    });
+  }
+
+  /** Com `todosOsDuplicados`, os próximos arquivos já importados são pulados sem tela. */
+  protected async cancela(
+    { lote, posicao, documento, ficha }: Confirmacao,
+    todosOsDuplicados: boolean,
+  ): Promise<void> {
+    await this.semRepetir(async () => {
+      if (todosOsDuplicados) lote.pulaDuplicados = true;
+      lote.passagens.push({ nome: documento.nome, destino: destinoDoPulado(ficha) });
+      await this.abre(lote, posicao + 1);
+    });
+  }
+
+  /** Os arquivos já gravados ficam. O arquivo da tela e os seguintes ficam de fora. */
+  protected async para(): Promise<void> {
+    const estado = this.estado();
+    // o automático termina o arquivo que está salvando, e então encerra o lote
+    if (estado.etapa === "importando") estado.lote.parado = true;
+    if (estado.etapa === "confirmacao") await this.semRepetir(() => this.encerra(estado.lote, estado.posicao));
+  }
+
+  /** As contagens do resumo, como em "12 importados · 1 já importado · 2 pulados". */
+  protected readonly contagens = computed(() => {
+    const estado = this.estado();
+    if (estado.etapa !== "drop" || !estado.resumo) return "";
+    const { salvo, passagens } = estado.resumo;
+    const conta = (tipo: Passagem["destino"]["tipo"], palavra: string) => {
+      const n = passagens.filter(({ destino }) => destino.tipo === tipo).length;
+      return n === 0 ? [] : [`${n} ${n === 1 ? palavra : `${palavra}s`}`];
+    };
+    return [
+      ...conta("salvo", salvo), ...conta("duplicado", "já importado"), ...conta("pulado", "pulado"),
+      ...conta("naoLido", "não lido"),
+    ].join(" · ");
+  });
+
+  /**
+   * O destino do arquivo, como aparece no resumo: com maiúscula, como a mensagem do duplicado, que diz quando ele foi
+   * importado.
+   */
+  protected destino({ destino }: Passagem, { salvo }: Resumo): string {
+    switch (destino.tipo) {
+      case "salvo": return salvo.charAt(0).toUpperCase() + salvo.slice(1);
+      case "duplicado": return destino.mensagem;
+      case "pulado": return "Pulado";
+      case "naoLido": return "Não lido";
+    }
+  }
+
+  protected fechaResumo(): void {
+    this.estado.set({ etapa: "drop" });
+  }
+
+  /**
+   * Impede que um clique repetido na mesma tela grave o arquivo duas vezes, ou pule um arquivo do lote.
+   * A tela do próximo arquivo já aceita cliques, mesmo com o documento anterior ainda fechando.
+   */
+  private async semRepetir(trabalho: () => Promise<void>): Promise<void> {
+    const tela = this.estado();
+    if (this.ocupada === tela) return;
+    this.ocupada = tela;
+    try {
+      await trabalho();
+    } finally {
+      if (this.ocupada === tela) this.ocupada = undefined;
+    }
+  }
+
+  /**
+   * Põe na confirmação o arquivo da posição dada no lote. Depois do último arquivo, encerra o lote.
+   * O arquivo de um estêncil no automático é salvo sem tela. Outro impedimento, ou erro ao salvar, tira o estêncil
+   * do automático: a tela do arquivo abre, com a mensagem. O arquivo já importado só é pulado sem tela quando o
+   * usuário pede pular todos os duplicados.
+   */
+  private async abre(lote: Lote, posicao: number): Promise<void> {
+    const arquivo = lote.arquivos[posicao];
+    // o usuário pode parar o lote enquanto o automático salva
+    if (!arquivo || lote.parado) return this.encerra(lote, posicao);
+    // a importação abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
+    const documento = new DocumentoAberto(arquivo, conteudo => procuraImportado(this.db, conteudo, this.nomes));
+    const passa = async (destino: Passagem["destino"]) => {
+      await documento[Symbol.asyncDispose]();
+      lote.passagens.push({ nome: arquivo.name, destino });
+      return this.abre(lote, posicao + 1);
+    };
+    let ficha: Ficha;
+    try {
+      ficha = await lote.pipeline.extrai(documento);
+    } catch {
+      // o tratamento do erro de leitura fica para a #22: por ora, o arquivo só fica de fora
+      return passa({ tipo: "naoLido" });
+    }
+    if (lote.parado) {
+      await documento[Symbol.asyncDispose]();
+      return this.encerra(lote, posicao);
+    }
+    const pode = ficha.podeSalvar();
+    // o duplicado é como um estêncil à parte: o automático do estêncil não o cobre
+    const duplicado = pode !== true && pode.motivo === "duplicado";
+    if (duplicado && lote.pulaDuplicados) return passa(destinoDoPulado(ficha));
+    const automatico = lote.automaticos.has(ficha.estencilId);
+    let aviso: string | undefined;
+    if (automatico && pode === true) {
+      await this.troca({ etapa: "importando", lote, posicao });
+      aviso = await salvaOuAvisa(ficha);
+      if (aviso === undefined) return passa({ tipo: "salvo" });
+      if (lote.parado) {
+        await documento[Symbol.asyncDispose]();
+        return this.encerra(lote, posicao);
+      }
+    }
+    // outro impedimento, ou erro ao salvar: o usuário decide na tela, e os próximos do estêncil voltam a ter tela
+    if (automatico && !duplicado) lote.automaticos.delete(ficha.estencilId);
+    await this.troca({ etapa: "confirmacao", lote, posicao, documento, ficha, ...(aviso !== undefined && { aviso }) });
+  }
+
+  /**
+   * Encerra o lote. Os arquivos a partir da posição dada ficam de fora: há algum quando o usuário parou o lote.
+   * O lote de um arquivo só volta direto à área de soltar, sem resumo.
+   */
+  private async encerra(lote: Lote, posicao: number): Promise<void> {
+    if (lote.arquivos.length === 1) return this.troca({ etapa: "drop" });
+    const interrompidos = lote.arquivos.slice(posicao).map(arquivo => arquivo.name);
+    const resumo = { salvo: lote.pipeline.final.salvo, passagens: lote.passagens, interrompidos };
+    await this.troca({ etapa: "drop", resumo });
+  }
+
+  /** Passa ao estado novo. O documento da confirmação anterior, se houver, é fechado: o automático fecha o seu. */
+  private async troca(novo: Estado): Promise<void> {
+    const anterior = this.estado();
+    this.estado.set(novo);
+    if (anterior.etapa === "confirmacao") await anterior.documento[Symbol.asyncDispose]();
+  }
+}
+
+/** Salva a ficha. Devolve `undefined` se salvou; senão, a mensagem do erro, para o usuário. */
+async function salvaOuAvisa(ficha: Ficha): Promise<string | undefined> {
+  try {
+    await ficha.salva();
+    return undefined;
+  } catch (erro) {
+    return `Erro ao salvar: ${erro instanceof Error ? erro.message : String(erro)}`;
+  }
+}
+
+/** O arquivo já importado vai ao resumo com a mensagem que diz quando foi importado; o outro, como pulado. */
+function destinoDoPulado(ficha: Ficha): Passagem["destino"] {
+  const pode = ficha.podeSalvar();
+  if (pode !== true && pode.motivo === "duplicado") return { tipo: "duplicado", mensagem: pode.mensagem };
+  return { tipo: "pulado" };
 }

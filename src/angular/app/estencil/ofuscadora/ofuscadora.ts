@@ -8,8 +8,8 @@ import type { Documento } from "../documento";
 import type { DadosExtraidos } from "../estencil";
 import type { Final } from "../estencil";
 import type { Impedimento } from "../estencil";
-import { abreFicha } from "../ficha";
 import type { Ficha } from "../ficha";
+import type { Sessao } from "../ficha";
 
 /** A ofuscadora não extrai nada: ela só reescreve o arquivo. */
 export interface DadosExtraidosOfuscadora extends DadosExtraidos {
@@ -25,14 +25,20 @@ export interface ComplementoOfuscadora {
 export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, ComplementoOfuscadora> {
   readonly id = "ofuscadora" as const;
   readonly badge = { icone: "ofuscacao.svg", alt: "Máscara", texto: "Ofuscação" };
+  readonly nome = { singular: "arquivo a ofuscar", plural: "arquivos a ofuscar" };
+  readonly salvo = "ofuscado";
   private readonly falsos = inject(Falsos);
   private readonly download = inject(Download);
   /** A última whitelist confirmada. */
   private readonly preservadas = guardado("verto.preservadas");
 
   // fica com todo arquivo: a ofuscadora ainda não usa o vencedor
-  async finaliza(documento: Documento, _vencedor: Ficha | undefined): Promise<Ficha> {
-    return abreFicha(this, { estencilId: "ofuscadora", confianca: 0 }, documento);
+  async finaliza(
+    documento: Documento,
+    _vencedor: Ficha | undefined,
+    sessao: Sessao<DadosExtraidosOfuscadora, ComplementoOfuscadora>,
+  ): Promise<Ficha> {
+    return sessao.abreFicha({ estencilId: "ofuscadora", confianca: 0 }, documento);
   }
 
   complementoInicial(): ComplementoOfuscadora {

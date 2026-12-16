@@ -9,14 +9,15 @@ import type { Badge } from "./estencil";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 import type { Final } from "./estencil";
-import { abreFicha } from "./ficha";
 import type { Ficha } from "./ficha";
+import type { Sessao } from "./ficha";
 import { Pipeline } from "./pipeline";
 import { EstencilZero } from "./zero/zero";
 
 /** Reconhece qualquer arquivo com a confiança dada, ou nenhum, sem olhar o documento. */
 class EstencilFalso implements Estencil {
   readonly badge: Badge;
+  readonly nome = { singular: "falso", plural: "falsos" };
 
   constructor(readonly id: string, private readonly confianca?: number) {
     this.badge = { texto: id };
@@ -45,14 +46,16 @@ class EstencilFalso implements Estencil {
 class FinalFalso implements Final {
   readonly id = "final";
   readonly badge = { texto: "final" };
+  readonly nome = { singular: "final", plural: "finais" };
+  readonly salvo = "finalizado";
   readonly vencedores: (string | undefined)[] = [];
 
   constructor(private readonly sempre = false) {}
 
-  async finaliza(documento: Documento, vencedor: Ficha | undefined): Promise<Ficha> {
+  async finaliza(documento: Documento, vencedor: Ficha | undefined, sessao: Sessao): Promise<Ficha> {
     this.vencedores.push(vencedor?.badge.texto);
     if (vencedor && !this.sempre) return vencedor;
-    return abreFicha(this, { estencilId: this.id, confianca: 0 }, documento);
+    return sessao.abreFicha({ estencilId: this.id, confianca: 0 }, documento);
   }
 
   complementoInicial(): object {

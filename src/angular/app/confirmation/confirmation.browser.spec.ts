@@ -1,5 +1,6 @@
 import { Component } from "@angular/core";
 import { input } from "@angular/core";
+import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { describe } from "vitest";
 import { expect } from "vitest";
@@ -13,6 +14,7 @@ import type { Impedimento } from "../estencil/estencil";
 import type { Pdf } from "../pdf/pdf";
 import { VisualizadorPdf } from "../pdf/visualizador";
 import { Confirmation } from "./confirmation";
+import type { PosicaoNoLote } from "./confirmation";
 import { Conteudo } from "./conteudo";
 import { SemCaixa } from "./sem-caixa";
 
@@ -42,7 +44,11 @@ class FormFalso {
 @Component({
   imports: [Confirmation, FormFalso],
   template: `
-    <app-confirmation [documento]="documento" [badge]="badge" [podeConfirmar]="podeConfirmar" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
+    <app-confirmation [documento]="documento()" [badge]="badge"
+      [nome]="{ singular: 'pagamento do BNDES', plural: 'pagamentos do BNDES' }"
+      [podeConfirmar]="podeConfirmar" [lote]="lote()" [aviso]="aviso"
+      (confirmed)="confirmou = true; aosProximos = $event.aosProximos" (stopped)="parou = true"
+      (cancelled)="cancelou = true; todosOsDuplicados = $event.todosOsDuplicados">
       <app-form-falso [linhas]="linhas" [pdf]="pdf"/>
     </app-confirmation>
   `,
@@ -50,22 +56,37 @@ class FormFalso {
 class Hospedeiro {
   linhas: readonly number[] = [];
   pdf: Pdf | undefined = undefined;
-  documento = documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf");
+  // signals: o teste troca o arquivo com a confirmação na tela
+  readonly documento = signal(documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf"));
   badge: Badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
   podeConfirmar: true | Impedimento = true;
+  readonly lote = signal<PosicaoNoLote | undefined>(undefined);
+  aviso: string | undefined = undefined;
   confirmou = false;
   cancelou = false;
+  parou = false;
+  aosProximos = false;
+  todosOsDuplicados = false;
 }
 
 function monta(
-  { documento, badge, linhas, pdf, podeConfirmar = true }:
-    { documento?: Documento; badge?: Badge; linhas?: number; pdf?: Pdf; podeConfirmar?: true | Impedimento } = {},
+  { documento, badge, linhas, pdf, podeConfirmar = true, lote, aviso }: {
+    documento?: Documento;
+    badge?: Badge;
+    linhas?: number;
+    pdf?: Pdf;
+    podeConfirmar?: true | Impedimento;
+    lote?: PosicaoNoLote;
+    aviso?: string;
+  } = {},
 ) {
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.podeConfirmar = podeConfirmar;
+  fixture.componentInstance.lote.set(lote);
+  fixture.componentInstance.aviso = aviso;
   fixture.componentInstance.pdf = pdf;
   if (linhas) fixture.componentInstance.linhas = Array.from({ length: linhas }, (_, i) => i + 1);
-  if (documento) fixture.componentInstance.documento = documento;
+  if (documento) fixture.componentInstance.documento.set(documento);
   if (badge) fixture.componentInstance.badge = badge;
   fixture.detectChanges();
   return { hospedeiro: fixture.componentInstance, tela: page.elementLocator(fixture.nativeElement) };
@@ -84,6 +105,16 @@ describe("Confirmation", () => {
     await expect.element(tela.getByText("8 bytes")).toBeVisible();
     await expect.element(tela.getByText("application/pdf")).toBeVisible();
     await expect.element(tela.getByText("Pagamento")).toBeVisible();
+  });
+
+  it("mostra no rodapé, ao lado dos botões, a posição do arquivo no lote", async () => {
+    const { tela } = monta({ lote: { numero: 3, total: 47 } });
+    const posicao = tela.getByRole("contentinfo").getByText("3 de 47");
+    await expect.element(posicao).toBeVisible();
+
+    const pular = caixa(tela.getByRole("button", { name: "Pular" }).element());
+    expect(caixa(posicao.element()).right).toBeLessThanOrEqual(pular.left);
+    expect(caixa(posicao.element()).right).toBeGreaterThan(pular.left - 50);
   });
 
   it("mostra o ícone do estêncil com o seu texto alternativo", async () => {
@@ -156,6 +187,23 @@ describe("Confirmation", () => {
     await expect.element(tela.getByText("Nota: falta preencher")).toBeVisible();
   });
 
+  it("quebra a mensagem do impedimento onde ela pede", async () => {
+    const mensagem = "Arquivo já importado em 20/03/2026 às 14:03,\ncomo pagamento do BNDES.";
+    const { tela } = monta({ podeConfirmar: { motivo: "duplicado", mensagem } });
+    const texto = tela.getByText(/^Arquivo já importado/);
+    await expect.element(texto).toBeVisible();
+
+    const alturaDaLinha = parseFloat(getComputedStyle(texto.element()).lineHeight);
+    expect(Math.round(caixa(texto.element()).height / alturaDaLinha)).toBe(2);
+  });
+
+  it("mostra o aviso, e deixa confirmar", async () => {
+    const { tela } = monta({ aviso: "Erro ao salvar: sem conexão" });
+
+    await expect.element(tela.getByText("Erro ao salvar: sem conexão")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+  });
+
   it("avisa quando o usuário cancela", async () => {
     const { hospedeiro, tela } = monta();
 
@@ -163,5 +211,121 @@ describe("Confirmation", () => {
 
     expect(hospedeiro.cancelou).toBe(true);
     expect(hospedeiro.confirmou).toBe(false);
+  });
+
+  it("não oferece interromper o processo fora do lote", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByRole("button", { name: "Cancelar" })).toBeVisible();
+    expect(tela.getByRole("button", { name: "Mais opções" }).query()).toBeNull();
+  });
+
+  it("no lote, chama o Cancelar de Pular", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    expect(hospedeiro.cancelou).toBe(true);
+    expect(tela.getByRole("button", { name: "Cancelar" }).query()).toBeNull();
+  });
+
+  it("avisa quando o usuário interrompe o processo pelo menu do Pular", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("button", { name: "Mais opções" }).click();
+    await page.getByRole("menuitem", { name: "Interromper o processo" }).click();
+
+    expect(hospedeiro.parou).toBe(true);
+    expect(hospedeiro.cancelou).toBe(false);
+    expect(hospedeiro.confirmou).toBe(false);
+  });
+
+  it("põe o Pular e o Confirmar à direita", async () => {
+    const { tela } = monta({ lote: { numero: 3, total: 47 } });
+    const pular = tela.getByRole("button", { name: "Pular" });
+    await expect.element(pular).toBeVisible();
+
+    const meio = window.innerWidth / 2;
+    expect(caixa(pular.element()).left).toBeGreaterThan(meio);
+    expect(caixa(tela.getByRole("button", { name: "Confirmar" }).element()).left).toBeGreaterThan(meio);
+  });
+
+  it("no lote, oferece aplicar a confirmação aos próximos arquivos do estêncil", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("checkbox", { name: "Aplicar aos próximos pagamentos do BNDES" }).click();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    expect(hospedeiro.confirmou).toBe(true);
+    expect(hospedeiro.aosProximos).toBe(true);
+  });
+
+  it("confirma só o arquivo com o aplicar aos próximos desmarcado", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    expect(hospedeiro.confirmou).toBe(true);
+    expect(hospedeiro.aosProximos).toBe(false);
+  });
+
+  it("desmarca o aplicar aos próximos quando o arquivo muda", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+    const aosProximos = tela.getByRole("checkbox", { name: /^Aplicar aos próximos/ });
+    await aosProximos.click();
+    await expect.element(aosProximos).toBeChecked();
+
+    hospedeiro.documento.set(documentoDeTeste("%PDF-1.7", "outro.pdf", "application/pdf"));
+    hospedeiro.lote.set({ numero: 4, total: 47 });
+
+    await expect.element(tela.getByText("outro.pdf")).toBeVisible();
+    await expect.element(aosProximos).not.toBeChecked();
+  });
+
+  it("não oferece aplicar aos próximos no último arquivo do lote", async () => {
+    const { tela } = monta({ lote: { numero: 47, total: 47 } });
+
+    await expect.element(tela.getByText("47 de 47")).toBeVisible();
+    expect(tela.getByRole("checkbox").query()).toBeNull();
+  });
+
+  it("não oferece aplicar aos próximos fora do lote", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeVisible();
+    expect(tela.getByRole("checkbox").query()).toBeNull();
+  });
+
+  it("não deixa aplicar aos próximos enquanto há um impedimento", async () => {
+    const { tela } = monta({
+      lote: { numero: 3, total: 47 },
+      podeConfirmar: { motivo: "invalido", mensagem: "Nota: falta preencher" },
+    });
+
+    await expect.element(tela.getByRole("checkbox", { name: /^Aplicar aos próximos/ })).toBeDisabled();
+  });
+
+  it("no arquivo duplicado do lote, oferece pular todos os duplicados no lugar do aplicar aos próximos", async () => {
+    const { hospedeiro, tela } = monta({
+      lote: { numero: 3, total: 47 },
+      podeConfirmar: { motivo: "duplicado", mensagem: "Arquivo já importado" },
+    });
+
+    await tela.getByRole("checkbox", { name: "Pular todos os duplicados" }).click();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    expect(hospedeiro.cancelou).toBe(true);
+    expect(hospedeiro.todosOsDuplicados).toBe(true);
+    expect(tela.getByRole("checkbox", { name: /^Aplicar aos próximos/ }).query()).toBeNull();
+  });
+
+  it("não pede pular os duplicados quando o usuário pula um arquivo que não é duplicado", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("checkbox", { name: /^Aplicar aos próximos/ }).click();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    expect(hospedeiro.cancelou).toBe(true);
+    expect(hospedeiro.todosOsDuplicados).toBe(false);
   });
 });

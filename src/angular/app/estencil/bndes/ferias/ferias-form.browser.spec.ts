@@ -18,7 +18,8 @@ import { EstencilFeriasBndesForm } from "./ferias-form";
 @Component({
   imports: [Confirmation, EstencilFeriasBndesForm, SemCaixa],
   template: `
-    <app-confirmation [documento]="documento" [badge]="{ texto: 'Férias' }">
+    <app-confirmation [documento]="documento" [badge]="{ texto: 'Férias' }"
+      [nome]="{ singular: 'comprovante de férias do BNDES', plural: 'comprovantes de férias do BNDES' }">
       <app-estencil-ferias-bndes-form appSemCaixa [extraido]="extraido" [(complemento)]="complemento" [pdf]="pdf"/>
     </app-confirmation>
   `,

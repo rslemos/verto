@@ -5,6 +5,7 @@ import type { Pdf } from "../pdf/pdf";
 import type { Documento } from "./documento";
 import type { Importado } from "./documento";
 import type { Ficha } from "./ficha";
+import type { Sessao } from "./ficha";
 
 export interface DadosExtraidos {
   readonly estencilId: string;
@@ -29,6 +30,14 @@ export type Badge =
   | { readonly texto: string }
   | { readonly texto: string; readonly icone: string; readonly alt: string };
 
+/** Como o app chama os arquivos do estêncil. */
+export interface Nome {
+  /** Como em "Arquivo já importado …, como pagamento do BNDES". */
+  readonly singular: string;
+  /** Como em "Aplicar aos próximos pagamentos do BNDES". */
+  readonly plural: string;
+}
+
 /**
  * Reconhece um tipo de documento, extrai os dados dele e os salva.
  * - `D`: os dados extraídos do documento.
@@ -37,6 +46,7 @@ export type Badge =
 export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends object = object> {
   readonly id: D["estencilId"];
   readonly badge: Badge;
+  readonly nome: Nome;
   tentaExtrair(documento: Documento): Promise<D | undefined>;
   /** O complemento mostrado pelo form antes de o usuário mexer. */
   complementoInicial(): C;
@@ -50,10 +60,13 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
 /**
  * Vê o documento depois da lista de estênceis, e sempre responde: com a ficha dele mesmo, ou com a do vencedor.
  * - `vencedor`: a ficha do estêncil escolhido na lista; `undefined` se nenhum estêncil reconheceu o documento.
+ * - `sessao`: a sessão do próprio final, para abrir a ficha dele.
  */
 export interface Final<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
   extends Omit<Estencil<D, C>, "tentaExtrair"> {
-  finaliza(documento: Documento, vencedor: Ficha | undefined): Promise<Ficha>;
+  /** Como o resumo do lote chama o arquivo salvo, no singular: "importado", por exemplo. */
+  readonly salvo: string;
+  finaliza(documento: Documento, vencedor: Ficha | undefined, sessao: Sessao<D, C>): Promise<Ficha>;
 }
 
 /**

@@ -14,6 +14,14 @@ html {
   @include mat.theme-overrides((
     primary: #3584e4,
   ));
+  // o menu com a letra e os cantos do resto do app: o padrão do M3 é label em negrito, e cantos quase retos
+  @include mat.menu-overrides((
+    container-shape: var(--mat-sys-corner-medium),
+    item-label-text-font: var(--mat-sys-body-large-font),
+    item-label-text-size: var(--mat-sys-body-medium-size),
+    item-label-text-weight: var(--mat-sys-body-medium-weight),
+    item-label-text-tracking: 0,
+  ));
   // o M3 espaça as letras para a Roboto em telas de celular; no campo de texto, com a fonte do sistema, fica solto demais
   @include mat.form-field-overrides((
     container-text-tracking: 0,

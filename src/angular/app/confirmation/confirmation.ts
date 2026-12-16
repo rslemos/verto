@@ -1,18 +1,30 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
+import { linkedSignal } from "@angular/core";
 import { output } from "@angular/core";
 import { MatButton } from "@angular/material/button";
+import { MatCheckbox } from "@angular/material/checkbox";
 import { MatChip } from "@angular/material/chips";
 import { MatChipSet } from "@angular/material/chips";
+import { MatMenu } from "@angular/material/menu";
+import { MatMenuItem } from "@angular/material/menu";
+import { MatMenuTrigger } from "@angular/material/menu";
 import type { Documento } from "../estencil/documento";
 import type { Badge } from "../estencil/estencil";
 import type { Impedimento } from "../estencil/estencil";
+import type { Nome } from "../estencil/estencil";
 import { formatSize } from "./format-size";
+
+/** O lugar do arquivo no lote: o número, contado a partir de 1, e o total de arquivos. */
+export interface PosicaoNoLote {
+  readonly numero: number;
+  readonly total: number;
+}
 
 @Component({
   selector: "app-confirmation",
-  imports: [MatButton, MatChip, MatChipSet],
+  imports: [MatButton, MatCheckbox, MatChip, MatChipSet, MatMenu, MatMenuItem, MatMenuTrigger],
   template: `
     <header>
       <div class="metadata">
@@ -40,9 +52,44 @@ import { formatSize } from "./format-size";
       @let pode = podeConfirmar();
       @if (pode !== true) {
         <p class="impedimento">{{ pode.mensagem }}</p>
+      } @else if (aviso(); as a) {
+        <p class="impedimento">{{ a }}</p>
       }
-      <button matButton type="button" (click)="cancelled.emit()">Cancelar</button>
-      <button matButton="filled" type="button" [disabled]="pode !== true" (click)="confirmed.emit()">Confirmar</button>
+      <div class="arquivo">
+        @if (lote(); as l) {
+          @if (l.numero < l.total) {
+            @if (duplicado()) {
+              <mat-checkbox [checked]="aosProximos()" (change)="aosProximos.set($event.checked)">
+                Pular todos os duplicados
+              </mat-checkbox>
+            } @else {
+              <mat-checkbox [checked]="aosProximos()" (change)="aosProximos.set($event.checked)"
+                [disabled]="pode !== true">
+                Aplicar aos próximos {{ nome().plural }}
+              </mat-checkbox>
+            }
+          }
+          <span class="posicao">{{ l.numero }} de {{ l.total }}</span>
+        }
+        @if (lote()) {
+          <div class="pular">
+            <button matButton="outlined" type="button"
+              (click)="cancelled.emit({ todosOsDuplicados: duplicado() && aosProximos() })">Pular</button>
+            <button matButton="outlined" class="mais" type="button" aria-label="Mais opções"
+              [matMenuTriggerFor]="opcoes">
+              <!-- a seta do menu, como a do mat-select -->
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+            </button>
+            <mat-menu #opcoes xPosition="before" yPosition="above">
+              <button mat-menu-item type="button" (click)="stopped.emit()">Interromper o processo</button>
+            </mat-menu>
+          </div>
+        } @else {
+          <button matButton type="button" (click)="cancelled.emit({ todosOsDuplicados: false })">Cancelar</button>
+        }
+        <button matButton="filled" type="button" [disabled]="pode !== true"
+          (click)="confirmed.emit({ aosProximos: aosProximos() })">Confirmar</button>
+      </div>
     </footer>
   `,
   styles: [`
@@ -112,15 +159,52 @@ import { formatSize } from "./format-size";
     footer {
       grid-area: footer;
       display: flex;
-      justify-content: flex-end;
       gap: 8px;
       padding: 12px 20px;
       border-top: 1px solid var(--color-border);
     }
 
-    // à esquerda, longe dos botões
+    // o impedimento fica à esquerda, longe dos botões do arquivo
+    .arquivo {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    // o Pular e o seu menu formam um botão dividido, como o split button do M3: os cantos de dentro ficam pequenos
+    .pular {
+      display: flex;
+      gap: 2px;
+    }
+
+    .pular > :first-child {
+      border-top-right-radius: 4px;
+      border-bottom-right-radius: 4px;
+    }
+
+    .mais {
+      min-width: 0;
+      padding: 0 8px;
+      border-top-left-radius: 4px;
+      border-bottom-left-radius: 4px;
+    }
+
+    .mais svg {
+      fill: currentColor;
+    }
+
+    // ao lado dos botões: é para o rodapé que o usuário olha para ver o progresso
+    .posicao {
+      align-self: center;
+      // longe do aplicar aos próximos, à esquerda, e dos botões, à direita
+      margin: 0 8px;
+      font: var(--mat-sys-body-medium);
+      color: var(--color-text-secondary);
+    }
+
     .impedimento {
-      margin: 0 auto 0 0;
+      margin: 0;
+      white-space: pre-line;
       align-self: center;
       color: var(--mat-sys-error);
       font: var(--mat-sys-body-medium);
@@ -130,10 +214,36 @@ import { formatSize } from "./format-size";
 export class Confirmation {
   readonly documento = input.required<Documento>();
   readonly badge = input.required<Badge>();
+  readonly nome = input.required<Nome>();
+  /** Só num lote: o arquivo sozinho não tem posição. */
+  readonly lote = input<PosicaoNoLote>();
   /** `true`, ou o impedimento: o Confirmar fica desligado, e a mensagem aparece ao lado. */
   readonly podeConfirmar = input<true | Impedimento>(true);
-  readonly confirmed = output<void>();
-  readonly cancelled = output<void>();
+  /** Um problema que não impede confirmar, como o erro de uma tentativa anterior de salvar. */
+  readonly aviso = input<string>();
+  /** Com `aosProximos`, o usuário pede o mesmo para os próximos arquivos do estêncil, sem tela. */
+  readonly confirmed = output<{ readonly aosProximos: boolean }>();
+  /**
+   * No lote, o botão se chama Pular: o usuário desiste só deste arquivo.
+   * Com `todosOsDuplicados`, o usuário pede o mesmo para os próximos arquivos já importados, sem tela.
+   */
+  readonly cancelled = output<{ readonly todosOsDuplicados: boolean }>();
+  /** Só no lote, pelo menu do Pular: o usuário desiste deste arquivo e dos seguintes. */
+  readonly stopped = output<void>();
+
+  /** O impedimento do arquivo é ser já importado. */
+  protected readonly duplicado = computed(() => {
+    const pode = this.podeConfirmar();
+    return pode !== true && pode.motivo === "duplicado";
+  });
+  /**
+   * Só no lote, e não no último arquivo. Desmarcado a cada arquivo.
+   * No arquivo duplicado, vale para o Pular; nos outros, para o Confirmar.
+   */
+  protected readonly aosProximos = linkedSignal(() => {
+    this.documento();
+    return false;
+  });
 
   protected readonly size = computed(() => formatSize(this.documento().comoBlob().size));
   protected readonly tipo = computed(() => this.documento().comoBlob().type);
