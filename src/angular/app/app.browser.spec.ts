@@ -1,4 +1,5 @@
 import { TestBed } from "@angular/core/testing";
+import { PDFDocument } from "pdf-lib";
 import { beforeEach } from "vitest";
 import { describe } from "vitest";
 import { expect } from "vitest";
@@ -12,6 +13,7 @@ import type { DbValue } from "../../electron/api";
 import type { ElectronApi } from "../../electron/api";
 import type { TxId } from "../../electron/api";
 import { App } from "./app";
+import { Download } from "./download";
 
 interface Instrucao {
   readonly sql: string;
@@ -47,11 +49,24 @@ class BancoFalso implements ElectronApi {
   }
 }
 
+/** O download do outro lado da fronteira: guarda o que seria baixado. */
+class DownloadFalso implements Download {
+  readonly baixados: { readonly dados: Blob; readonly nome: string }[] = [];
+
+  baixa(dados: Blob, nome: string): void {
+    this.baixados.push({ dados, nome });
+  }
+}
+
 let banco: BancoFalso;
+let download: DownloadFalso;
 
 beforeEach(() => {
   banco = new BancoFalso();
   window.api = banco;
+  download = new DownloadFalso();
+  localStorage.clear();
+  TestBed.configureTestingModule({ providers: [{ provide: Download, useValue: download }] });
 });
 
 function monta() {
@@ -65,6 +80,13 @@ function monta() {
 }
 
 const NOTA = new File(["só texto"], "nota.txt", { type: "text/plain" });
+
+/** Um PDF de uma página em branco: o teste do App confere o caminho, não a ofuscação. */
+async function emBranco(): Promise<File> {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  return new File([new Uint8Array(await doc.save())], "branco.pdf", { type: "application/pdf" });
+}
 
 describe("App", () => {
   it("grava o arquivo não reconhecido com a observação do usuário", async () => {
@@ -92,5 +114,48 @@ describe("App", () => {
 
     await expect.element(tela.getByText("Arraste um arquivo aqui")).toBeVisible();
     expect(banco.confirmadas).toHaveLength(0);
+  });
+
+  it("baixa o PDF ofuscado, sem gravar nada, no modo ofuscar", async () => {
+    const { tela, seletor } = monta();
+
+    await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
+    await userEvent.upload(seletor, await emBranco());
+    await expect.element(tela.getByText("Ofuscação")).toBeVisible();
+    await expect.element(tela.getByRole("img", { name: "Máscara" })).toBeVisible();
+    await expect.element(tela.getByRole("textbox", { name: "Palavras preservadas" })).toBeVisible();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("Arraste um arquivo aqui")).toBeVisible();
+    expect(banco.confirmadas).toHaveLength(0);
+    expect(download.baixados).toHaveLength(1);
+    expect(download.baixados[0]?.dados.type).toBe("application/pdf");
+    expect(download.baixados[0]?.nome).toMatch(/^ofuscado-.+\.pdf$/);
+  });
+
+  it("guarda a whitelist ao confirmar, e não ao cancelar", async () => {
+    const { tela, seletor } = monta();
+    const ofusca = async () => {
+      await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
+      await userEvent.upload(seletor, await emBranco());
+      return tela.getByRole("textbox", { name: "Palavras preservadas" });
+    };
+
+    await (await ofusca()).fill("Saldo");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await (await ofusca()).fill("Saldo Total");
+    await tela.getByRole("button", { name: "Cancelar" }).click();
+
+    await expect.element(await ofusca()).toHaveValue("Saldo");
+  });
+
+  it("não deixa confirmar a ofuscação com a whitelist escrita errado", async () => {
+    const { tela, seletor } = monta();
+
+    await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
+    await userEvent.upload(seletor, await emBranco());
+    await tela.getByRole("textbox", { name: "Palavras preservadas" }).fill("/(abc/");
+
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
   });
 });

@@ -45,6 +45,12 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly id = "falso";
   readonly badge = { texto: "Falso" };
   readonly salvos: { documento: Documento; extraido: DadosExtraidosFalso; complemento: ComplementoFalso }[] = [];
+  readonly podeSalvar?: (complemento: ComplementoFalso) => boolean;
+
+  /** Com `exigeNota`, só salva com a nota preenchida. */
+  constructor(exigeNota = false) {
+    if (exigeNota) this.podeSalvar = ({ nota }) => nota.trim() !== "";
+  }
 
   // só para cumprir a interface Estencil: a ficha recebe o extraído pronto
   async tentaExtrair(): Promise<undefined> {
@@ -80,8 +86,8 @@ function documentoFalso(pdf?: Pdf): Documento {
 const EXTRAIDO: DadosExtraidosFalso = { estencilId: "falso", confianca: 1, titulo: "Extrato de março" };
 const ARQUIVO = new File(["%PDF-1.7"], "extrato.pdf", { type: "application/pdf" });
 
-function monta(pdf?: Pdf) {
-  const estencil = new EstencilFalso();
+function monta(pdf?: Pdf, exigeNota = false) {
+  const estencil = new EstencilFalso(exigeNota);
   const documento = documentoFalso(pdf);
   const ficha = abreFicha(estencil, EXTRAIDO, documento);
   const fixture = TestBed.createComponent(Hospedeiro);
@@ -128,6 +134,23 @@ describe("abreFicha", () => {
     await ficha.salva();
 
     expect(estencil.salvos).toEqual([{ documento, extraido: EXTRAIDO, complemento: { nota: "a conferir" } }]);
+  });
+
+  it("pode salvar quando o estêncil não barra o salvar", async () => {
+    const { ficha, tela } = monta();
+
+    await tela.getByRole("textbox", { name: "Nota" }).clear();
+
+    expect(ficha.podeSalvar()).toBe(true);
+  });
+
+  it("deixa o estêncil barrar o salvar pelo complemento editado", async () => {
+    const { ficha, tela } = monta(undefined, true);
+    expect(ficha.podeSalvar()).toBe(true);
+
+    await tela.getByRole("textbox", { name: "Nota" }).clear();
+
+    expect(ficha.podeSalvar()).toBe(false);
   });
 
   it("entrega ao form o PDF do documento", async () => {

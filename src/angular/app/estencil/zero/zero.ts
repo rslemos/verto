@@ -1,9 +1,11 @@
 import { inject } from "@angular/core";
-import { Database } from "../database";
-import { gravaArquivo } from "./arquivo";
-import type { Documento } from "./documento";
-import type { DadosExtraidos } from "./estencil";
-import type { Substituto } from "./estencil";
+import { Database } from "../../database";
+import { gravaArquivo } from "../arquivo";
+import type { Documento } from "../documento";
+import type { DadosExtraidos } from "../estencil";
+import type { Final } from "../estencil";
+import { abreFicha } from "../ficha";
+import type { Ficha } from "../ficha";
 
 export interface DadosExtraidosEstencilZero extends DadosExtraidos {
   readonly estencilId: "zero";
@@ -14,14 +16,14 @@ export interface ComplementoEstencilZero {
   readonly observacao: string;
 }
 
-export class EstencilZero implements Substituto<DadosExtraidosEstencilZero, ComplementoEstencilZero> {
+export class EstencilZero implements Final<DadosExtraidosEstencilZero, ComplementoEstencilZero> {
   readonly id = "zero" as const;
   readonly badge = { texto: "Não reconhecido" };
   private readonly db = inject(Database);
 
-  // só vê o arquivo que nenhum estêncil reconheceu, e não tem nenhum indício sobre ele
-  async tentaExtrair(_documento: Documento): Promise<DadosExtraidosEstencilZero> {
-    return { estencilId: "zero", confianca: 0 };
+  // fica só com o arquivo que nenhum estêncil reconheceu, e não tem nenhum indício sobre ele
+  async finaliza(documento: Documento, vencedor: Ficha | undefined): Promise<Ficha> {
+    return vencedor ?? abreFicha(this, { estencilId: "zero", confianca: 0 }, documento);
   }
 
   complementoInicial(): ComplementoEstencilZero {

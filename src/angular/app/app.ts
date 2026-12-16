@@ -1,56 +1,42 @@
 import { Component } from "@angular/core";
-import { computed } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
 import { Confirmation } from "./confirmation/confirmation";
-import { baixa } from "./download";
 import { DropZone } from "./drop-zone/drop-zone";
 import { ApresentaFicha } from "./estencil/apresenta-ficha";
 import { DocumentoAberto } from "./estencil/documento";
 import { ESTENCEIS } from "./estencil/estenceis";
 import type { Ficha } from "./estencil/ficha";
+import { EstencilOfuscadora } from "./estencil/ofuscadora/ofuscadora";
 import { Pipeline } from "./estencil/pipeline";
-import { EstencilZero } from "./estencil/zero";
-import { nomeOfuscado } from "./ofuscacao/embaralha";
-import { Falsos } from "./ofuscacao/falsos";
-import { OfuscacaoForm } from "./ofuscacao/ofuscacao-form";
-import type { Ofuscadora } from "./ofuscacao/ofuscadora";
-import { Preservadas } from "./ofuscacao/preservadas";
-import { guardado } from "./util/guardado";
+import { EstencilZero } from "./estencil/zero/zero";
 
 type Estado =
   | { readonly etapa: "drop" }
-  | { readonly etapa: "confirmacao"; readonly documento: DocumentoAberto; readonly ficha: Ficha }
-  | { readonly etapa: "ofuscacao"; readonly documento: DocumentoAberto; readonly ofuscadora: Ofuscadora };
+  | { readonly etapa: "confirmacao"; readonly documento: DocumentoAberto; readonly ficha: Ficha };
 
 @Component({
-  imports: [Confirmation, DropZone, ApresentaFicha, OfuscacaoForm],
+  imports: [Confirmation, DropZone, ApresentaFicha],
   selector: "app-root",
   templateUrl: "./app.html",
 })
 export class App {
-  private readonly pipeline = new Pipeline(inject(ESTENCEIS), new EstencilZero());
-  private readonly falsos = inject(Falsos);
+  private readonly normal = new Pipeline(inject(ESTENCEIS), new EstencilZero());
+  // a ofuscadora ainda não usa o vencedor: nenhum estêncil precisa ler o arquivo
+  private readonly ofuscar = new Pipeline([], new EstencilOfuscadora());
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
   protected readonly ofuscando = signal(false);
-  protected readonly preservadas = guardado("verto.preservadas");
-  protected readonly whitelist = computed(() => new Preservadas(this.preservadas()));
   private salvando = false;
 
   protected async recebe(file: File): Promise<void> {
     // o App abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
     const documento = new DocumentoAberto(file);
+    const pipeline = this.ofuscando() ? this.ofuscar : this.normal;
+    this.ofuscando.set(false);
     try {
-      if (this.ofuscando()) {
-        this.ofuscando.set(false);
-        // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
-        const { Ofuscadora } = await import("./ofuscacao/ofuscadora");
-        this.estado.set({ etapa: "ofuscacao", documento, ofuscadora: await Ofuscadora.de(documento.comoBlob(), this.falsos) });
-        return;
-      }
-      const ficha = await this.pipeline.extrai(documento);
+      const ficha = await pipeline.extrai(documento);
       this.estado.set({ etapa: "confirmacao", documento, ficha });
     } catch (erro) {
       await documento[Symbol.asyncDispose]();
@@ -64,19 +50,6 @@ export class App {
     this.salvando = true;
     try {
       await ficha.salva();
-      await this.volta();
-    } finally {
-      this.salvando = false;
-    }
-  }
-
-  protected async ofusca(ofuscadora: Ofuscadora): Promise<void> {
-    // impede download duplo por clique repetido em Confirmar
-    if (this.salvando) return;
-    this.salvando = true;
-    try {
-      ofuscadora.config = { preservadas: this.whitelist() };
-      baixa(await ofuscadora.resultadoOfuscado(), nomeOfuscado());
       await this.volta();
     } finally {
       this.salvando = false;

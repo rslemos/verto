@@ -3,13 +3,16 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { documentoDeTeste } from "../../../testing/documento";
+import type { Documento } from "./documento";
 import { ESTENCEIS } from "./estenceis";
 import type { Badge } from "./estencil";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
-import type { Substituto } from "./estencil";
+import type { Final } from "./estencil";
+import { abreFicha } from "./ficha";
+import type { Ficha } from "./ficha";
 import { Pipeline } from "./pipeline";
-import { EstencilZero } from "./zero";
+import { EstencilZero } from "./zero/zero";
 
 /** Reconhece qualquer arquivo com a confiança dada, ou nenhum, sem olhar o documento. */
 class EstencilFalso implements Estencil {
@@ -35,12 +38,21 @@ class EstencilFalso implements Estencil {
   async salva(): Promise<void> {}
 }
 
-class SubstitutoFalso implements Substituto {
-  readonly id = "substituto";
-  readonly badge = { texto: "substituto" };
+/**
+ * Como o zero, fica com o arquivo só sem vencedor; com `sempre`, como a ofuscadora, fica com todo arquivo.
+ * Anota o badge de cada vencedor recebido.
+ */
+class FinalFalso implements Final {
+  readonly id = "final";
+  readonly badge = { texto: "final" };
+  readonly vencedores: (string | undefined)[] = [];
 
-  async tentaExtrair(): Promise<DadosExtraidos> {
-    return { estencilId: this.id, confianca: 0 };
+  constructor(private readonly sempre = false) {}
+
+  async finaliza(documento: Documento, vencedor: Ficha | undefined): Promise<Ficha> {
+    this.vencedores.push(vencedor?.badge.texto);
+    if (vencedor && !this.sempre) return vencedor;
+    return abreFicha(this, { estencilId: this.id, confianca: 0 }, documento);
   }
 
   complementoInicial(): object {
@@ -54,33 +66,41 @@ class SubstitutoFalso implements Substituto {
   async salva(): Promise<void> {}
 }
 
-const substituto = new SubstitutoFalso();
 const documento = documentoDeTeste("só texto", "nota.txt");
 
 describe("Pipeline", () => {
   it("fica com o estêncil de maior confiança", async () => {
     const estenceis = [new EstencilFalso("a", 0.2), new EstencilFalso("b", 0.9), new EstencilFalso("c", 0.5)];
-    const pipeline = new Pipeline(estenceis, substituto);
+    const pipeline = new Pipeline(estenceis, new FinalFalso());
     expect((await pipeline.extrai(documento)).badge.texto).toBe("b");
   });
 
   it("no empate, fica com o estêncil que vem primeiro na lista", async () => {
-    const pipeline = new Pipeline([new EstencilFalso("a", 0.5), new EstencilFalso("b", 0.5)], substituto);
+    const pipeline = new Pipeline([new EstencilFalso("a", 0.5), new EstencilFalso("b", 0.5)], new FinalFalso());
     expect((await pipeline.extrai(documento)).badge.texto).toBe("a");
   });
 
   it("passa por cima do estêncil que não reconhece o arquivo", async () => {
-    const pipeline = new Pipeline([new EstencilFalso("a"), new EstencilFalso("b", 0)], substituto);
+    const pipeline = new Pipeline([new EstencilFalso("a"), new EstencilFalso("b", 0)], new FinalFalso());
     expect((await pipeline.extrai(documento)).badge.texto).toBe("b");
   });
 
-  it("deixa com o substituto o arquivo que nenhum estêncil reconhece", async () => {
-    const pipeline = new Pipeline([new EstencilFalso("a"), new EstencilFalso("b")], substituto);
-    expect((await pipeline.extrai(documento)).badge.texto).toBe("substituto");
+  it("deixa com o final o arquivo que nenhum estêncil reconhece", async () => {
+    const final = new FinalFalso();
+    const pipeline = new Pipeline([new EstencilFalso("a"), new EstencilFalso("b")], final);
+    expect((await pipeline.extrai(documento)).badge.texto).toBe("final");
+    expect(final.vencedores).toEqual([undefined]);
   });
 
-  it("fica com o estêncil que reconhece, mesmo sem nenhuma confiança, e não com o substituto", async () => {
-    const pipeline = new Pipeline([new EstencilFalso("a", 0)], substituto);
+  it("passa ao final a ficha do vencedor, e o final pode ficar com o arquivo", async () => {
+    const final = new FinalFalso(true);
+    const pipeline = new Pipeline([new EstencilFalso("a", 0.2), new EstencilFalso("b", 0.9)], final);
+    expect((await pipeline.extrai(documento)).badge.texto).toBe("final");
+    expect(final.vencedores).toEqual(["b"]);
+  });
+
+  it("fica com o estêncil que reconhece, mesmo sem nenhuma confiança, e não com o final", async () => {
+    const pipeline = new Pipeline([new EstencilFalso("a", 0)], new FinalFalso());
     expect((await pipeline.extrai(documento)).badge.texto).toBe("a");
   });
 
@@ -88,5 +108,11 @@ describe("Pipeline", () => {
     const zero = TestBed.runInInjectionContext(() => new EstencilZero());
     const ficha = await new Pipeline(TestBed.inject(ESTENCEIS), zero).extrai(documento);
     expect(ficha.badge.texto).toBe("Não reconhecido");
+  });
+
+  it("deixa com o vencedor o arquivo que algum estêncil reconhece, mesmo com o estêncil zero", async () => {
+    const zero = TestBed.runInInjectionContext(() => new EstencilZero());
+    const ficha = await new Pipeline([new EstencilFalso("a", 0)], zero).extrai(documento);
+    expect(ficha.badge.texto).toBe("a");
   });
 });

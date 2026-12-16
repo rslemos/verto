@@ -3,9 +3,9 @@ import { beforeEach } from "vitest";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import type { DbRow } from "../../../electron/api";
-import { bancoNaJanela } from "../../../testing/banco";
-import { documentoDeTeste } from "../../../testing/documento";
+import type { DbRow } from "../../../../electron/api";
+import { bancoNaJanela } from "../../../../testing/banco";
+import { documentoDeTeste } from "../../../../testing/documento";
 import type { DadosExtraidosEstencilZero } from "./zero";
 import { EstencilZero } from "./zero";
 

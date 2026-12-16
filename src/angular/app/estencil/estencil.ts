@@ -3,6 +3,7 @@ import type { Type } from "@angular/core";
 import type { WritableSignal } from "@angular/core";
 import type { Pdf } from "../pdf/pdf";
 import type { Documento } from "./documento";
+import type { Ficha } from "./ficha";
 
 export interface DadosExtraidos {
   readonly estencilId: string;
@@ -29,12 +30,17 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
   /** Carrega o form do estêncil só quando ele é usado: o form não entra no pacote inicial do app. */
   formulario(): Promise<Type<Formulario<D, C>>>;
   salva(documento: Documento, extraido: D, complemento: C): Promise<void>;
+  /** Se o complemento editado pelo usuário já pode ser salvo. Sem este método, sempre pode. */
+  podeSalvar?(complemento: C): boolean;
 }
 
-/** Fica com o arquivo que nenhum estêncil reconhece: por isso reconhece qualquer um. */
-export interface Substituto<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
-  extends Estencil<D, C> {
-  tentaExtrair(documento: Documento): Promise<D>;
+/**
+ * Vê o documento depois da lista de estênceis, e sempre responde: com a ficha dele mesmo, ou com a do vencedor.
+ * - `vencedor`: a ficha do estêncil escolhido na lista; `undefined` se nenhum estêncil reconheceu o documento.
+ */
+export interface Final<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
+  extends Omit<Estencil<D, C>, "tentaExtrair"> {
+  finaliza(documento: Documento, vencedor: Ficha | undefined): Promise<Ficha>;
 }
 
 /**

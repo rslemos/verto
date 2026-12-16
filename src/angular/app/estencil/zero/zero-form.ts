@@ -4,10 +4,10 @@ import { model } from "@angular/core";
 import { MatFormField } from "@angular/material/form-field";
 import { MatLabel } from "@angular/material/form-field";
 import { MatInput } from "@angular/material/input";
-import { Conteudo } from "../confirmation/conteudo";
-import type { Pdf } from "../pdf/pdf";
-import { VisualizadorPdf } from "../pdf/visualizador";
-import type { Formulario } from "./estencil";
+import { Conteudo } from "../../confirmation/conteudo";
+import type { Pdf } from "../../pdf/pdf";
+import { VisualizadorPdf } from "../../pdf/visualizador";
+import type { Formulario } from "../estencil";
 import type { ComplementoEstencilZero } from "./zero";
 import type { DadosExtraidosEstencilZero } from "./zero";
 

@@ -5,25 +5,27 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
-import { OfuscacaoForm } from "./ofuscacao-form";
+import type { ComplementoOfuscadora } from "./ofuscadora";
+import type { DadosExtraidosOfuscadora } from "./ofuscadora";
+import { EstencilOfuscadoraForm } from "./ofuscadora-form";
 
 @Component({
-  imports: [OfuscacaoForm],
-  template: `<app-ofuscacao-form [(preservadas)]="preservadas" [erros]="erros"/>`,
+  imports: [EstencilOfuscadoraForm],
+  template: `<app-estencil-ofuscadora-form [extraido]="extraido" [(complemento)]="complemento"/>`,
 })
 class Hospedeiro {
-  preservadas = "Nome Cargo";
-  erros: readonly string[] = [];
+  readonly extraido: DadosExtraidosOfuscadora = { estencilId: "ofuscadora", confianca: 0 };
+  complemento: ComplementoOfuscadora = { preservadas: "Nome Cargo" };
 }
 
-function monta(erros: readonly string[] = []) {
+function monta(preservadas = "Nome Cargo") {
   const fixture = TestBed.createComponent(Hospedeiro);
-  fixture.componentInstance.erros = erros;
+  fixture.componentInstance.complemento = { preservadas };
   fixture.detectChanges();
   return { hospedeiro: fixture.componentInstance, tela: page.elementLocator(fixture.nativeElement) };
 }
 
-describe("OfuscacaoForm", () => {
+describe("EstencilOfuscadoraForm", () => {
   it("mostra as palavras preservadas que já havia", async () => {
     const { tela } = monta();
 
@@ -43,11 +45,11 @@ describe("OfuscacaoForm", () => {
     await preservadas.click();
     await userEvent.keyboard(" Lotação");
 
-    expect(hospedeiro.preservadas).toBe("Nome Cargo Lotação");
+    expect(hospedeiro.complemento).toEqual({ preservadas: "Nome Cargo Lotação" });
   });
 
   it("mostra os itens escritos errado", async () => {
-    const { tela } = monta(["/(abc/: regex inválido"]);
+    const { tela } = monta("Nome /(abc/");
 
     await expect.element(tela.getByRole("alert")).toHaveTextContent("/(abc/: regex inválido");
   });

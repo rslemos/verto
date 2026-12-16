@@ -1,4 +1,6 @@
+import { computed } from "@angular/core";
 import { inputBinding } from "@angular/core";
+import type { Signal } from "@angular/core";
 import { signal } from "@angular/core";
 import { twoWayBinding } from "@angular/core";
 import type { ViewContainerRef } from "@angular/core";
@@ -16,6 +18,8 @@ export interface Ficha {
   apresenta(lugar: ViewContainerRef): Promise<void>;
   /** Salva o documento com o extraído e com o complemento editado pelo usuário. */
   salva(): Promise<void>;
+  /** Se o estêncil aceita salvar o complemento como está. */
+  readonly podeSalvar: Signal<boolean>;
 }
 
 /**
@@ -24,7 +28,8 @@ export interface Ficha {
  * A ficha lê o documento (o PDF para o form) sem fechá-lo: quem abriu o documento o fecha.
  */
 export function abreFicha<D extends DadosExtraidos, C extends object>(
-  estencil: Estencil<D, C>,
+  // sem o tentaExtrair, que a ficha não usa: assim o final também abre a própria ficha
+  estencil: Omit<Estencil<D, C>, "tentaExtrair">,
   extraido: D,
   documento: Documento,
 ): Ficha {
@@ -43,5 +48,6 @@ export function abreFicha<D extends DadosExtraidos, C extends object>(
       });
     },
     salva: () => estencil.salva(documento, extraido, complemento()),
+    podeSalvar: computed(() => estencil.podeSalvar?.(complemento()) ?? true),
   };
 }
