@@ -584,6 +584,7 @@ describe("Importacao", () => {
     await userEvent.upload(seletor, [await emBranco("janeiro.pdf"), await emBranco("fevereiro.pdf")]);
     await expect.element(tela.getByText("janeiro.pdf")).toBeVisible();
     await escolhe(tela, "Ofuscar");
+    await expect.element(tela.getByRole("checkbox", { name: "Aplicar aos próximos arquivos", exact: true })).toBeVisible();
     await tela.getByRole("button", { name: "Ofuscar" }).click();
     await expect.element(tela.getByText("fevereiro.pdf")).toBeVisible();
     await expect.element(tela.getByText("Ofuscação")).toBeVisible();

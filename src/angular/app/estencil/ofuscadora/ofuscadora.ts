@@ -27,7 +27,7 @@ export interface ComplementoOfuscadora {
 export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, ComplementoOfuscadora> {
   readonly id = "ofuscadora" as const;
   readonly badge = { icone: "ofuscacao.svg", alt: "Máscara", texto: "Ofuscação" };
-  readonly nome = { singular: "arquivo a ofuscar", plural: "arquivos a ofuscar" };
+  readonly nome = { singular: "arquivo", plural: "arquivos" };
   readonly acao = "Ofuscar";
   readonly andamento = "Ofuscando";
   readonly salvo = "ofuscado";
