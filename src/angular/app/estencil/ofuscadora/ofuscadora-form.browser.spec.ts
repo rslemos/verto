@@ -6,6 +6,8 @@ import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
 import { pdfDeTeste } from "../../../../testing/pdf";
+import { Falsos } from "../../ofuscacao/falsos";
+import { Ofuscacao } from "../../ofuscacao/ofuscacao";
 import type { Pdf } from "../../pdf/pdf";
 import type { ComplementoOfuscadora } from "./ofuscadora";
 import type { DadosExtraidosOfuscadora } from "./ofuscadora";
@@ -16,7 +18,9 @@ import { EstencilOfuscadoraForm } from "./ofuscadora-form";
   template: `<app-estencil-ofuscadora-form [extraido]="extraido" [(complemento)]="complemento" [pdf]="pdf"/>`,
 })
 class Hospedeiro {
-  readonly extraido: DadosExtraidosOfuscadora = { estencilId: "ofuscadora", confianca: 0 };
+  readonly extraido: DadosExtraidosOfuscadora = {
+    estencilId: "ofuscadora", confianca: 0, ofuscacao: new Ofuscacao(new Blob(), new Falsos()),
+  };
   complemento: ComplementoOfuscadora = { preservadas: "Nome Cargo" };
   pdf: Pdf | undefined = undefined;
 }
