@@ -30,6 +30,12 @@ export type Badge =
   | { readonly texto: string }
   | { readonly texto: string; readonly icone: string; readonly alt: string };
 
+/** Como o app chama os arquivos do estêncil. */
+export interface Nome {
+  /** Como em "Aplicar aos próximos pagamentos do BNDES". */
+  readonly plural: string;
+}
+
 /**
  * Reconhece um tipo de documento, extrai os dados dele e os salva.
  * - `D`: os dados extraídos do documento.
@@ -38,6 +44,7 @@ export type Badge =
 export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends object = object> {
   readonly id: D["estencilId"];
   readonly badge: Badge;
+  readonly nome: Nome;
   tentaExtrair(documento: Documento): Promise<D | undefined>;
   /** O complemento mostrado pelo form antes de o usuário mexer. */
   complementoInicial(): C;

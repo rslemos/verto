@@ -45,6 +45,7 @@ class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
 class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly id = "falso";
   readonly badge = { texto: "Falso" };
+  readonly nome = { plural: "falsos" };
   readonly salvos: { documento: Documento; extraido: DadosExtraidosFalso; complemento: ComplementoFalso }[] = [];
   readonly podeSalvar?: (extraido: DadosExtraidosFalso, complemento: ComplementoFalso) => true | Impedimento;
 

@@ -37,11 +37,23 @@ interface Instrucao {
  * A transação desfeita não deixa nada.
  * O SELECT procura, pelo hash, o arquivo gravado nas transações confirmadas.
  * As outras instruções devolvem uma linha com id 1, como o INSERT ... RETURNING id do arquivo.
+ * O teste pode segurar a confirmação das transações, para ver a tela enquanto o banco trabalha.
  */
 class BancoFalso implements ElectronApi {
   readonly confirmadas: (readonly Instrucao[])[] = [];
   private readonly abertas = new Map<TxId, Instrucao[]>();
   private ultima = 0;
+  private permitidas = Number.POSITIVE_INFINITY;
+  private readonly seguradas: (() => void)[] = [];
+
+  /** Daqui em diante, só as próximas `n` transações se confirmam; as outras esperam o próximo `permite`. */
+  permite(n: number): void {
+    this.permitidas = n;
+    while (this.permitidas > 0 && this.seguradas.length > 0) {
+      this.permitidas--;
+      this.seguradas.shift()?.();
+    }
+  }
 
   async "db:begin"(): Promise<DbBeginResult> {
     const tx = `tx${++this.ultima}`;
@@ -66,6 +78,8 @@ class BancoFalso implements ElectronApi {
   }
 
   async "db:end"(tx: TxId, acao: "commit" | "rollback"): Promise<DbEndResult> {
+    if (this.permitidas > 0) this.permitidas--;
+    else await new Promise<void>(solta => this.seguradas.push(solta));
     const instrucoes = this.abertas.get(tx);
     this.abertas.delete(tx);
     if (acao === "commit" && instrucoes) this.confirmadas.push(instrucoes);
@@ -104,6 +118,7 @@ class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
 class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly id = "falso";
   readonly badge = { texto: "Falso" };
+  readonly nome = { plural: "falsos" };
   private readonly db = inject(Database);
 
   async tentaExtrair(documento: Documento): Promise<DadosExtraidosFalso | undefined> {
@@ -162,6 +177,14 @@ const MARCO = new File(["saldo de março"], "marco.txt", { type: "text/plain" })
 // arquivos do estêncil falso
 const FATURA_JANEIRO = new File(["fatura de janeiro"], "janeiro.falso");
 const FATURA_FEVEREIRO = new File(["fatura de fevereiro"], "fevereiro.falso");
+const FATURA_MARCO = new File(["fatura de março"], "marco.falso");
+
+/** A nota de cada arquivo gravado pelo estêncil falso, na ordem da gravação. */
+function notasGravadas(): DbValue[] {
+  return banco.confirmadas.flat()
+    .filter(({ sql }) => sql.startsWith("INSERT INTO estencil_falso "))
+    .map(({ params }) => params[1] ?? null);
+}
 
 /** O nome de cada arquivo gravado, na ordem da gravação. */
 function nomesGravados(): DbValue[] {
@@ -297,6 +320,36 @@ describe("Importacao", () => {
 
     await expect.element(tela.getByText("fevereiro.falso")).toBeVisible();
     await expect.element(tela.getByRole("textbox", { name: "Nota" })).toHaveValue("");
+  });
+
+  it("salva sem tela os próximos arquivos do estêncil no automático, e para no estêncil novo", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, [FATURA_JANEIRO, FATURA_FEVEREIRO, FATURA_MARCO, JANEIRO]);
+    await tela.getByRole("textbox", { name: "Nota" }).fill("da fatura");
+    await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+    expect(nomesGravados()).toEqual(["janeiro.falso", "fevereiro.falso", "marco.falso"]);
+    expect(notasGravadas()).toEqual(["da fatura", "da fatura", "da fatura"]);
+  });
+
+  it("mostra o progresso do automático, e deixa o usuário parar o lote", async () => {
+    const { tela, seletor } = monta();
+    await userEvent.upload(seletor, [FATURA_JANEIRO, FATURA_FEVEREIRO, FATURA_MARCO]);
+    await expect.element(tela.getByText("janeiro.falso")).toBeVisible();
+    banco.permite(1);
+    await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("Importando 2 de 3…")).toBeVisible();
+    await tela.getByRole("button", { name: "Interromper o processo" }).click();
+    banco.permite(Number.POSITIVE_INFINITY);
+
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    // o arquivo que o automático salvava fica: o Interromper o processo vale daqui para a frente
+    await expect.poll(nomesGravados).toEqual(["janeiro.falso", "fevereiro.falso"]);
   });
 
   it("mostra a posição do arquivo no lote", async () => {

@@ -1,8 +1,10 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
+import { linkedSignal } from "@angular/core";
 import { output } from "@angular/core";
 import { MatButton } from "@angular/material/button";
+import { MatCheckbox } from "@angular/material/checkbox";
 import { MatChip } from "@angular/material/chips";
 import { MatChipSet } from "@angular/material/chips";
 import { MatMenu } from "@angular/material/menu";
@@ -11,6 +13,7 @@ import { MatMenuTrigger } from "@angular/material/menu";
 import type { Documento } from "../estencil/documento";
 import type { Badge } from "../estencil/estencil";
 import type { Impedimento } from "../estencil/estencil";
+import type { Nome } from "../estencil/estencil";
 import { formatSize } from "./format-size";
 
 /** O lugar do arquivo no lote: o número, contado a partir de 1, e o total de arquivos. */
@@ -21,7 +24,7 @@ export interface PosicaoNoLote {
 
 @Component({
   selector: "app-confirmation",
-  imports: [MatButton, MatChip, MatChipSet, MatMenu, MatMenuItem, MatMenuTrigger],
+  imports: [MatButton, MatCheckbox, MatChip, MatChipSet, MatMenu, MatMenuItem, MatMenuTrigger],
   template: `
     <header>
       <div class="metadata">
@@ -52,6 +55,11 @@ export interface PosicaoNoLote {
       }
       <div class="arquivo">
         @if (lote(); as l) {
+          @if (l.numero < l.total) {
+            <mat-checkbox [checked]="aosProximos()" (change)="aosProximos.set($event.checked)" [disabled]="pode !== true">
+              Aplicar aos próximos {{ nome().plural }}
+            </mat-checkbox>
+          }
           <span class="posicao">{{ l.numero }} de {{ l.total }}</span>
         }
         @if (lote()) {
@@ -69,7 +77,8 @@ export interface PosicaoNoLote {
         } @else {
           <button matButton type="button" (click)="cancelled.emit()">Cancelar</button>
         }
-        <button matButton="filled" type="button" [disabled]="pode !== true" (click)="confirmed.emit()">Confirmar</button>
+        <button matButton="filled" type="button" [disabled]="pode !== true"
+          (click)="confirmed.emit({ aosProximos: aosProximos() })">Confirmar</button>
       </div>
     </footer>
   `,
@@ -177,7 +186,8 @@ export interface PosicaoNoLote {
     // ao lado dos botões: é para o rodapé que o usuário olha para ver o progresso
     .posicao {
       align-self: center;
-      margin-right: 8px;
+      // longe do aplicar aos próximos, à esquerda, e dos botões, à direita
+      margin: 0 8px;
       font: var(--mat-sys-body-medium);
       color: var(--color-text-secondary);
     }
@@ -193,15 +203,23 @@ export interface PosicaoNoLote {
 export class Confirmation {
   readonly documento = input.required<Documento>();
   readonly badge = input.required<Badge>();
+  readonly nome = input.required<Nome>();
   /** Só num lote: o arquivo sozinho não tem posição. */
   readonly lote = input<PosicaoNoLote>();
   /** `true`, ou o impedimento: o Confirmar fica desligado, e a mensagem aparece ao lado. */
   readonly podeConfirmar = input<true | Impedimento>(true);
-  readonly confirmed = output<void>();
+  /** Com `aosProximos`, o usuário pede o mesmo para os próximos arquivos do estêncil, sem tela. */
+  readonly confirmed = output<{ readonly aosProximos: boolean }>();
   /** No lote, o botão se chama Pular: o usuário desiste só deste arquivo. */
   readonly cancelled = output<void>();
   /** Só no lote, pelo menu do Pular: o usuário desiste deste arquivo e dos seguintes. */
   readonly stopped = output<void>();
+
+  /** Só no lote, e não no último arquivo. Desmarcado a cada arquivo. */
+  protected readonly aosProximos = linkedSignal(() => {
+    this.documento();
+    return false;
+  });
 
   protected readonly size = computed(() => formatSize(this.documento().comoBlob().size));
   protected readonly tipo = computed(() => this.documento().comoBlob().type);

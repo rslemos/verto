@@ -18,7 +18,8 @@ import { EstencilPagamentoBndesForm } from "./pagamento-form";
 @Component({
   imports: [Confirmation, EstencilPagamentoBndesForm, SemCaixa],
   template: `
-    <app-confirmation [documento]="documento" [badge]="{ texto: 'Pagamento' }">
+    <app-confirmation [documento]="documento" [badge]="{ texto: 'Pagamento' }"
+      [nome]="{ plural: 'pagamentos do BNDES' }">
       <app-estencil-pagamento-bndes-form appSemCaixa [extraido]="extraido" [(complemento)]="complemento" [pdf]="pdf"/>
     </app-confirmation>
   `,

@@ -25,6 +25,7 @@ export interface ComplementoOfuscadora {
 export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, ComplementoOfuscadora> {
   readonly id = "ofuscadora" as const;
   readonly badge = { icone: "ofuscacao.svg", alt: "Máscara", texto: "Ofuscação" };
+  readonly nome = { plural: "arquivos a ofuscar" };
   private readonly falsos = inject(Falsos);
   private readonly download = inject(Download);
   /** A última whitelist confirmada. */

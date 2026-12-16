@@ -11,10 +11,13 @@ import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 import type { Formulario } from "./estencil";
 import type { Impedimento } from "./estencil";
+import type { Nome } from "./estencil";
 
 /** O documento lido, à espera do usuário. O App vê a ficha sem saber o tipo do extraído nem o do complemento. */
 export interface Ficha {
+  readonly estencilId: string;
   readonly badge: Badge;
+  readonly nome: Nome;
   /**
    * Põe o form do estêncil no lugar dado, ligado ao extraído e ao complemento.
    * O form chega depois de carregado. Com o `descarte` acionado antes da chegada, o form não entra no lugar.
@@ -44,7 +47,9 @@ export class Sessao<D extends DadosExtraidos = DadosExtraidos, C extends object 
     const estencil = this.estencil;
     const complemento = signal(this.ultimoSalvo ?? estencil.complementoInicial());
     return {
+      estencilId: estencil.id,
       badge: estencil.badge,
+      nome: estencil.nome,
       async apresenta(lugar, descarte) {
         const [formulario, pdf] = await Promise.all([estencil.formulario(), documento.comoPdf()]);
         if (descarte.aborted) return;

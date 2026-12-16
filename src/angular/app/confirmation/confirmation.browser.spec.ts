@@ -1,5 +1,6 @@
 import { Component } from "@angular/core";
 import { input } from "@angular/core";
+import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { describe } from "vitest";
 import { expect } from "vitest";
@@ -43,8 +44,10 @@ class FormFalso {
 @Component({
   imports: [Confirmation, FormFalso],
   template: `
-    <app-confirmation [documento]="documento" [badge]="badge" [podeConfirmar]="podeConfirmar" [lote]="lote"
-      (confirmed)="confirmou = true" (cancelled)="cancelou = true" (stopped)="parou = true">
+    <app-confirmation [documento]="documento()" [badge]="badge" [nome]="{ plural: 'pagamentos do BNDES' }"
+      [podeConfirmar]="podeConfirmar" [lote]="lote()"
+      (confirmed)="confirmou = true; aosProximos = $event.aosProximos" (cancelled)="cancelou = true"
+      (stopped)="parou = true">
       <app-form-falso [linhas]="linhas" [pdf]="pdf"/>
     </app-confirmation>
   `,
@@ -52,13 +55,15 @@ class FormFalso {
 class Hospedeiro {
   linhas: readonly number[] = [];
   pdf: Pdf | undefined = undefined;
-  documento = documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf");
+  // signals: o teste troca o arquivo com a confirmação na tela
+  readonly documento = signal(documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf"));
   badge: Badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
   podeConfirmar: true | Impedimento = true;
-  lote: PosicaoNoLote | undefined = undefined;
+  readonly lote = signal<PosicaoNoLote | undefined>(undefined);
   confirmou = false;
   cancelou = false;
   parou = false;
+  aosProximos = false;
 }
 
 function monta(
@@ -73,10 +78,10 @@ function monta(
 ) {
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.podeConfirmar = podeConfirmar;
-  fixture.componentInstance.lote = lote;
+  fixture.componentInstance.lote.set(lote);
   fixture.componentInstance.pdf = pdf;
   if (linhas) fixture.componentInstance.linhas = Array.from({ length: linhas }, (_, i) => i + 1);
-  if (documento) fixture.componentInstance.documento = documento;
+  if (documento) fixture.componentInstance.documento.set(documento);
   if (badge) fixture.componentInstance.badge = badge;
   fixture.detectChanges();
   return { hospedeiro: fixture.componentInstance, tela: page.elementLocator(fixture.nativeElement) };
@@ -221,5 +226,60 @@ describe("Confirmation", () => {
     const meio = window.innerWidth / 2;
     expect(caixa(pular.element()).left).toBeGreaterThan(meio);
     expect(caixa(tela.getByRole("button", { name: "Confirmar" }).element()).left).toBeGreaterThan(meio);
+  });
+
+  it("no lote, oferece aplicar a confirmação aos próximos arquivos do estêncil", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("checkbox", { name: "Aplicar aos próximos pagamentos do BNDES" }).click();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    expect(hospedeiro.confirmou).toBe(true);
+    expect(hospedeiro.aosProximos).toBe(true);
+  });
+
+  it("confirma só o arquivo com o aplicar aos próximos desmarcado", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    expect(hospedeiro.confirmou).toBe(true);
+    expect(hospedeiro.aosProximos).toBe(false);
+  });
+
+  it("desmarca o aplicar aos próximos quando o arquivo muda", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+    const aosProximos = tela.getByRole("checkbox", { name: /^Aplicar aos próximos/ });
+    await aosProximos.click();
+    await expect.element(aosProximos).toBeChecked();
+
+    hospedeiro.documento.set(documentoDeTeste("%PDF-1.7", "outro.pdf", "application/pdf"));
+    hospedeiro.lote.set({ numero: 4, total: 47 });
+
+    await expect.element(tela.getByText("outro.pdf")).toBeVisible();
+    await expect.element(aosProximos).not.toBeChecked();
+  });
+
+  it("não oferece aplicar aos próximos no último arquivo do lote", async () => {
+    const { tela } = monta({ lote: { numero: 47, total: 47 } });
+
+    await expect.element(tela.getByText("47 de 47")).toBeVisible();
+    expect(tela.getByRole("checkbox").query()).toBeNull();
+  });
+
+  it("não oferece aplicar aos próximos fora do lote", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeVisible();
+    expect(tela.getByRole("checkbox").query()).toBeNull();
+  });
+
+  it("não deixa aplicar aos próximos enquanto há um impedimento", async () => {
+    const { tela } = monta({
+      lote: { numero: 3, total: 47 },
+      podeConfirmar: { motivo: "invalido", mensagem: "Nota: falta preencher" },
+    });
+
+    await expect.element(tela.getByRole("checkbox", { name: /^Aplicar aos próximos/ })).toBeDisabled();
   });
 });
