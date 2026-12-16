@@ -501,6 +501,27 @@ describe("Importacao", () => {
     expect(resumo.getByText("Processo interrompido").query()).toBeNull();
   });
 
+  it("conta no resumo os arquivos importados e os ofuscados, cada um com o seu destino", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, [FATURA_JANEIRO, await emBranco("fevereiro.pdf"), FATURA_MARCO]);
+    await tela.getByRole("button", { name: "Importar" }).click();
+    await expect.element(tela.getByText("fevereiro.pdf")).toBeVisible();
+    await escolhe(tela, "Ofuscar");
+    await tela.getByRole("button", { name: "Ofuscar" }).click();
+    await expect.element(tela.getByText("marco.falso")).toBeVisible();
+    await escolhe(tela, "Importar");
+    await tela.getByRole("button", { name: "Importar" }).click();
+
+    const resumo = tela.getByRole("dialog", { name: "Fim do lote" });
+    await expect.element(resumo.getByText("2 importados · 1 ofuscado")).toBeVisible();
+    expect(textos(resumo.getByRole("listitem"))).toEqual([
+      "janeiro.falso Importado",
+      "fevereiro.pdf Ofuscado",
+      "marco.falso Importado",
+    ]);
+  });
+
   it("fecha o resumo com o OK, e a área de soltar recebe o próximo lote", async () => {
     const { tela, seletor } = monta();
     await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);

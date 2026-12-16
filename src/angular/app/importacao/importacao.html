@@ -14,7 +14,7 @@
             @for (p of r.passagens; track $index) {
               <li>
                 <span>{{ p.nome }}</span>
-                <span class="destino">{{ destino(p, r) }}</span>
+                <span class="destino">{{ destino(p) }}</span>
               </li>
             }
           </ol>

@@ -48,7 +48,8 @@ interface Lote {
 interface Passagem {
   readonly nome: string;
   readonly destino:
-    | { readonly tipo: "salvo" }
+    /** `como`: como o final do arquivo chama o arquivo salvo, como "importado" ou "ofuscado". */
+    | { readonly tipo: "salvo"; readonly como: string }
     | { readonly tipo: "duplicado"; readonly mensagem: string }
     | { readonly tipo: "pulado" }
     | { readonly tipo: "naoLido" };
@@ -56,8 +57,6 @@ interface Passagem {
 
 /** O fim do lote de mais de um arquivo. */
 interface Resumo {
-  /** Como o final do lote chama o arquivo salvo: "importado", por exemplo. */
-  readonly salvo: string;
   readonly passagens: readonly Passagem[];
   /** Os arquivos que ficaram sem passar, quando o usuário parou o lote. */
   readonly interrompidos: readonly string[];
@@ -203,7 +202,7 @@ export class Importacao {
     await this.semRepetir(async () => {
       if (aosProximos) lote.automaticos.add(ficha.estencilId);
       await ficha.salva();
-      lote.passagens.push({ nome: documento.nome, destino: { tipo: "salvo" } });
+      lote.passagens.push({ nome: documento.nome, destino: { tipo: "salvo", como: lote.final.salvo } });
       await this.abre(lote, posicao + 1);
     });
   }
@@ -245,18 +244,19 @@ export class Importacao {
     if (estado.etapa === "confirmacao") await this.semRepetir(() => this.encerra(estado.lote, estado.posicao));
   }
 
-  /** As contagens do resumo, como em "12 importados · 1 já importado · 2 pulados". */
+  /** As contagens do resumo, como em "12 importados · 3 ofuscados · 1 já importado · 2 pulados". */
   protected readonly contagens = computed(() => {
     const estado = this.estado();
     if (estado.etapa !== "drop" || !estado.resumo) return "";
-    const { salvo, passagens } = estado.resumo;
-    const conta = (tipo: Passagem["destino"]["tipo"], palavra: string) => {
-      const n = passagens.filter(({ destino }) => destino.tipo === tipo).length;
+    const { passagens } = estado.resumo;
+    const conta = (palavra: string, passou: (destino: Passagem["destino"]) => boolean) => {
+      const n = passagens.filter(({ destino }) => passou(destino)).length;
       return n === 0 ? [] : [`${n} ${n === 1 ? palavra : `${palavra}s`}`];
     };
     return [
-      ...conta("salvo", salvo), ...conta("duplicado", "já importado"), ...conta("pulado", "pulado"),
-      ...conta("naoLido", "não lido"),
+      ...this.finais.flatMap(({ salvo }) => conta(salvo, d => d.tipo === "salvo" && d.como === salvo)),
+      ...conta("já importado", d => d.tipo === "duplicado"), ...conta("pulado", d => d.tipo === "pulado"),
+      ...conta("não lido", d => d.tipo === "naoLido"),
     ].join(" · ");
   });
 
@@ -264,9 +264,9 @@ export class Importacao {
    * O destino do arquivo, como aparece no resumo: com maiúscula, como a mensagem do duplicado, que diz quando ele foi
    * importado.
    */
-  protected destino({ destino }: Passagem, { salvo }: Resumo): string {
+  protected destino({ destino }: Passagem): string {
     switch (destino.tipo) {
-      case "salvo": return salvo.charAt(0).toUpperCase() + salvo.slice(1);
+      case "salvo": return destino.como.charAt(0).toUpperCase() + destino.como.slice(1);
       case "duplicado": return destino.mensagem;
       case "pulado": return "Pulado";
       case "naoLido": return "Não lido";
@@ -331,7 +331,7 @@ export class Importacao {
     if (automatico && pode === true) {
       await this.troca({ etapa: "importando", lote, posicao });
       aviso = await salvaOuAvisa(ficha);
-      if (aviso === undefined) return passa({ tipo: "salvo" });
+      if (aviso === undefined) return passa({ tipo: "salvo", como: lote.final.salvo });
       if (lote.parado) {
         await documento[Symbol.asyncDispose]();
         return this.encerra(lote, posicao);
@@ -352,7 +352,7 @@ export class Importacao {
   private async encerra(lote: Lote, posicao: number): Promise<void> {
     if (lote.arquivos.length === 1) return this.troca({ etapa: "drop" });
     const interrompidos = lote.arquivos.slice(posicao).map(arquivo => arquivo.name);
-    const resumo = { salvo: lote.final.salvo, passagens: lote.passagens, interrompidos };
+    const resumo = { passagens: lote.passagens, interrompidos };
     await this.troca({ etapa: "drop", resumo });
   }
 
