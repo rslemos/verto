@@ -1,7 +1,9 @@
 import { Component } from "@angular/core";
+import { computed } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
 import { Confirmation } from "../confirmation/confirmation";
+import type { PosicaoNoLote } from "../confirmation/confirmation";
 import { Database } from "../database";
 import { DropZone } from "../drop-zone/drop-zone";
 import { ApresentaFicha } from "../estencil/apresenta-ficha";
@@ -42,6 +44,12 @@ export class Importacao {
   private readonly db = inject(Database);
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
+  /** A posição do arquivo da confirmação no lote. O lote de um arquivo só não tem posição. */
+  protected readonly posicaoNoLote = computed((): PosicaoNoLote | undefined => {
+    const estado = this.estado();
+    if (estado.etapa === "drop" || estado.lote.arquivos.length === 1) return undefined;
+    return { numero: estado.posicao + 1, total: estado.lote.arquivos.length };
+  });
   /** Armado por Alt+clique na área de soltar; vale para um lote só. */
   protected readonly ofuscando = signal(false);
   /** A tela em que um clique já está trabalhando. */

@@ -13,6 +13,7 @@ import type { Impedimento } from "../estencil/estencil";
 import type { Pdf } from "../pdf/pdf";
 import { VisualizadorPdf } from "../pdf/visualizador";
 import { Confirmation } from "./confirmation";
+import type { PosicaoNoLote } from "./confirmation";
 import { Conteudo } from "./conteudo";
 import { SemCaixa } from "./sem-caixa";
 
@@ -42,7 +43,8 @@ class FormFalso {
 @Component({
   imports: [Confirmation, FormFalso],
   template: `
-    <app-confirmation [documento]="documento" [badge]="badge" [podeConfirmar]="podeConfirmar" (confirmed)="confirmou = true" (cancelled)="cancelou = true">
+    <app-confirmation [documento]="documento" [badge]="badge" [podeConfirmar]="podeConfirmar" [lote]="lote"
+      (confirmed)="confirmou = true" (cancelled)="cancelou = true">
       <app-form-falso [linhas]="linhas" [pdf]="pdf"/>
     </app-confirmation>
   `,
@@ -53,16 +55,24 @@ class Hospedeiro {
   documento = documentoDeTeste("%PDF-1.7", "contracheque.pdf", "application/pdf");
   badge: Badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
   podeConfirmar: true | Impedimento = true;
+  lote: PosicaoNoLote | undefined = undefined;
   confirmou = false;
   cancelou = false;
 }
 
 function monta(
-  { documento, badge, linhas, pdf, podeConfirmar = true }:
-    { documento?: Documento; badge?: Badge; linhas?: number; pdf?: Pdf; podeConfirmar?: true | Impedimento } = {},
+  { documento, badge, linhas, pdf, podeConfirmar = true, lote }: {
+    documento?: Documento;
+    badge?: Badge;
+    linhas?: number;
+    pdf?: Pdf;
+    podeConfirmar?: true | Impedimento;
+    lote?: PosicaoNoLote;
+  } = {},
 ) {
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.podeConfirmar = podeConfirmar;
+  fixture.componentInstance.lote = lote;
   fixture.componentInstance.pdf = pdf;
   if (linhas) fixture.componentInstance.linhas = Array.from({ length: linhas }, (_, i) => i + 1);
   if (documento) fixture.componentInstance.documento = documento;
@@ -84,6 +94,16 @@ describe("Confirmation", () => {
     await expect.element(tela.getByText("8 bytes")).toBeVisible();
     await expect.element(tela.getByText("application/pdf")).toBeVisible();
     await expect.element(tela.getByText("Pagamento")).toBeVisible();
+  });
+
+  it("mostra no rodapé, ao lado dos botões, a posição do arquivo no lote", async () => {
+    const { tela } = monta({ lote: { numero: 3, total: 47 } });
+    const posicao = tela.getByRole("contentinfo").getByText("3 de 47");
+    await expect.element(posicao).toBeVisible();
+
+    const cancelar = caixa(tela.getByRole("button", { name: "Cancelar" }).element());
+    expect(caixa(posicao.element()).right).toBeLessThanOrEqual(cancelar.left);
+    expect(caixa(posicao.element()).right).toBeGreaterThan(cancelar.left - 50);
   });
 
   it("mostra o ícone do estêncil com o seu texto alternativo", async () => {

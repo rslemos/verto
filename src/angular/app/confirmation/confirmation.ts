@@ -10,6 +10,12 @@ import type { Badge } from "../estencil/estencil";
 import type { Impedimento } from "../estencil/estencil";
 import { formatSize } from "./format-size";
 
+/** O lugar do arquivo no lote: o número, contado a partir de 1, e o total de arquivos. */
+export interface PosicaoNoLote {
+  readonly numero: number;
+  readonly total: number;
+}
+
 @Component({
   selector: "app-confirmation",
   imports: [MatButton, MatChip, MatChipSet],
@@ -40,6 +46,9 @@ import { formatSize } from "./format-size";
       @let pode = podeConfirmar();
       @if (pode !== true) {
         <p class="impedimento">{{ pode.mensagem }}</p>
+      }
+      @if (lote(); as l) {
+        <span class="posicao">{{ l.numero }} de {{ l.total }}</span>
       }
       <button matButton type="button" (click)="cancelled.emit()">Cancelar</button>
       <button matButton="filled" type="button" [disabled]="pode !== true" (click)="confirmed.emit()">Confirmar</button>
@@ -118,6 +127,14 @@ import { formatSize } from "./format-size";
       border-top: 1px solid var(--color-border);
     }
 
+    // ao lado dos botões: é para o rodapé que o usuário olha para ver o progresso
+    .posicao {
+      align-self: center;
+      margin-right: 8px;
+      font: var(--mat-sys-body-medium);
+      color: var(--color-text-secondary);
+    }
+
     // à esquerda, longe dos botões
     .impedimento {
       margin: 0 auto 0 0;
@@ -130,6 +147,8 @@ import { formatSize } from "./format-size";
 export class Confirmation {
   readonly documento = input.required<Documento>();
   readonly badge = input.required<Badge>();
+  /** Só num lote: o arquivo sozinho não tem posição. */
+  readonly lote = input<PosicaoNoLote>();
   /** `true`, ou o impedimento: o Confirmar fica desligado, e a mensagem aparece ao lado. */
   readonly podeConfirmar = input<true | Impedimento>(true);
   readonly confirmed = output<void>();

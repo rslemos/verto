@@ -186,6 +186,25 @@ describe("Importacao", () => {
     expect(nomesGravados()).toEqual(["fevereiro.txt"]);
   });
 
+  it("mostra a posição do arquivo no lote", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
+    await expect.element(tela.getByText("1 de 2")).toBeVisible();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("2 de 2")).toBeVisible();
+  });
+
+  it("não mostra posição quando o usuário solta um arquivo só", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, NOTA);
+    await expect.element(tela.getByText("nota.txt")).toBeVisible();
+
+    expect(tela.getByText("1 de 1").query()).toBeNull();
+  });
+
   it("baixa o PDF ofuscado, sem gravar nada, no modo ofuscar", async () => {
     const { tela, seletor } = monta();
 
