@@ -24,7 +24,7 @@ describe("EstencilFeriasBndes", () => {
     expect(await consulta("SELECT nome, estencil FROM arquivo")).toEqual([
       { nome: "ferias.pdf", estencil: "ferias-bndes" },
     ]);
-    const [linha] = await consulta("SELECT json_extraido FROM estencil_ferias_bndes");
+    const [linha] = await consulta("SELECT json_extraido FROM arquivo_ferias_bndes");
     expect(JSON.parse(String(linha?.["json_extraido"]))).toEqual(JSON.parse(JSON.stringify(FERIAS)));
   });
 });

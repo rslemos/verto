@@ -24,7 +24,7 @@ describe("EstencilPagamentoBndes", () => {
     expect(await consulta("SELECT nome, estencil FROM arquivo")).toEqual([
       { nome: "contracheque.pdf", estencil: "pagamento-bndes" },
     ]);
-    const [linha] = await consulta("SELECT tipo, json_extraido FROM estencil_pagamento_bndes");
+    const [linha] = await consulta("SELECT tipo, json_extraido FROM arquivo_pagamento_bndes");
     expect(linha?.["tipo"]).toBe("mensal");
     expect(JSON.parse(String(linha?.["json_extraido"]))).toEqual(JSON.parse(JSON.stringify(CONTRACHEQUE)));
   });
@@ -32,12 +32,12 @@ describe("EstencilPagamentoBndes", () => {
   it("grava o tipo como nulo quando o usuário não escolhe um tipo", async () => {
     await pagamento.salva(documentoDeTeste("x", "contracheque.pdf"), CONTRACHEQUE, { tipo: undefined });
 
-    expect(await consulta("SELECT tipo FROM estencil_pagamento_bndes")).toEqual([{ tipo: null }]);
+    expect(await consulta("SELECT tipo FROM arquivo_pagamento_bndes")).toEqual([{ tipo: null }]);
   });
 
   it("recusa um tipo de pagamento que não existe", async () => {
     await pagamento.salva(documentoDeTeste("x", "contracheque.pdf"), CONTRACHEQUE, { tipo: undefined });
 
-    await expect(consulta("UPDATE estencil_pagamento_bndes SET tipo = 'bonus'")).rejects.toThrow();
+    await expect(consulta("UPDATE arquivo_pagamento_bndes SET tipo = 'bonus'")).rejects.toThrow();
   });
 });

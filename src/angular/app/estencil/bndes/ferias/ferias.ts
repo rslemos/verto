@@ -212,7 +212,7 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes, 
     await this.db.transaction(async tx => {
       const id = await gravaArquivo(tx, documento, extraido.estencilId);
       await tx.execute(
-        "INSERT INTO estencil_ferias_bndes (arquivo_id, json_extraido) VALUES ($1, $2)",
+        "INSERT INTO arquivo_ferias_bndes (arquivo_id, json_extraido) VALUES ($1, $2)",
         [id, JSON.stringify(extraido)],
       );
     });
