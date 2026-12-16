@@ -44,7 +44,7 @@
   }
   @case ("importando") {
     <div class="importando">
-      <p>Importando {{ e.posicao + 1 }} de {{ e.lote.arquivos.length }}…</p>
+      <p>{{ e.lote.final.andamento }} {{ e.posicao + 1 }} de {{ e.lote.arquivos.length }}…</p>
       <button matButton type="button" (click)="para()">Interromper o processo</button>
     </div>
   }

@@ -27,6 +27,7 @@ export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, Compl
   readonly badge = { icone: "ofuscacao.svg", alt: "Máscara", texto: "Ofuscação" };
   readonly nome = { singular: "arquivo a ofuscar", plural: "arquivos a ofuscar" };
   readonly acao = "Ofuscar";
+  readonly andamento = "Ofuscando";
   readonly salvo = "ofuscado";
   private readonly falsos = inject(Falsos);
   private readonly download = inject(Download);

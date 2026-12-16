@@ -23,6 +23,7 @@ export class EstencilZero implements Final<DadosExtraidosEstencilZero, Complemen
   readonly badge = { texto: "Não reconhecido" };
   readonly nome = { singular: "arquivo não reconhecido", plural: "arquivos não reconhecidos" };
   readonly acao = "Importar";
+  readonly andamento = "Importando";
   readonly salvo = "importado";
   private readonly db = inject(Database);
 

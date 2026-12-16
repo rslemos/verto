@@ -99,7 +99,7 @@ export interface PosicaoNoLote {
           <button matButton type="button" (click)="cancelled.emit({ todosOsDuplicados: false })">Cancelar</button>
         }
         <button matButton="filled" type="button" [disabled]="pode !== true"
-          (click)="confirmed.emit({ aosProximos: aosProximos() })">Confirmar</button>
+          (click)="confirmed.emit({ aosProximos: aosProximos() })">{{ acao() }}</button>
       </div>
     </footer>
   `,
@@ -263,11 +263,11 @@ export class Confirmation {
   readonly nome = input.required<Nome>();
   /** O que o usuário pode fazer com o arquivo, como "Importar" e "Ofuscar". */
   readonly acoes = input.required<readonly string[]>();
-  /** A ação escolhida no menu do selo. */
+  /** A ação escolhida no menu do selo. É também o nome do botão principal. */
   readonly acao = model.required<string>();
   /** Só num lote: o arquivo sozinho não tem posição. */
   readonly lote = input<PosicaoNoLote>();
-  /** `true`, ou o impedimento: o Confirmar fica desligado, e a mensagem aparece ao lado. */
+  /** `true`, ou o impedimento: o botão principal fica desligado, e a mensagem aparece ao lado. */
   readonly podeConfirmar = input<true | Impedimento>(true);
   /** Um problema que não impede confirmar, como o erro de uma tentativa anterior de salvar. */
   readonly aviso = input<string>();
@@ -288,7 +288,7 @@ export class Confirmation {
   });
   /**
    * Só no lote, e não no último arquivo. Desmarcado a cada arquivo.
-   * No arquivo duplicado, vale para o Pular; nos outros, para o Confirmar.
+   * No arquivo duplicado, vale para o Pular; nos outros, para o botão principal.
    */
   protected readonly aosProximos = linkedSignal(() => {
     this.documento();

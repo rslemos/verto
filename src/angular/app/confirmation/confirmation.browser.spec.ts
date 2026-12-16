@@ -5,6 +5,7 @@ import { TestBed } from "@angular/core/testing";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
+import type { Locator } from "vitest/browser";
 import { page } from "vitest/browser";
 import { documentoDeTeste } from "../../../testing/documento";
 import { pdfDeTeste } from "../../../testing/pdf";
@@ -100,6 +101,12 @@ function caixa(elemento: Element | null): DOMRect {
   return elemento.getBoundingClientRect();
 }
 
+/** Escolhe no menu do selo o que fazer com o arquivo. */
+async function escolhe(tela: Locator, acao: string): Promise<void> {
+  await tela.getByRole("button", { name: /: o que fazer com o arquivo$/ }).click();
+  await page.getByRole("menuitemradio", { name: acao }).click();
+}
+
 describe("Confirmation", () => {
   it("mostra o nome, o tamanho e o tipo do arquivo, e o estêncil que o reconheceu", async () => {
     const { tela } = monta();
@@ -143,6 +150,15 @@ describe("Confirmation", () => {
     expect(hospedeiro.acao).toBe("Ofuscar");
   });
 
+  it("dá ao botão principal o nome da ação escolhida", async () => {
+    const { tela } = monta();
+
+    await escolhe(tela, "Ofuscar");
+
+    await expect.element(tela.getByRole("button", { name: "Ofuscar" })).toBeVisible();
+    expect(tela.getByRole("button", { name: "Importar" }).query()).toBeNull();
+  });
+
   it("diz quando o tipo do arquivo é desconhecido", async () => {
     const { tela } = monta({ documento: documentoDeTeste("x", "sem-extensao") });
 
@@ -159,7 +175,7 @@ describe("Confirmation", () => {
     const { tela } = monta({ linhas: 200 });
 
     await expect.element(tela.getByText("contracheque.pdf")).toBeInViewport();
-    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeInViewport();
+    await expect.element(tela.getByRole("button", { name: "Importar" })).toBeInViewport();
     await expect.element(tela.getByText("linha 200", { exact: true })).not.toBeInViewport();
   });
 
@@ -171,7 +187,7 @@ describe("Confirmation", () => {
     const pdf = caixa(documento.element());
     const nome = caixa(tela.getByText("contracheque.pdf").element());
     const form = caixa(tela.getByText("formulário do estêncil").element());
-    const confirmar = caixa(tela.getByRole("button", { name: "Confirmar" }).element());
+    const confirmar = caixa(tela.getByRole("button", { name: "Importar" }).element());
     expect(pdf.top).toBeLessThan(nome.top);
     expect(pdf.bottom).toBeGreaterThan(confirmar.bottom);
     for (const direita of [nome, form, confirmar]) expect(direita.left).toBeGreaterThanOrEqual(pdf.right);
@@ -187,7 +203,7 @@ describe("Confirmation", () => {
   it("avisa quando o usuário confirma", async () => {
     const { hospedeiro, tela } = monta();
 
-    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await tela.getByRole("button", { name: "Importar" }).click();
 
     expect(hospedeiro.confirmou).toBe(true);
     expect(hospedeiro.cancelou).toBe(false);
@@ -196,7 +212,7 @@ describe("Confirmation", () => {
   it("não deixa confirmar enquanto há um impedimento, e mostra o porquê", async () => {
     const { tela } = monta({ podeConfirmar: { motivo: "invalido", mensagem: "Nota: falta preencher" } });
 
-    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    await expect.element(tela.getByRole("button", { name: "Importar" })).toBeDisabled();
     await expect.element(tela.getByText("Nota: falta preencher")).toBeVisible();
   });
 
@@ -214,7 +230,7 @@ describe("Confirmation", () => {
     const { tela } = monta({ aviso: "Erro ao salvar: sem conexão" });
 
     await expect.element(tela.getByText("Erro ao salvar: sem conexão")).toBeVisible();
-    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+    await expect.element(tela.getByRole("button", { name: "Importar" })).toBeEnabled();
   });
 
   it("avisa quando o usuário cancela", async () => {
@@ -260,14 +276,14 @@ describe("Confirmation", () => {
 
     const meio = window.innerWidth / 2;
     expect(caixa(pular.element()).left).toBeGreaterThan(meio);
-    expect(caixa(tela.getByRole("button", { name: "Confirmar" }).element()).left).toBeGreaterThan(meio);
+    expect(caixa(tela.getByRole("button", { name: "Importar" }).element()).left).toBeGreaterThan(meio);
   });
 
   it("no lote, oferece aplicar a confirmação aos próximos arquivos do estêncil", async () => {
     const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
 
     await tela.getByRole("checkbox", { name: "Aplicar aos próximos pagamentos do BNDES" }).click();
-    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await tela.getByRole("button", { name: "Importar" }).click();
 
     expect(hospedeiro.confirmou).toBe(true);
     expect(hospedeiro.aosProximos).toBe(true);
@@ -276,7 +292,7 @@ describe("Confirmation", () => {
   it("confirma só o arquivo com o aplicar aos próximos desmarcado", async () => {
     const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
 
-    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await tela.getByRole("button", { name: "Importar" }).click();
 
     expect(hospedeiro.confirmou).toBe(true);
     expect(hospedeiro.aosProximos).toBe(false);
@@ -305,7 +321,7 @@ describe("Confirmation", () => {
   it("não oferece aplicar aos próximos fora do lote", async () => {
     const { tela } = monta();
 
-    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Importar" })).toBeVisible();
     expect(tela.getByRole("checkbox").query()).toBeNull();
   });
 
