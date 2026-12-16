@@ -1,6 +1,8 @@
 import type { Queryable } from "../database";
 import type { Documento } from "./documento";
 import type { Importado } from "./documento";
+import type { DadosExtraidos } from "./estencil";
+import type { Impedimento } from "./estencil";
 
 /** O SHA-256 do conteúdo, em hexadecimal, como na coluna `arquivo.sha256`. */
 async function sha256(dados: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -42,4 +44,15 @@ export async function procuraImportado(db: Queryable, conteudo: Blob): Promise<I
   if (!(quando instanceof Date) || typeof estencilId !== "string")
     throw new Error(`SELECT em arquivo devolveu linha inesperada: ${String(quando)}, ${String(estencilId)}`);
   return { quando, estencilId };
+}
+
+/** `true` se o arquivo é inédito; senão, o impedimento do duplicado (o conteúdo de outro arquivo já gravado). */
+export function inedito({ importado }: DadosExtraidos): true | Impedimento {
+  if (!importado) return true;
+  const data = importado.quando.toLocaleDateString("pt-BR");
+  const hora = importado.quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return {
+    motivo: "duplicado",
+    mensagem: `Arquivo já importado em ${data} às ${hora}, pelo estêncil ${importado.estencilId}.`,
+  };
 }

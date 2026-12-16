@@ -3,6 +3,7 @@ import { Database } from "../../../database";
 import type { Texto } from "../../../pdf/pdf";
 import { mapeia } from "../../../util/objeto";
 import { gravaArquivo } from "../../arquivo";
+import { inedito } from "../../arquivo";
 import { abaixoDoRotulo } from "../../caixa";
 import type { Caixa } from "../../caixa";
 import { fracaoDeRotulos } from "../../caixa";
@@ -14,6 +15,7 @@ import type { TabelaFixa } from "../../caixa";
 import type { Documento } from "../../documento";
 import type { DadosExtraidos } from "../../estencil";
 import type { Estencil } from "../../estencil";
+import type { Impedimento } from "../../estencil";
 import { resumo } from "../../resumo";
 import type { Resumo } from "../../resumo";
 
@@ -185,7 +187,12 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes, 
         situacao: semRotulo(textos, SITUACAO_DO_RECIBO),
       },
     };
-    return { estencilId: "ferias-bndes", confianca, resumo: resumo(fisico), fisico };
+    const importado = await documento.jaImportado();
+    return { estencilId: "ferias-bndes", confianca, resumo: resumo(fisico), fisico, ...(importado && { importado }) };
+  }
+
+  podeSalvar(extraido: DadosExtraidosFeriasBndes): true | Impedimento {
+    return inedito(extraido);
   }
 
   complementoInicial(): ComplementoFeriasBndes {

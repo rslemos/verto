@@ -3,12 +3,15 @@ import type { Type } from "@angular/core";
 import type { WritableSignal } from "@angular/core";
 import type { Pdf } from "../pdf/pdf";
 import type { Documento } from "./documento";
+import type { Importado } from "./documento";
 import type { Ficha } from "./ficha";
 
 export interface DadosExtraidos {
   readonly estencilId: string;
   /** De 0 a 1: o quanto o arquivo parece ser do tipo do estêncil. */
   readonly confianca: number;
+  /** O arquivo já gravado com o mesmo conteúdo. Só existe no duplicado, e o duplicado nunca é gravado. */
+  readonly importado?: Importado;
 }
 
 /**
