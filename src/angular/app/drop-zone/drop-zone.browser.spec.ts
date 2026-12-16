@@ -11,12 +11,10 @@ import { DropZone } from "./drop-zone";
 @Component({
   imports: [DropZone],
   template: `
-    <app-drop-zone [(alternate)]="alternado" alternateLabel="Arraste arquivos para ofuscar"
-      (filesSelected)="recebidos.push($event)"/>
+    <app-drop-zone (filesSelected)="recebidos.push($event)"/>
   `,
 })
 class Hospedeiro {
-  alternado = false;
   /** Cada entrega, com os seus arquivos. */
   readonly recebidos: (readonly File[])[] = [];
 }
@@ -75,17 +73,5 @@ describe("DropZone", () => {
     await userEvent.upload(seletor, [ARQUIVO, OUTRO]);
 
     expect(hospedeiro.recebidos.map(entrega => entrega.map(f => f.name))).toEqual([["extrato.pdf", "fatura.pdf"]]);
-  });
-
-  it("alterna para o modo alternativo com Alt+clique, e volta", async () => {
-    const { hospedeiro, zona } = monta();
-
-    await zona.click({ modifiers: ["Alt"] });
-    await expect.element(zona.getByText("Arraste arquivos para ofuscar")).toBeVisible();
-    expect(hospedeiro.alternado).toBe(true);
-
-    await zona.click({ modifiers: ["Alt"] });
-    await expect.element(zona.getByText("Arraste arquivos aqui")).toBeVisible();
-    expect(hospedeiro.alternado).toBe(false);
   });
 });

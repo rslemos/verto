@@ -184,19 +184,17 @@ export class Importacao {
     if (estado.etapa !== "confirmacao" || estado.lote.arquivos.length === 1) return undefined;
     return { numero: estado.posicao + 1, total: estado.lote.arquivos.length };
   });
-  /** Armado por Alt+clique na área de soltar; vale para um lote só. */
-  protected readonly ofuscando = signal(false);
   /** A tela em que um clique já está trabalhando. */
   private ocupada: Estado | undefined;
 
   protected async recebe(arquivos: readonly File[]): Promise<void> {
-    // um pipeline e sessões novos a cada lote: as sessões dos estênceis e dos finais começam do zero
+    // um pipeline e sessões novos a cada lote: as sessões dos estênceis e dos finais começam do zero.
+    // Cada lote começa em Importar.
     const lote: Lote = {
-      pipeline: new Pipeline(this.estenceis), final: this.ofuscando() ? this.ofuscadora : this.zero,
+      pipeline: new Pipeline(this.estenceis), final: this.zero,
       sessoes: new Map(this.finais.map(final => [final, new Sessao(final)])), arquivos,
       automaticos: new Set<string>(), pulaDuplicados: false, parado: false, passagens: [],
     };
-    this.ofuscando.set(false);
     await this.abre(lote, 0);
   }
 

@@ -557,29 +557,12 @@ describe("Importacao", () => {
     expect(tela.getByText("1 de 1").query()).toBeNull();
   });
 
-  it("baixa o PDF ofuscado, sem gravar nada, no modo ofuscar", async () => {
+  it("segue com os próximos arquivos do lote na ação que o usuário deixou", async () => {
     const { tela, seletor } = monta();
 
-    await tela.getByText("Arraste arquivos aqui").click({ modifiers: ["Alt"] });
-    await userEvent.upload(seletor, await emBranco());
-    await expect.element(tela.getByText("Ofuscação")).toBeVisible();
-    await expect.element(tela.getByRole("img", { name: "Máscara" })).toBeVisible();
-    await expect.element(tela.getByRole("textbox", { name: "Palavras preservadas" })).toBeVisible();
-    await tela.getByRole("button", { name: "Confirmar" }).click();
-
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
-    expect(banco.confirmadas).toHaveLength(0);
-    expect(download.baixados).toHaveLength(1);
-    expect(download.baixados[0]?.dados.type).toBe("application/pdf");
-    expect(download.baixados[0]?.nome).toMatch(/^ofuscado-.+\.pdf$/);
-  });
-
-  it("ofusca todos os arquivos recebidos juntos no modo ofuscar", async () => {
-    const { tela, seletor } = monta();
-
-    await tela.getByText("Arraste arquivos aqui").click({ modifiers: ["Alt"] });
     await userEvent.upload(seletor, [await emBranco("janeiro.pdf"), await emBranco("fevereiro.pdf")]);
     await expect.element(tela.getByText("janeiro.pdf")).toBeVisible();
+    await escolhe(tela, "Ofuscar");
     await tela.getByRole("button", { name: "Confirmar" }).click();
     await expect.element(tela.getByText("fevereiro.pdf")).toBeVisible();
     await expect.element(tela.getByText("Ofuscação")).toBeVisible();
@@ -596,8 +579,8 @@ describe("Importacao", () => {
   it("guarda a whitelist ao confirmar, e não ao cancelar", async () => {
     const { tela, seletor } = monta();
     const ofusca = async () => {
-      await tela.getByText("Arraste arquivos aqui").click({ modifiers: ["Alt"] });
       await userEvent.upload(seletor, await emBranco());
+      await escolhe(tela, "Ofuscar");
       return tela.getByRole("textbox", { name: "Palavras preservadas" });
     };
 
@@ -612,8 +595,8 @@ describe("Importacao", () => {
   it("não deixa confirmar a ofuscação com a whitelist escrita errado, e diz por quê", async () => {
     const { tela, seletor } = monta();
 
-    await tela.getByText("Arraste arquivos aqui").click({ modifiers: ["Alt"] });
     await userEvent.upload(seletor, await emBranco());
+    await escolhe(tela, "Ofuscar");
     await tela.getByRole("textbox", { name: "Palavras preservadas" }).fill("/(abc/");
 
     await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
@@ -627,12 +610,27 @@ describe("Importacao", () => {
     await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
     await escolhe(tela, "Ofuscar");
     await expect.element(tela.getByText("Ofuscação")).toBeVisible();
+    await expect.element(tela.getByRole("img", { name: "Máscara" })).toBeVisible();
     await expect.element(tela.getByRole("textbox", { name: "Palavras preservadas" })).toBeVisible();
     await tela.getByRole("button", { name: "Confirmar" }).click();
 
     await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
     expect(banco.confirmadas).toHaveLength(0);
     expect(download.baixados).toHaveLength(1);
+    expect(download.baixados[0]?.dados.type).toBe("application/pdf");
+    expect(download.baixados[0]?.nome).toMatch(/^ofuscado-.+\.pdf$/);
+  });
+
+  it("começa cada lote em Importar", async () => {
+    const { tela, seletor } = monta();
+    await userEvent.upload(seletor, await emBranco());
+    await escolhe(tela, "Ofuscar");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+
+    await userEvent.upload(seletor, await emBranco());
+
+    await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
   });
 
   it("guarda o complemento editado quando o usuário vai a Ofuscar e volta a Importar", async () => {
@@ -647,17 +645,6 @@ describe("Importacao", () => {
     await escolhe(tela, "Ofuscar");
 
     await expect.element(tela.getByRole("textbox", { name: "Palavras preservadas" })).toHaveValue("Saldo");
-  });
-
-  it("segue com os próximos arquivos do lote na ação que o usuário deixou", async () => {
-    const { tela, seletor } = monta();
-
-    await userEvent.upload(seletor, [await emBranco("janeiro.pdf"), await emBranco("fevereiro.pdf")]);
-    await escolhe(tela, "Ofuscar");
-    await tela.getByRole("button", { name: "Confirmar" }).click();
-
-    await expect.element(tela.getByText("fevereiro.pdf")).toBeVisible();
-    await expect.element(tela.getByText("Ofuscação")).toBeVisible();
   });
 
   it("deixa ofuscar o arquivo já importado", async () => {

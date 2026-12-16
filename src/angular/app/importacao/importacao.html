@@ -1,9 +1,7 @@
 @let e = estado();
 @switch (e.etapa) {
   @case ("drop") {
-    <app-drop-zone style="--alternate-accent: var(--color-ofuscacao)"
-      [(alternate)]="ofuscando" alternateLabel="Arraste arquivos para ofuscar"
-      (filesSelected)="recebe($event)"/>
+    <app-drop-zone (filesSelected)="recebe($event)"/>
     @if (e.resumo; as r) {
       <!-- o próximo lote, arrastado por cima do card, cai na área de soltar -->
       <mat-card class="resumo" role="dialog" aria-labelledby="titulo-do-resumo" (dragenter)="fechaResumo()">
