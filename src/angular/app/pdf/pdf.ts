@@ -51,7 +51,10 @@ class PdfDoPdfjs implements Pdf {
       });
   }
 
-  fecha(): Promise<void> {
+  async fecha(): Promise<void> {
+    // o visualizador pode ter pedido páginas que ainda não chegaram: com o PDF já fechado, a recusa delas ficaria
+    // solta dentro do pdfjs
+    await Promise.allSettled(Array.from({ length: this.paginas }, (_, i) => this.documento.getPage(i + 1)));
     return this.documento.loadingTask.destroy();
   }
 }
