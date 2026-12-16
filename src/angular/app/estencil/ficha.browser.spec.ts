@@ -48,8 +48,11 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly salvos: { documento: Documento; extraido: DadosExtraidosFalso; complemento: ComplementoFalso }[] = [];
   readonly podeSalvar?: (extraido: DadosExtraidosFalso, complemento: ComplementoFalso) => true | Impedimento;
 
-  /** Com `exigeNota`, só salva com a nota preenchida. O impedimento cita o título do extraído. */
-  constructor(exigeNota = false) {
+  /**
+   * Com `exigeNota`, só salva com a nota preenchida. O impedimento cita o título do extraído.
+   * O form só chega depois da `chegadaDoForm`.
+   */
+  constructor(exigeNota = false, private readonly chegadaDoForm = Promise.resolve()) {
     if (exigeNota)
       this.podeSalvar = ({ titulo }, { nota }) =>
         nota.trim() !== "" || { motivo: "invalido", mensagem: `${titulo}: falta a nota` };
@@ -65,6 +68,7 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   }
 
   async formulario() {
+    await this.chegadaDoForm;
     return FormFalso;
   }
 
@@ -75,10 +79,10 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
 
 @Component({
   imports: [ApresentaFicha],
-  template: `<ng-container [appFicha]="ficha"/>`,
+  template: `<ng-container [appFicha]="ficha()"/>`,
 })
 class Hospedeiro {
-  ficha!: Ficha;
+  readonly ficha = input.required<Ficha>();
 }
 
 /** Um documento com o PDF dado, ou sem PDF. */
@@ -94,7 +98,7 @@ function monta(pdf?: Pdf, exigeNota = false) {
   const documento = documentoFalso(pdf);
   const ficha = abreFicha(estencil, EXTRAIDO, documento);
   const fixture = TestBed.createComponent(Hospedeiro);
-  fixture.componentInstance.ficha = ficha;
+  fixture.componentRef.setInput("ficha", ficha);
   fixture.detectChanges();
   return { documento, estencil, ficha, tela: page.elementLocator(fixture.nativeElement) };
 }
@@ -166,5 +170,31 @@ describe("abreFicha", () => {
     const { tela } = monta();
 
     await expect.element(tela.getByText("sem PDF")).toBeVisible();
+  });
+});
+
+describe("ApresentaFicha", () => {
+  it("descarta o form da ficha anterior quando ele chega depois da ficha nova", async () => {
+    let soltaForm = () => {};
+    const chegadaDoForm = new Promise<void>(resolve => (soltaForm = resolve));
+    const extraido = { ...EXTRAIDO, titulo: "Extrato de fevereiro" };
+    const anterior = abreFicha(new EstencilFalso(false, chegadaDoForm), extraido, documentoFalso());
+    let apresentacaoAnterior: Promise<void> | undefined;
+    const fixture = TestBed.createComponent(Hospedeiro);
+    fixture.componentRef.setInput("ficha", {
+      ...anterior,
+      apresenta: (lugar, descarte) => (apresentacaoAnterior = anterior.apresenta(lugar, descarte)),
+    } satisfies Ficha);
+    fixture.detectChanges();
+    const tela = page.elementLocator(fixture.nativeElement);
+
+    fixture.componentRef.setInput("ficha", abreFicha(new EstencilFalso(), EXTRAIDO, documentoFalso()));
+    fixture.detectChanges();
+    await expect.element(tela.getByRole("heading", { name: "Extrato de março" })).toBeVisible();
+    soltaForm();
+    await apresentacaoAnterior;
+    await fixture.whenStable();
+
+    expect(tela.getByRole("heading").elements().map(titulo => titulo.textContent)).toEqual(["Extrato de março"]);
   });
 });

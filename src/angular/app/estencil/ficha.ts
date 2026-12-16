@@ -15,8 +15,11 @@ import type { Impedimento } from "./estencil";
 /** O documento lido, à espera do usuário. O App vê a ficha sem saber o tipo do extraído nem o do complemento. */
 export interface Ficha {
   readonly badge: Badge;
-  /** Põe o form do estêncil no lugar dado, ligado ao extraído e ao complemento. */
-  apresenta(lugar: ViewContainerRef): Promise<void>;
+  /**
+   * Põe o form do estêncil no lugar dado, ligado ao extraído e ao complemento.
+   * O form chega depois de carregado. Com o `descarte` acionado antes da chegada, o form não entra no lugar.
+   */
+  apresenta(lugar: ViewContainerRef, descarte: AbortSignal): Promise<void>;
   /** Salva o documento com o extraído e com o complemento editado pelo usuário. */
   salva(): Promise<void>;
   /** `true` se o estêncil aceita salvar o complemento como está; senão, o impedimento. */
@@ -37,8 +40,9 @@ export function abreFicha<D extends DadosExtraidos, C extends object>(
   const complemento = signal(estencil.complementoInicial());
   return {
     badge: estencil.badge,
-    async apresenta(lugar) {
+    async apresenta(lugar, descarte) {
       const [formulario, pdf] = await Promise.all([estencil.formulario(), documento.comoPdf()]);
+      if (descarte.aborted) return;
       lugar.createComponent(formulario, {
         directives: [SemCaixa],
         bindings: [

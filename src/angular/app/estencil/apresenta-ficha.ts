@@ -16,10 +16,13 @@ export class ApresentaFicha {
   private readonly lugar = inject(ViewContainerRef);
 
   constructor() {
-    effect(() => {
+    effect(onCleanup => {
       const ficha = this.appFicha();
+      // o form da ficha anterior pode chegar depois da troca de ficha: ele é descartado
+      const descarte = new AbortController();
+      onCleanup(() => descarte.abort());
       this.lugar.clear();
-      void ficha.apresenta(this.lugar);
+      void ficha.apresenta(this.lugar, descarte.signal);
     });
   }
 }
