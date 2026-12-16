@@ -171,7 +171,7 @@ export interface ComplementoPagamentoBndes {
 export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoBndes, ComplementoPagamentoBndes> {
   readonly id = "pagamento-bndes" as const;
   readonly badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
-  readonly nome = { plural: "pagamentos do BNDES" };
+  readonly nome = { singular: "pagamento do BNDES", plural: "pagamentos do BNDES" };
   private readonly db = inject(Database);
 
   async tentaExtrair(documento: Documento): Promise<DadosExtraidosPagamentoBndes | undefined> {

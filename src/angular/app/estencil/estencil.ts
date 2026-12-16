@@ -32,6 +32,8 @@ export type Badge =
 
 /** Como o app chama os arquivos do estêncil. */
 export interface Nome {
+  /** Como em "Arquivo já importado …, como pagamento do BNDES". */
+  readonly singular: string;
   /** Como em "Aplicar aos próximos pagamentos do BNDES". */
   readonly plural: string;
 }

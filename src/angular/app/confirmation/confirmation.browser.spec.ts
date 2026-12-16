@@ -44,7 +44,8 @@ class FormFalso {
 @Component({
   imports: [Confirmation, FormFalso],
   template: `
-    <app-confirmation [documento]="documento()" [badge]="badge" [nome]="{ plural: 'pagamentos do BNDES' }"
+    <app-confirmation [documento]="documento()" [badge]="badge"
+      [nome]="{ singular: 'pagamento do BNDES', plural: 'pagamentos do BNDES' }"
       [podeConfirmar]="podeConfirmar" [lote]="lote()" [aviso]="aviso"
       (confirmed)="confirmou = true; aosProximos = $event.aosProximos" (stopped)="parou = true"
       (cancelled)="cancelou = true; todosOsDuplicados = $event.todosOsDuplicados">
@@ -184,6 +185,16 @@ describe("Confirmation", () => {
 
     await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
     await expect.element(tela.getByText("Nota: falta preencher")).toBeVisible();
+  });
+
+  it("quebra a mensagem do impedimento onde ela pede", async () => {
+    const mensagem = "Arquivo já importado em 20/03/2026 às 14:03,\ncomo pagamento do BNDES.";
+    const { tela } = monta({ podeConfirmar: { motivo: "duplicado", mensagem } });
+    const texto = tela.getByText(/^Arquivo já importado/);
+    await expect.element(texto).toBeVisible();
+
+    const alturaDaLinha = parseFloat(getComputedStyle(texto.element()).lineHeight);
+    expect(Math.round(caixa(texto.element()).height / alturaDaLinha)).toBe(2);
   });
 
   it("mostra o aviso, e deixa confirmar", async () => {

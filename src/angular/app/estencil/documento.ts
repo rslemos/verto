@@ -3,7 +3,8 @@ import type { Pdf } from "../pdf/pdf";
 /** O arquivo já gravado com o mesmo conteúdo: quando, e por qual estêncil. */
 export interface Importado {
   readonly quando: Date;
-  readonly estencilId: string;
+  /** O nome do estêncil que gravou o arquivo, como em "pagamento do BNDES". */
+  readonly estencil: string;
 }
 
 /** Procura o arquivo já gravado com o conteúdo dado. */

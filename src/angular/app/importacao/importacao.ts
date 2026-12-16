@@ -130,6 +130,7 @@ interface Confirmacao {
     .destino {
       color: var(--color-text-secondary);
       text-align: right;
+      white-space: pre-line;
     }
 
     .interrompido {
@@ -154,6 +155,10 @@ export class Importacao {
   private readonly zero = new EstencilZero();
   private readonly ofuscadora = new EstencilOfuscadora();
   private readonly db = inject(Database);
+  /** O nome de cada estêncil pelo id: a mensagem do arquivo já importado diz como foi importado. */
+  private readonly nomes = new Map(
+    [...this.estenceis, this.zero, this.ofuscadora].map(({ id, nome }) => [id, nome.singular]),
+  );
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
   /** A posição do arquivo da confirmação no lote. O lote de um arquivo só não tem posição. */
@@ -266,7 +271,7 @@ export class Importacao {
     // o usuário pode parar o lote enquanto o automático salva
     if (!arquivo || lote.parado) return this.encerra(lote, posicao);
     // a importação abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
-    const documento = new DocumentoAberto(arquivo, conteudo => procuraImportado(this.db, conteudo));
+    const documento = new DocumentoAberto(arquivo, conteudo => procuraImportado(this.db, conteudo, this.nomes));
     const passa = async (destino: Passagem["destino"]) => {
       await documento[Symbol.asyncDispose]();
       lote.passagens.push({ nome: arquivo.name, destino });

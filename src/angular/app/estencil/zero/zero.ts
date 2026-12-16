@@ -21,7 +21,7 @@ export interface ComplementoEstencilZero {
 export class EstencilZero implements Final<DadosExtraidosEstencilZero, ComplementoEstencilZero> {
   readonly id = "zero" as const;
   readonly badge = { texto: "Não reconhecido" };
-  readonly nome = { plural: "arquivos não reconhecidos" };
+  readonly nome = { singular: "arquivo não reconhecido", plural: "arquivos não reconhecidos" };
   readonly salvo = "importado";
   private readonly db = inject(Database);
 

@@ -204,6 +204,7 @@ export interface PosicaoNoLote {
 
     .impedimento {
       margin: 0;
+      white-space: pre-line;
       align-self: center;
       color: var(--mat-sys-error);
       font: var(--mat-sys-body-medium);

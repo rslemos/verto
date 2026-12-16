@@ -34,8 +34,15 @@ export async function gravaArquivo(tx: Queryable, documento: Documento, estencil
   return id;
 }
 
-/** Procura o arquivo gravado com o mesmo conteúdo. */
-export async function procuraImportado(db: Queryable, conteudo: Blob): Promise<Importado | undefined> {
+/**
+ * Procura o arquivo gravado com o mesmo conteúdo.
+ * O estêncil que o gravou vem pelo nome dado ao id, ou pelo próprio id, se o estêncil não existe mais.
+ */
+export async function procuraImportado(
+  db: Queryable,
+  conteudo: Blob,
+  nomes: ReadonlyMap<string, string>,
+): Promise<Importado | undefined> {
   const hash = await sha256(new Uint8Array(await conteudo.arrayBuffer()));
   const [linha] = await db.query("SELECT criado_em, estencil FROM arquivo WHERE sha256 = $1", [hash]);
   if (!linha) return undefined;
@@ -43,7 +50,7 @@ export async function procuraImportado(db: Queryable, conteudo: Blob): Promise<I
   const estencilId = linha["estencil"];
   if (!(quando instanceof Date) || typeof estencilId !== "string")
     throw new Error(`SELECT em arquivo devolveu linha inesperada: ${String(quando)}, ${String(estencilId)}`);
-  return { quando, estencilId };
+  return { quando, estencil: nomes.get(estencilId) ?? estencilId };
 }
 
 /** `true` se o arquivo é inédito; senão, o impedimento do duplicado (o conteúdo de outro arquivo já gravado). */
@@ -53,6 +60,7 @@ export function inedito({ importado }: DadosExtraidos): true | Impedimento {
   const hora = importado.quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   return {
     motivo: "duplicado",
-    mensagem: `Arquivo já importado em ${data} às ${hora}, pelo estêncil ${importado.estencilId}.`,
+    // a quebra fica sempre no mesmo lugar: a mensagem é longa para o rodapé e para o resumo
+    mensagem: `Arquivo já importado em ${data} às ${hora},\ncomo ${importado.estencil}.`,
   };
 }

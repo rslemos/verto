@@ -17,7 +17,7 @@ import { EstencilZero } from "./zero/zero";
 /** Reconhece qualquer arquivo com a confiança dada, ou nenhum, sem olhar o documento. */
 class EstencilFalso implements Estencil {
   readonly badge: Badge;
-  readonly nome = { plural: "falsos" };
+  readonly nome = { singular: "falso", plural: "falsos" };
 
   constructor(readonly id: string, private readonly confianca?: number) {
     this.badge = { texto: id };
@@ -46,7 +46,7 @@ class EstencilFalso implements Estencil {
 class FinalFalso implements Final {
   readonly id = "final";
   readonly badge = { texto: "final" };
-  readonly nome = { plural: "finais" };
+  readonly nome = { singular: "final", plural: "finais" };
   readonly salvo = "finalizado";
   readonly vencedores: (string | undefined)[] = [];
 

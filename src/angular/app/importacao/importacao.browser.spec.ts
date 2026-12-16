@@ -131,7 +131,7 @@ class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
 class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly id = "falso";
   readonly badge = { texto: "Falso" };
-  readonly nome = { plural: "falsos" };
+  readonly nome = { singular: "falso", plural: "falsos" };
   private readonly db = inject(Database);
 
   async tentaExtrair(documento: Documento): Promise<DadosExtraidosFalso | undefined> {
@@ -266,7 +266,7 @@ describe("Importacao", () => {
 
     await userEvent.upload(seletor, new File([NOTA], "copia da nota.txt", { type: "text/plain" }));
 
-    await expect.element(tela.getByText(/^Arquivo já importado em .+, pelo estêncil zero\.$/)).toBeVisible();
+    await expect.element(tela.getByText(/^Arquivo já importado em .+,\ncomo arquivo não reconhecido\.$/)).toBeVisible();
     await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
     await tela.getByRole("button", { name: "Cancelar" }).click();
     await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
@@ -487,7 +487,7 @@ describe("Importacao", () => {
     await expect.element(resumo.getByText("2 importados · 1 já importado · 1 pulado · 1 não lido")).toBeVisible();
     expect(textos(resumo.getByRole("listitem"))).toEqual([
       "janeiro.falso Importado",
-      expect.stringMatching(/^copia de fevereiro\.falso Arquivo já importado em .+\.$/),
+      expect.stringMatching(/^copia de fevereiro\.falso Arquivo já importado em .+,\ncomo falso\.$/),
       "maio.falso Não lido",
       "marco.falso Importado",
       "janeiro.txt Pulado",
