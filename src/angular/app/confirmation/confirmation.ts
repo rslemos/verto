@@ -202,15 +202,16 @@ export interface PosicaoNoLote {
       visibility: visible;
     }
 
+    // a mensagem fica numa linha própria, acima dos botões: assim a barra dos botões não aperta
     footer {
       grid-area: footer;
       display: flex;
+      flex-direction: column;
       gap: 8px;
       padding: 12px 20px;
       border-top: 1px solid var(--color-border);
     }
 
-    // o impedimento fica à esquerda, longe dos botões do arquivo
     .arquivo {
       display: flex;
       gap: 8px;
@@ -250,8 +251,6 @@ export interface PosicaoNoLote {
 
     .impedimento {
       margin: 0;
-      white-space: pre-line;
-      align-self: center;
       color: var(--mat-sys-error);
       font: var(--mat-sys-body-medium);
     }

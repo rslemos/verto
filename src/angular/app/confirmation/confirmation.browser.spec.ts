@@ -216,14 +216,16 @@ describe("Confirmation", () => {
     await expect.element(tela.getByText("Nota: falta preencher")).toBeVisible();
   });
 
-  it("quebra a mensagem do impedimento onde ela pede", async () => {
+  it("põe a mensagem do impedimento acima dos botões, e a quebra só onde falta espaço", async () => {
     const mensagem = "Arquivo já importado em 20/03/2026 às 14:03,\ncomo pagamento do BNDES.";
     const { tela } = monta({ podeConfirmar: { motivo: "duplicado", mensagem } });
     const texto = tela.getByText(/^Arquivo já importado/);
     await expect.element(texto).toBeVisible();
 
     const alturaDaLinha = parseFloat(getComputedStyle(texto.element()).lineHeight);
-    expect(Math.round(caixa(texto.element()).height / alturaDaLinha)).toBe(2);
+    expect(Math.round(caixa(texto.element()).height / alturaDaLinha)).toBe(1);
+    const botao = caixa(tela.getByRole("button", { name: "Importar" }).element());
+    expect(caixa(texto.element()).bottom).toBeLessThanOrEqual(botao.top);
   });
 
   it("mostra o aviso, e deixa confirmar", async () => {
