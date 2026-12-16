@@ -8,8 +8,8 @@ import type { Documento } from "../documento";
 import type { DadosExtraidos } from "../estencil";
 import type { Final } from "../estencil";
 import type { Impedimento } from "../estencil";
-import { abreFicha } from "../ficha";
 import type { Ficha } from "../ficha";
+import type { Sessao } from "../ficha";
 
 /** A ofuscadora não extrai nada: ela só reescreve o arquivo. */
 export interface DadosExtraidosOfuscadora extends DadosExtraidos {
@@ -31,8 +31,12 @@ export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, Compl
   private readonly preservadas = guardado("verto.preservadas");
 
   // fica com todo arquivo: a ofuscadora ainda não usa o vencedor
-  async finaliza(documento: Documento, _vencedor: Ficha | undefined): Promise<Ficha> {
-    return abreFicha(this, { estencilId: "ofuscadora", confianca: 0 }, documento);
+  async finaliza(
+    documento: Documento,
+    _vencedor: Ficha | undefined,
+    sessao: Sessao<DadosExtraidosOfuscadora, ComplementoOfuscadora>,
+  ): Promise<Ficha> {
+    return sessao.abreFicha({ estencilId: "ofuscadora", confianca: 0 }, documento);
   }
 
   complementoInicial(): ComplementoOfuscadora {

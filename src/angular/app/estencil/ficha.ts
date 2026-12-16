@@ -27,32 +27,42 @@ export interface Ficha {
 }
 
 /**
- * Abre a ficha do extraído, com o complemento inicial do estêncil.
- * Este é o único lugar onde o extraído e o complemento se encontram.
- * A ficha lê o documento (o PDF para o form) sem fechá-lo: quem abriu o documento o fecha.
+ * O uso de um estêncil ao longo de um lote. A sessão guarda o último complemento salvo: a próxima ficha do mesmo
+ * estêncil abre com ele. Só a primeira ficha abre com o complemento inicial do estêncil.
  */
-export function abreFicha<D extends DadosExtraidos, C extends object>(
-  // sem o tentaExtrair, que a ficha não usa: assim o final também abre a própria ficha
-  estencil: Omit<Estencil<D, C>, "tentaExtrair">,
-  extraido: D,
-  documento: Documento,
-): Ficha {
-  const complemento = signal(estencil.complementoInicial());
-  return {
-    badge: estencil.badge,
-    async apresenta(lugar, descarte) {
-      const [formulario, pdf] = await Promise.all([estencil.formulario(), documento.comoPdf()]);
-      if (descarte.aborted) return;
-      lugar.createComponent(formulario, {
-        directives: [SemCaixa],
-        bindings: [
-          inputBinding("pdf" satisfies keyof Formulario<D, C>, () => pdf),
-          inputBinding("extraido" satisfies keyof Formulario<D, C>, () => extraido),
-          twoWayBinding("complemento" satisfies keyof Formulario<D, C>, complemento),
-        ],
-      });
-    },
-    salva: () => estencil.salva(documento, extraido, complemento()),
-    podeSalvar: computed(() => estencil.podeSalvar?.(extraido, complemento()) ?? true),
-  };
+export class Sessao<D extends DadosExtraidos = DadosExtraidos, C extends object = object> {
+  private ultimoSalvo: C | undefined;
+
+  // sem o tentaExtrair, que a ficha não usa: assim o final também tem a sua sessão
+  constructor(private readonly estencil: Omit<Estencil<D, C>, "tentaExtrair">) {}
+
+  /**
+   * Abre a ficha do extraído. Este é o único lugar onde o extraído e o complemento se encontram.
+   * A ficha lê o documento (o PDF para o form) sem fechá-lo: quem abriu o documento o fecha.
+   */
+  abreFicha(extraido: D, documento: Documento): Ficha {
+    const estencil = this.estencil;
+    const complemento = signal(this.ultimoSalvo ?? estencil.complementoInicial());
+    return {
+      badge: estencil.badge,
+      async apresenta(lugar, descarte) {
+        const [formulario, pdf] = await Promise.all([estencil.formulario(), documento.comoPdf()]);
+        if (descarte.aborted) return;
+        lugar.createComponent(formulario, {
+          directives: [SemCaixa],
+          bindings: [
+            inputBinding("pdf" satisfies keyof Formulario<D, C>, () => pdf),
+            inputBinding("extraido" satisfies keyof Formulario<D, C>, () => extraido),
+            twoWayBinding("complemento" satisfies keyof Formulario<D, C>, complemento),
+          ],
+        });
+      },
+      salva: async () => {
+        const salvo = complemento();
+        await estencil.salva(documento, extraido, salvo);
+        this.ultimoSalvo = salvo;
+      },
+      podeSalvar: computed(() => estencil.podeSalvar?.(extraido, complemento()) ?? true),
+    };
+  }
 }

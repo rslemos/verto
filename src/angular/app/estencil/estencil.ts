@@ -5,6 +5,7 @@ import type { Pdf } from "../pdf/pdf";
 import type { Documento } from "./documento";
 import type { Importado } from "./documento";
 import type { Ficha } from "./ficha";
+import type { Sessao } from "./ficha";
 
 export interface DadosExtraidos {
   readonly estencilId: string;
@@ -50,10 +51,11 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
 /**
  * Vê o documento depois da lista de estênceis, e sempre responde: com a ficha dele mesmo, ou com a do vencedor.
  * - `vencedor`: a ficha do estêncil escolhido na lista; `undefined` se nenhum estêncil reconheceu o documento.
+ * - `sessao`: a sessão do próprio final, para abrir a ficha dele.
  */
 export interface Final<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
   extends Omit<Estencil<D, C>, "tentaExtrair"> {
-  finaliza(documento: Documento, vencedor: Ficha | undefined): Promise<Ficha>;
+  finaliza(documento: Documento, vencedor: Ficha | undefined, sessao: Sessao<D, C>): Promise<Ficha>;
 }
 
 /**

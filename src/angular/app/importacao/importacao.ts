@@ -38,9 +38,9 @@ type Estado =
   templateUrl: "./importacao.html",
 })
 export class Importacao {
-  private readonly normal = new Pipeline(inject(ESTENCEIS), new EstencilZero());
-  // a ofuscadora ainda não usa o vencedor: nenhum estêncil precisa ler o arquivo
-  private readonly ofuscar = new Pipeline([], new EstencilOfuscadora());
+  private readonly estenceis = inject(ESTENCEIS);
+  private readonly zero = new EstencilZero();
+  private readonly ofuscadora = new EstencilOfuscadora();
   private readonly db = inject(Database);
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
@@ -56,7 +56,9 @@ export class Importacao {
   private ocupada: Estado | undefined;
 
   protected async recebe(arquivos: readonly File[]): Promise<void> {
-    const pipeline = this.ofuscando() ? this.ofuscar : this.normal;
+    // um pipeline novo a cada lote: as sessões dos estênceis começam do zero.
+    // A ofuscadora ainda não usa o vencedor: nenhum estêncil precisa ler o arquivo.
+    const pipeline = this.ofuscando() ? new Pipeline([], this.ofuscadora) : new Pipeline(this.estenceis, this.zero);
     this.ofuscando.set(false);
     await this.abre({ pipeline, arquivos }, 0);
   }

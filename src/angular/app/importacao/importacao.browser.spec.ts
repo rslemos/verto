@@ -1,3 +1,7 @@
+import { Component } from "@angular/core";
+import { inject } from "@angular/core";
+import { input } from "@angular/core";
+import { model } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { PDFDocument } from "pdf-lib";
 import { beforeEach } from "vitest";
@@ -12,8 +16,16 @@ import type { DbResult } from "../../../electron/api";
 import type { DbValue } from "../../../electron/api";
 import type { ElectronApi } from "../../../electron/api";
 import type { TxId } from "../../../electron/api";
-import { Importacao } from "./importacao";
+import { Database } from "../database";
 import { Download } from "../download";
+import { gravaArquivo } from "../estencil/arquivo";
+import type { Documento } from "../estencil/documento";
+import { ESTENCEIS } from "../estencil/estenceis";
+import type { DadosExtraidos } from "../estencil/estencil";
+import type { Estencil } from "../estencil/estencil";
+import type { Formulario } from "../estencil/estencil";
+import type { Pdf } from "../pdf/pdf";
+import { Importacao } from "./importacao";
 
 interface Instrucao {
   readonly sql: string;
@@ -70,6 +82,51 @@ class DownloadFalso implements Download {
   }
 }
 
+interface DadosExtraidosFalso extends DadosExtraidos {
+  readonly estencilId: "falso";
+}
+
+interface ComplementoFalso {
+  readonly nota: string;
+}
+
+@Component({
+  selector: "app-form-falso",
+  template: `<label>Nota <input #campo [value]="complemento().nota" (input)="complemento.set({ nota: campo.value })"></label>`,
+})
+class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
+  readonly extraido = input.required<DadosExtraidosFalso>();
+  readonly complemento = model.required<ComplementoFalso>();
+  readonly pdf = input<Pdf>();
+}
+
+/** Um estêncil ao lado do zero: reconhece o arquivo com a extensão .falso, e grava a nota do usuário. */
+class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
+  readonly id = "falso";
+  readonly badge = { texto: "Falso" };
+  private readonly db = inject(Database);
+
+  async tentaExtrair(documento: Documento): Promise<DadosExtraidosFalso | undefined> {
+    if (!documento.nome.endsWith(".falso")) return undefined;
+    return { estencilId: "falso", confianca: 1 };
+  }
+
+  complementoInicial(): ComplementoFalso {
+    return { nota: "" };
+  }
+
+  async formulario() {
+    return FormFalso;
+  }
+
+  async salva(documento: Documento, extraido: DadosExtraidosFalso, { nota }: ComplementoFalso): Promise<void> {
+    await this.db.transaction(async tx => {
+      const id = await gravaArquivo(tx, documento, extraido.estencilId);
+      await tx.execute("INSERT INTO estencil_falso (arquivo_id, nota) VALUES ($1, $2)", [id, nota]);
+    });
+  }
+}
+
 let banco: BancoFalso;
 let download: DownloadFalso;
 
@@ -78,7 +135,12 @@ beforeEach(() => {
   window.api = banco;
   download = new DownloadFalso();
   localStorage.clear();
-  TestBed.configureTestingModule({ providers: [{ provide: Download, useValue: download }] });
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: Download, useValue: download },
+      { provide: ESTENCEIS, useFactory: () => [new EstencilFalso()] },
+    ],
+  });
 });
 
 function monta() {
@@ -97,6 +159,9 @@ const NOTA = new File(["só texto"], "nota.txt", { type: "text/plain" });
 const JANEIRO = new File(["saldo de janeiro"], "janeiro.txt", { type: "text/plain" });
 const FEVEREIRO = new File(["saldo de fevereiro"], "fevereiro.txt", { type: "text/plain" });
 const MARCO = new File(["saldo de março"], "marco.txt", { type: "text/plain" });
+// arquivos do estêncil falso
+const FATURA_JANEIRO = new File(["fatura de janeiro"], "janeiro.falso");
+const FATURA_FEVEREIRO = new File(["fatura de fevereiro"], "fevereiro.falso");
 
 /** O nome de cada arquivo gravado, na ordem da gravação. */
 function nomesGravados(): DbValue[] {
@@ -199,6 +264,39 @@ describe("Importacao", () => {
 
     await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
     expect(nomesGravados()).toEqual(["janeiro.txt"]);
+  });
+
+  it("abre o próximo arquivo de cada estêncil com o último complemento salvo para aquele estêncil", async () => {
+    const { tela, seletor } = monta();
+    const nota = tela.getByRole("textbox", { name: "Nota" });
+    const observacao = tela.getByRole("textbox", { name: "Observação" });
+
+    await userEvent.upload(seletor, [FATURA_JANEIRO, JANEIRO, FATURA_FEVEREIRO, FEVEREIRO]);
+    await expect.element(tela.getByText("janeiro.falso")).toBeVisible();
+    await nota.fill("da fatura");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+    await observacao.fill("do saldo");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("fevereiro.falso")).toBeVisible();
+    await expect.element(nota).toHaveValue("da fatura");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await expect.element(observacao).toHaveValue("do saldo");
+  });
+
+  it("abre o primeiro arquivo do lote seguinte com o complemento inicial do estêncil", async () => {
+    const { tela, seletor } = monta();
+    await userEvent.upload(seletor, FATURA_JANEIRO);
+    await tela.getByRole("textbox", { name: "Nota" }).fill("da fatura");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+
+    await userEvent.upload(seletor, FATURA_FEVEREIRO);
+
+    await expect.element(tela.getByText("fevereiro.falso")).toBeVisible();
+    await expect.element(tela.getByRole("textbox", { name: "Nota" })).toHaveValue("");
   });
 
   it("mostra a posição do arquivo no lote", async () => {
