@@ -14,6 +14,7 @@ import type { Documento } from "./documento";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 import type { Formulario } from "./estencil";
+import type { Impedimento } from "./estencil";
 import { abreFicha } from "./ficha";
 import type { Ficha } from "./ficha";
 
@@ -45,11 +46,13 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly id = "falso";
   readonly badge = { texto: "Falso" };
   readonly salvos: { documento: Documento; extraido: DadosExtraidosFalso; complemento: ComplementoFalso }[] = [];
-  readonly podeSalvar?: (complemento: ComplementoFalso) => boolean;
+  readonly podeSalvar?: (extraido: DadosExtraidosFalso, complemento: ComplementoFalso) => true | Impedimento;
 
-  /** Com `exigeNota`, só salva com a nota preenchida. */
+  /** Com `exigeNota`, só salva com a nota preenchida. O impedimento cita o título do extraído. */
   constructor(exigeNota = false) {
-    if (exigeNota) this.podeSalvar = ({ nota }) => nota.trim() !== "";
+    if (exigeNota)
+      this.podeSalvar = ({ titulo }, { nota }) =>
+        nota.trim() !== "" || { motivo: "invalido", mensagem: `${titulo}: falta a nota` };
   }
 
   // só para cumprir a interface Estencil: a ficha recebe o extraído pronto
@@ -144,13 +147,13 @@ describe("abreFicha", () => {
     expect(ficha.podeSalvar()).toBe(true);
   });
 
-  it("deixa o estêncil barrar o salvar pelo complemento editado", async () => {
+  it("deixa o estêncil barrar o salvar pelo extraído e pelo complemento editado", async () => {
     const { ficha, tela } = monta(undefined, true);
     expect(ficha.podeSalvar()).toBe(true);
 
     await tela.getByRole("textbox", { name: "Nota" }).clear();
 
-    expect(ficha.podeSalvar()).toBe(false);
+    expect(ficha.podeSalvar()).toEqual({ motivo: "invalido", mensagem: "Extrato de março: falta a nota" });
   });
 
   it("entrega ao form o PDF do documento", async () => {

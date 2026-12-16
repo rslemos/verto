@@ -10,6 +10,7 @@ import type { Badge } from "./estencil";
 import type { DadosExtraidos } from "./estencil";
 import type { Estencil } from "./estencil";
 import type { Formulario } from "./estencil";
+import type { Impedimento } from "./estencil";
 
 /** O documento lido, à espera do usuário. O App vê a ficha sem saber o tipo do extraído nem o do complemento. */
 export interface Ficha {
@@ -18,8 +19,8 @@ export interface Ficha {
   apresenta(lugar: ViewContainerRef): Promise<void>;
   /** Salva o documento com o extraído e com o complemento editado pelo usuário. */
   salva(): Promise<void>;
-  /** Se o estêncil aceita salvar o complemento como está. */
-  readonly podeSalvar: Signal<boolean>;
+  /** `true` se o estêncil aceita salvar o complemento como está; senão, o impedimento. */
+  readonly podeSalvar: Signal<true | Impedimento>;
 }
 
 /**
@@ -48,6 +49,6 @@ export function abreFicha<D extends DadosExtraidos, C extends object>(
       });
     },
     salva: () => estencil.salva(documento, extraido, complemento()),
-    podeSalvar: computed(() => estencil.podeSalvar?.(complemento()) ?? true),
+    podeSalvar: computed(() => estencil.podeSalvar?.(extraido, complemento()) ?? true),
   };
 }

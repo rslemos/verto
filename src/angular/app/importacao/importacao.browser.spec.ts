@@ -149,7 +149,7 @@ describe("Importacao", () => {
     await expect.element(await ofusca()).toHaveValue("Saldo");
   });
 
-  it("não deixa confirmar a ofuscação com a whitelist escrita errado", async () => {
+  it("não deixa confirmar a ofuscação com a whitelist escrita errado, e diz por quê", async () => {
     const { tela, seletor } = monta();
 
     await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
@@ -157,5 +157,6 @@ describe("Importacao", () => {
     await tela.getByRole("textbox", { name: "Palavras preservadas" }).fill("/(abc/");
 
     await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+    await expect.element(tela.getByText(/^Palavras preservadas com erro: \/\(abc\/: /)).toBeVisible();
   });
 });

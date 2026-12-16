@@ -11,6 +11,16 @@ export interface DadosExtraidos {
   readonly confianca: number;
 }
 
+/**
+ * Por que o usuário não pode salvar o arquivo.
+ * - `motivo`: para quem decide sem tela, como a importação de um lote.
+ * - `mensagem`: para o usuário, na tela.
+ */
+export interface Impedimento {
+  readonly motivo: "duplicado" | "invalido";
+  readonly mensagem: string;
+}
+
 /** Quem leu o arquivo, como aparece no cabeçalho da confirmação: o texto, e o ícone só com o seu texto alternativo. */
 export type Badge =
   | { readonly texto: string }
@@ -30,8 +40,8 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
   /** Carrega o form do estêncil só quando ele é usado: o form não entra no pacote inicial do app. */
   formulario(): Promise<Type<Formulario<D, C>>>;
   salva(documento: Documento, extraido: D, complemento: C): Promise<void>;
-  /** Se o complemento editado pelo usuário já pode ser salvo. Sem este método, sempre pode. */
-  podeSalvar?(complemento: C): boolean;
+  /** Se o extraído, com o complemento editado pelo usuário, já pode ser salvo. Sem este método, sempre pode. */
+  podeSalvar?(extraido: D, complemento: C): true | Impedimento;
 }
 
 /**

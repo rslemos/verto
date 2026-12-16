@@ -7,6 +7,7 @@ import { MatChip } from "@angular/material/chips";
 import { MatChipSet } from "@angular/material/chips";
 import type { Documento } from "../estencil/documento";
 import type { Badge } from "../estencil/estencil";
+import type { Impedimento } from "../estencil/estencil";
 import { formatSize } from "./format-size";
 
 @Component({
@@ -36,8 +37,12 @@ import { formatSize } from "./format-size";
     </main>
 
     <footer>
+      @let pode = podeConfirmar();
+      @if (pode !== true) {
+        <p class="impedimento">{{ pode.mensagem }}</p>
+      }
       <button matButton type="button" (click)="cancelled.emit()">Cancelar</button>
-      <button matButton="filled" type="button" [disabled]="!podeConfirmar()" (click)="confirmed.emit()">Confirmar</button>
+      <button matButton="filled" type="button" [disabled]="pode !== true" (click)="confirmed.emit()">Confirmar</button>
     </footer>
   `,
   styles: [`
@@ -112,13 +117,21 @@ import { formatSize } from "./format-size";
       padding: 12px 20px;
       border-top: 1px solid var(--color-border);
     }
+
+    // à esquerda, longe dos botões
+    .impedimento {
+      margin: 0 auto 0 0;
+      align-self: center;
+      color: var(--mat-sys-error);
+      font: var(--mat-sys-body-medium);
+    }
   `],
 })
 export class Confirmation {
   readonly documento = input.required<Documento>();
   readonly badge = input.required<Badge>();
-  /** Falso enquanto o form tem algo a corrigir. */
-  readonly podeConfirmar = input(true);
+  /** `true`, ou o impedimento: o Confirmar fica desligado, e a mensagem aparece ao lado. */
+  readonly podeConfirmar = input<true | Impedimento>(true);
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
 

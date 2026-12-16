@@ -7,6 +7,7 @@ import { guardado } from "../../util/guardado";
 import type { Documento } from "../documento";
 import type { DadosExtraidos } from "../estencil";
 import type { Final } from "../estencil";
+import type { Impedimento } from "../estencil";
 import { abreFicha } from "../ficha";
 import type { Ficha } from "../ficha";
 
@@ -38,8 +39,10 @@ export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, Compl
     return { preservadas: this.preservadas() };
   }
 
-  podeSalvar({ preservadas }: ComplementoOfuscadora): boolean {
-    return new Preservadas(preservadas).erros.length === 0;
+  podeSalvar(_extraido: DadosExtraidosOfuscadora, { preservadas }: ComplementoOfuscadora): true | Impedimento {
+    const { erros } = new Preservadas(preservadas);
+    if (erros.length === 0) return true;
+    return { motivo: "invalido", mensagem: `Palavras preservadas com erro: ${erros.join("; ")}` };
   }
 
   async formulario() {
