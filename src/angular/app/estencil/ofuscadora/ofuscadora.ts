@@ -32,10 +32,10 @@ export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, Compl
   /** A última whitelist confirmada. */
   private readonly preservadas = guardado("verto.preservadas");
 
-  // fica com todo arquivo: a ofuscadora ainda não usa o vencedor
+  // fica com todo arquivo: a ofuscadora ainda não usa o melhor
   async finaliza(
     documento: Documento,
-    _vencedor: Ficha | undefined,
+    _melhor: Ficha | undefined,
     sessao: Sessao<DadosExtraidosOfuscadora, ComplementoOfuscadora>,
   ): Promise<Ficha> {
     return sessao.abreFicha({ estencilId: "ofuscadora", confianca: 0 }, documento);

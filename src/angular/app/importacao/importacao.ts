@@ -16,14 +16,22 @@ import { ApresentaFicha } from "../estencil/apresenta-ficha";
 import { procuraImportado } from "../estencil/arquivo";
 import { DocumentoAberto } from "../estencil/documento";
 import { ESTENCEIS } from "../estencil/estenceis";
+import type { Final } from "../estencil/estencil";
 import type { Ficha } from "../estencil/ficha";
+import { Sessao } from "../estencil/ficha";
 import { EstencilOfuscadora } from "../estencil/ofuscadora/ofuscadora";
 import { Pipeline } from "../estencil/pipeline";
 import { EstencilZero } from "../estencil/zero/zero";
 
-/** Os arquivos recebidos juntos. Todos passam pelo mesmo pipeline, um por vez, na ordem em que chegaram. */
+/**
+ * Os arquivos recebidos juntos. Todos passam pelo mesmo pipeline, um por vez, na ordem em que chegaram, e depois
+ * pelo mesmo final.
+ */
 interface Lote {
   readonly pipeline: Pipeline;
+  readonly final: Final;
+  /** A sessão do final, que dura o lote, como as dos estênceis no pipeline. */
+  readonly sessaoDoFinal: Sessao;
   readonly arquivos: readonly File[];
   /** Os estênceis no automático: os arquivos deles são salvos sem tela. */
   readonly automaticos: Set<string>;
@@ -174,11 +182,13 @@ export class Importacao {
 
   protected async recebe(arquivos: readonly File[]): Promise<void> {
     // um pipeline novo a cada lote: as sessões dos estênceis começam do zero.
-    // A ofuscadora ainda não usa o vencedor: nenhum estêncil precisa ler o arquivo.
-    const pipeline = this.ofuscando() ? new Pipeline([], this.ofuscadora) : new Pipeline(this.estenceis, this.zero);
+    // A ofuscadora ainda não usa o melhor: nenhum estêncil precisa ler o arquivo.
+    const pipeline = new Pipeline(this.ofuscando() ? [] : this.estenceis);
+    const final: Final = this.ofuscando() ? this.ofuscadora : this.zero;
     this.ofuscando.set(false);
     const lote: Lote = {
-      pipeline, arquivos, automaticos: new Set<string>(), pulaDuplicados: false, parado: false, passagens: [],
+      pipeline, final, sessaoDoFinal: new Sessao(final), arquivos, automaticos: new Set<string>(),
+      pulaDuplicados: false, parado: false, passagens: [],
     };
     await this.abre(lote, 0);
   }
@@ -279,7 +289,7 @@ export class Importacao {
     };
     let ficha: Ficha;
     try {
-      ficha = await lote.pipeline.extrai(documento);
+      ficha = await lote.final.finaliza(documento, await lote.pipeline.extrai(documento), lote.sessaoDoFinal);
     } catch {
       // o tratamento do erro de leitura fica para a #22: por ora, o arquivo só fica de fora
       return passa({ tipo: "naoLido" });
@@ -315,7 +325,7 @@ export class Importacao {
   private async encerra(lote: Lote, posicao: number): Promise<void> {
     if (lote.arquivos.length === 1) return this.troca({ etapa: "drop" });
     const interrompidos = lote.arquivos.slice(posicao).map(arquivo => arquivo.name);
-    const resumo = { salvo: lote.pipeline.final.salvo, passagens: lote.passagens, interrompidos };
+    const resumo = { salvo: lote.final.salvo, passagens: lote.passagens, interrompidos };
     await this.troca({ etapa: "drop", resumo });
   }
 
