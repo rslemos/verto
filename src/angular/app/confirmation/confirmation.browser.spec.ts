@@ -45,9 +45,9 @@ class FormFalso {
   imports: [Confirmation, FormFalso],
   template: `
     <app-confirmation [documento]="documento()" [badge]="badge" [nome]="{ plural: 'pagamentos do BNDES' }"
-      [podeConfirmar]="podeConfirmar" [lote]="lote()"
-      (confirmed)="confirmou = true; aosProximos = $event.aosProximos" (cancelled)="cancelou = true"
-      (stopped)="parou = true">
+      [podeConfirmar]="podeConfirmar" [lote]="lote()" [aviso]="aviso"
+      (confirmed)="confirmou = true; aosProximos = $event.aosProximos" (stopped)="parou = true"
+      (cancelled)="cancelou = true; todosOsDuplicados = $event.todosOsDuplicados">
       <app-form-falso [linhas]="linhas" [pdf]="pdf"/>
     </app-confirmation>
   `,
@@ -60,25 +60,29 @@ class Hospedeiro {
   badge: Badge = { icone: "bndes.svg", alt: "BNDES", texto: "Pagamento" };
   podeConfirmar: true | Impedimento = true;
   readonly lote = signal<PosicaoNoLote | undefined>(undefined);
+  aviso: string | undefined = undefined;
   confirmou = false;
   cancelou = false;
   parou = false;
   aosProximos = false;
+  todosOsDuplicados = false;
 }
 
 function monta(
-  { documento, badge, linhas, pdf, podeConfirmar = true, lote }: {
+  { documento, badge, linhas, pdf, podeConfirmar = true, lote, aviso }: {
     documento?: Documento;
     badge?: Badge;
     linhas?: number;
     pdf?: Pdf;
     podeConfirmar?: true | Impedimento;
     lote?: PosicaoNoLote;
+    aviso?: string;
   } = {},
 ) {
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.podeConfirmar = podeConfirmar;
   fixture.componentInstance.lote.set(lote);
+  fixture.componentInstance.aviso = aviso;
   fixture.componentInstance.pdf = pdf;
   if (linhas) fixture.componentInstance.linhas = Array.from({ length: linhas }, (_, i) => i + 1);
   if (documento) fixture.componentInstance.documento.set(documento);
@@ -182,6 +186,13 @@ describe("Confirmation", () => {
     await expect.element(tela.getByText("Nota: falta preencher")).toBeVisible();
   });
 
+  it("mostra o aviso, e deixa confirmar", async () => {
+    const { tela } = monta({ aviso: "Erro ao salvar: sem conexão" });
+
+    await expect.element(tela.getByText("Erro ao salvar: sem conexão")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+  });
+
   it("avisa quando o usuário cancela", async () => {
     const { hospedeiro, tela } = monta();
 
@@ -281,5 +292,29 @@ describe("Confirmation", () => {
     });
 
     await expect.element(tela.getByRole("checkbox", { name: /^Aplicar aos próximos/ })).toBeDisabled();
+  });
+
+  it("no arquivo duplicado do lote, oferece pular todos os duplicados no lugar do aplicar aos próximos", async () => {
+    const { hospedeiro, tela } = monta({
+      lote: { numero: 3, total: 47 },
+      podeConfirmar: { motivo: "duplicado", mensagem: "Arquivo já importado" },
+    });
+
+    await tela.getByRole("checkbox", { name: "Pular todos os duplicados" }).click();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    expect(hospedeiro.cancelou).toBe(true);
+    expect(hospedeiro.todosOsDuplicados).toBe(true);
+    expect(tela.getByRole("checkbox", { name: /^Aplicar aos próximos/ }).query()).toBeNull();
+  });
+
+  it("não pede pular os duplicados quando o usuário pula um arquivo que não é duplicado", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("checkbox", { name: /^Aplicar aos próximos/ }).click();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    expect(hospedeiro.cancelou).toBe(true);
+    expect(hospedeiro.todosOsDuplicados).toBe(false);
   });
 });

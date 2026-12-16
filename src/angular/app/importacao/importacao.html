@@ -7,9 +7,9 @@
   }
   @case ("confirmacao") {
     <app-confirmation [documento]="e.documento" [badge]="e.ficha.badge" [nome]="e.ficha.nome"
-      [podeConfirmar]="e.ficha.podeSalvar()"
-      [lote]="posicaoNoLote()"
-      (cancelled)="cancela()" (stopped)="para()" (confirmed)="confirma(e.lote, e.ficha, $event.aosProximos)">
+      [podeConfirmar]="e.ficha.podeSalvar()" [lote]="posicaoNoLote()" [aviso]="e.aviso"
+      (cancelled)="cancela(e.lote, $event.todosOsDuplicados)" (stopped)="para()"
+      (confirmed)="confirma(e.lote, e.ficha, $event.aosProximos)">
       <ng-container [appFicha]="e.ficha"/>
     </app-confirmation>
   }

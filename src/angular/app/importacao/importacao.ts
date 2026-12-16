@@ -22,6 +22,8 @@ interface Lote {
   readonly arquivos: readonly File[];
   /** Os estênceis no automático: os arquivos deles são salvos sem tela. */
   readonly automaticos: Set<string>;
+  /** O usuário pediu pular todos os arquivos já importados: eles são pulados sem tela. */
+  pulaDuplicados: boolean;
 }
 
 type Estado =
@@ -35,6 +37,8 @@ type Estado =
       readonly posicao: number;
       readonly documento: DocumentoAberto;
       readonly ficha: Ficha;
+      /** Por que o automático parou neste arquivo, quando o estêncil aceitou salvar, mas o salvar falhou. */
+      readonly aviso?: string;
     };
 
 @Component({
@@ -80,7 +84,7 @@ export class Importacao {
     // A ofuscadora ainda não usa o vencedor: nenhum estêncil precisa ler o arquivo.
     const pipeline = this.ofuscando() ? new Pipeline([], this.ofuscadora) : new Pipeline(this.estenceis, this.zero);
     this.ofuscando.set(false);
-    const lote = { pipeline, arquivos, automaticos: new Set<string>() };
+    const lote = { pipeline, arquivos, automaticos: new Set<string>(), pulaDuplicados: false };
     this.emAndamento = lote;
     await this.abre(lote, 0);
   }
@@ -94,8 +98,12 @@ export class Importacao {
     });
   }
 
-  protected async cancela(): Promise<void> {
-    await this.semRepetir(() => this.avanca());
+  /** Com `todosOsDuplicados`, os próximos arquivos já importados são pulados sem tela. */
+  protected async cancela(lote: Lote, todosOsDuplicados: boolean): Promise<void> {
+    await this.semRepetir(async () => {
+      if (todosOsDuplicados) lote.pulaDuplicados = true;
+      await this.avanca();
+    });
   }
 
   /** Os arquivos já gravados ficam. O arquivo da confirmação e os seguintes ficam de fora. */
@@ -129,7 +137,9 @@ export class Importacao {
 
   /**
    * Põe na confirmação o arquivo da posição dada no lote. Depois do último arquivo, volta à área de soltar.
-   * O arquivo de um estêncil no automático é salvo sem tela, se o estêncil aceitar salvar.
+   * O arquivo de um estêncil no automático é salvo sem tela. Outro impedimento, ou erro ao salvar, tira o estêncil
+   * do automático: a tela do arquivo abre, com a mensagem. O arquivo já importado só é pulado sem tela quando o
+   * usuário pede pular todos os duplicados.
    */
   private async abre(lote: Lote, posicao: number): Promise<void> {
     const arquivo = lote.arquivos[posicao];
@@ -145,16 +155,28 @@ export class Importacao {
     }
     // o usuário pode parar o lote durante a leitura
     if (this.emAndamento !== lote) return documento[Symbol.asyncDispose]();
-    if (lote.automaticos.has(ficha.estencilId) && ficha.podeSalvar() === true) {
-      await this.troca({ etapa: "importando", lote, posicao });
-      try {
-        await ficha.salva();
-      } finally {
-        await documento[Symbol.asyncDispose]();
-      }
+    const pode = ficha.podeSalvar();
+    // o duplicado é como um estêncil à parte: o automático do estêncil não o cobre
+    const duplicado = pode !== true && pode.motivo === "duplicado";
+    if (duplicado && lote.pulaDuplicados) {
+      await documento[Symbol.asyncDispose]();
       return this.abre(lote, posicao + 1);
     }
-    await this.troca({ etapa: "confirmacao", lote, posicao, documento, ficha });
+    const automatico = lote.automaticos.has(ficha.estencilId);
+    let aviso: string | undefined;
+    if (automatico && pode === true) {
+      await this.troca({ etapa: "importando", lote, posicao });
+      aviso = await salvaOuAvisa(ficha);
+      if (aviso === undefined) {
+        await documento[Symbol.asyncDispose]();
+        return this.abre(lote, posicao + 1);
+      }
+      // o usuário pode parar o lote enquanto o automático salva
+      if (this.emAndamento !== lote) return documento[Symbol.asyncDispose]();
+    }
+    // outro impedimento, ou erro ao salvar: o usuário decide na tela, e os próximos do estêncil voltam a ter tela
+    if (automatico && !duplicado) lote.automaticos.delete(ficha.estencilId);
+    await this.troca({ etapa: "confirmacao", lote, posicao, documento, ficha, ...(aviso !== undefined && { aviso }) });
   }
 
   /** Passa ao estado novo. O documento da confirmação anterior, se houver, é fechado: o automático fecha o seu. */
@@ -162,5 +184,15 @@ export class Importacao {
     const anterior = this.estado();
     this.estado.set(novo);
     if (anterior.etapa === "confirmacao") await anterior.documento[Symbol.asyncDispose]();
+  }
+}
+
+/** Salva a ficha. Devolve `undefined` se salvou; senão, a mensagem do erro, para o usuário. */
+async function salvaOuAvisa(ficha: Ficha): Promise<string | undefined> {
+  try {
+    await ficha.salva();
+    return undefined;
+  } catch (erro) {
+    return `Erro ao salvar: ${erro instanceof Error ? erro.message : String(erro)}`;
   }
 }

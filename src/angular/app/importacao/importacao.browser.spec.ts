@@ -8,6 +8,7 @@ import { beforeEach } from "vitest";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
+import type { Locator } from "vitest/browser";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
 import type { DbBeginResult } from "../../../electron/api";
@@ -19,11 +20,13 @@ import type { TxId } from "../../../electron/api";
 import { Database } from "../database";
 import { Download } from "../download";
 import { gravaArquivo } from "../estencil/arquivo";
+import { inedito } from "../estencil/arquivo";
 import type { Documento } from "../estencil/documento";
 import { ESTENCEIS } from "../estencil/estenceis";
 import type { DadosExtraidos } from "../estencil/estencil";
 import type { Estencil } from "../estencil/estencil";
 import type { Formulario } from "../estencil/estencil";
+import type { Impedimento } from "../estencil/estencil";
 import type { Pdf } from "../pdf/pdf";
 import { Importacao } from "./importacao";
 
@@ -38,6 +41,7 @@ interface Instrucao {
  * O SELECT procura, pelo hash, o arquivo gravado nas transações confirmadas.
  * As outras instruções devolvem uma linha com id 1, como o INSERT ... RETURNING id do arquivo.
  * O teste pode segurar a confirmação das transações, para ver a tela enquanto o banco trabalha.
+ * O teste pode também mandar o banco recusar o arquivo de um nome dado.
  */
 class BancoFalso implements ElectronApi {
   readonly confirmadas: (readonly Instrucao[])[] = [];
@@ -45,6 +49,8 @@ class BancoFalso implements ElectronApi {
   private ultima = 0;
   private permitidas = Number.POSITIVE_INFINITY;
   private readonly seguradas: (() => void)[] = [];
+  /** O nome do arquivo que o banco recusa gravar. */
+  recusado: string | undefined;
 
   /** Daqui em diante, só as próximas `n` transações se confirmam; as outras esperam o próximo `permite`. */
   permite(n: number): void {
@@ -62,6 +68,8 @@ class BancoFalso implements ElectronApi {
   }
 
   async "db:query"(sql: string, params: readonly DbValue[], tx: TxId | null): Promise<DbResult> {
+    if (sql.startsWith("INSERT INTO arquivo ") && params[0] === this.recusado)
+      return { ok: false, error: { message: "o banco recusou o arquivo" } };
     if (tx !== null) this.abertas.get(tx)?.push({ sql, params });
     if (sql.startsWith("SELECT")) {
       const rows = this.arquivosGravados(params[0]);
@@ -98,6 +106,7 @@ class DownloadFalso implements Download {
 
 interface DadosExtraidosFalso extends DadosExtraidos {
   readonly estencilId: "falso";
+  readonly legivel: boolean;
 }
 
 interface ComplementoFalso {
@@ -114,7 +123,10 @@ class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
   readonly pdf = input<Pdf>();
 }
 
-/** Um estêncil ao lado do zero: reconhece o arquivo com a extensão .falso, e grava a nota do usuário. */
+/**
+ * Um estêncil ao lado do zero: reconhece o arquivo com a extensão .falso, e grava a nota do usuário.
+ * Ele recusa salvar o arquivo já importado, e o arquivo com o texto "ilegível".
+ */
 class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly id = "falso";
   readonly badge = { texto: "Falso" };
@@ -123,7 +135,15 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
 
   async tentaExtrair(documento: Documento): Promise<DadosExtraidosFalso | undefined> {
     if (!documento.nome.endsWith(".falso")) return undefined;
-    return { estencilId: "falso", confianca: 1 };
+    const legivel = !(await documento.comoBlob().text()).includes("ilegível");
+    const importado = await documento.jaImportado();
+    return { estencilId: "falso", confianca: 1, legivel, ...(importado && { importado }) };
+  }
+
+  podeSalvar(extraido: DadosExtraidosFalso): true | Impedimento {
+    const novo = inedito(extraido);
+    if (novo !== true) return novo;
+    return extraido.legivel || { motivo: "invalido", mensagem: "Fatura ilegível" };
   }
 
   complementoInicial(): ComplementoFalso {
@@ -178,6 +198,10 @@ const MARCO = new File(["saldo de março"], "marco.txt", { type: "text/plain" })
 const FATURA_JANEIRO = new File(["fatura de janeiro"], "janeiro.falso");
 const FATURA_FEVEREIRO = new File(["fatura de fevereiro"], "fevereiro.falso");
 const FATURA_MARCO = new File(["fatura de março"], "marco.falso");
+const FATURA_ILEGIVEL = new File(["fatura ilegível"], "abril.falso");
+// o mesmo conteúdo, com outro nome: o arquivo já importado
+const COPIA_DE_FEVEREIRO = new File([FATURA_FEVEREIRO], "copia de fevereiro.falso");
+const COPIA_DE_MARCO = new File([FATURA_MARCO], "copia de marco.falso");
 
 /** A nota de cada arquivo gravado pelo estêncil falso, na ordem da gravação. */
 function notasGravadas(): DbValue[] {
@@ -198,6 +222,13 @@ async function emBranco(nome = "branco.pdf"): Promise<File> {
   const doc = await PDFDocument.create();
   doc.addPage();
   return new File([new Uint8Array(await doc.save())], nome, { type: "application/pdf" });
+}
+
+/** Importa o arquivo sozinho, antes do lote do teste. */
+async function importaAntes(tela: Locator, seletor: Locator, arquivo: File): Promise<void> {
+  await userEvent.upload(seletor, arquivo);
+  await tela.getByRole("button", { name: "Confirmar" }).click();
+  await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
 }
 
 describe("Importacao", () => {
@@ -350,6 +381,77 @@ describe("Importacao", () => {
     await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
     // o arquivo que o automático salvava fica: o Interromper o processo vale daqui para a frente
     await expect.poll(nomesGravados).toEqual(["janeiro.falso", "fevereiro.falso"]);
+  });
+
+  it("para no arquivo já importado, mesmo com o estêncil no automático", async () => {
+    const { tela, seletor } = monta();
+    await importaAntes(tela, seletor, FATURA_FEVEREIRO);
+
+    await userEvent.upload(seletor, [FATURA_JANEIRO, COPIA_DE_FEVEREIRO, FATURA_MARCO]);
+    await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("copia de fevereiro.falso")).toBeVisible();
+    await expect.element(tela.getByText(/^Arquivo já importado em /)).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    expect(nomesGravados()).toEqual(["fevereiro.falso", "janeiro.falso", "marco.falso"]);
+  });
+
+  it("pula sem tela os próximos arquivos já importados quando o usuário pede", async () => {
+    const { tela, seletor } = monta();
+    await importaAntes(tela, seletor, FATURA_FEVEREIRO);
+    await importaAntes(tela, seletor, FATURA_MARCO);
+
+    await userEvent.upload(seletor, [COPIA_DE_FEVEREIRO, COPIA_DE_MARCO, JANEIRO]);
+    await expect.element(tela.getByText("copia de fevereiro.falso")).toBeVisible();
+    await tela.getByRole("checkbox", { name: "Pular todos os duplicados" }).click();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+  });
+
+  it("para em cada arquivo já importado quando o usuário não pede pular todos", async () => {
+    const { tela, seletor } = monta();
+    await importaAntes(tela, seletor, FATURA_FEVEREIRO);
+    await importaAntes(tela, seletor, FATURA_MARCO);
+
+    await userEvent.upload(seletor, [COPIA_DE_FEVEREIRO, COPIA_DE_MARCO, JANEIRO]);
+    await expect.element(tela.getByText("copia de fevereiro.falso")).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    await expect.element(tela.getByText("copia de marco.falso")).toBeVisible();
+  });
+
+  it("no automático, abre a tela do arquivo que o estêncil recusa, e tira o estêncil do automático", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, [FATURA_JANEIRO, FATURA_ILEGIVEL, FATURA_MARCO]);
+    await expect.element(tela.getByText("janeiro.falso")).toBeVisible();
+    await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("abril.falso")).toBeVisible();
+    await expect.element(tela.getByText("Fatura ilegível")).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    await expect.element(tela.getByText("marco.falso")).toBeVisible();
+    expect(nomesGravados()).toEqual(["janeiro.falso"]);
+  });
+
+  it("no automático, abre a tela do arquivo que o banco recusa, com o erro, e tira o estêncil do automático", async () => {
+    const { tela, seletor } = monta();
+    banco.recusado = "fevereiro.falso";
+
+    await userEvent.upload(seletor, [FATURA_JANEIRO, FATURA_FEVEREIRO, FATURA_MARCO]);
+    await expect.element(tela.getByText("janeiro.falso")).toBeVisible();
+    await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("fevereiro.falso")).toBeVisible();
+    await expect.element(tela.getByText("Erro ao salvar: o banco recusou o arquivo")).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    await expect.element(tela.getByText("marco.falso")).toBeVisible();
+    expect(nomesGravados()).toEqual(["janeiro.falso"]);
   });
 
   it("mostra a posição do arquivo no lote", async () => {

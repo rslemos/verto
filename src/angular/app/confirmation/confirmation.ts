@@ -52,19 +52,29 @@ export interface PosicaoNoLote {
       @let pode = podeConfirmar();
       @if (pode !== true) {
         <p class="impedimento">{{ pode.mensagem }}</p>
+      } @else if (aviso(); as a) {
+        <p class="impedimento">{{ a }}</p>
       }
       <div class="arquivo">
         @if (lote(); as l) {
           @if (l.numero < l.total) {
-            <mat-checkbox [checked]="aosProximos()" (change)="aosProximos.set($event.checked)" [disabled]="pode !== true">
-              Aplicar aos próximos {{ nome().plural }}
-            </mat-checkbox>
+            @if (duplicado()) {
+              <mat-checkbox [checked]="aosProximos()" (change)="aosProximos.set($event.checked)">
+                Pular todos os duplicados
+              </mat-checkbox>
+            } @else {
+              <mat-checkbox [checked]="aosProximos()" (change)="aosProximos.set($event.checked)"
+                [disabled]="pode !== true">
+                Aplicar aos próximos {{ nome().plural }}
+              </mat-checkbox>
+            }
           }
           <span class="posicao">{{ l.numero }} de {{ l.total }}</span>
         }
         @if (lote()) {
           <div class="pular">
-            <button matButton="outlined" type="button" (click)="cancelled.emit()">Pular</button>
+            <button matButton="outlined" type="button"
+              (click)="cancelled.emit({ todosOsDuplicados: duplicado() && aosProximos() })">Pular</button>
             <button matButton="outlined" class="mais" type="button" aria-label="Mais opções"
               [matMenuTriggerFor]="opcoes">
               <!-- a seta do menu, como a do mat-select -->
@@ -75,7 +85,7 @@ export interface PosicaoNoLote {
             </mat-menu>
           </div>
         } @else {
-          <button matButton type="button" (click)="cancelled.emit()">Cancelar</button>
+          <button matButton type="button" (click)="cancelled.emit({ todosOsDuplicados: false })">Cancelar</button>
         }
         <button matButton="filled" type="button" [disabled]="pode !== true"
           (click)="confirmed.emit({ aosProximos: aosProximos() })">Confirmar</button>
@@ -208,14 +218,27 @@ export class Confirmation {
   readonly lote = input<PosicaoNoLote>();
   /** `true`, ou o impedimento: o Confirmar fica desligado, e a mensagem aparece ao lado. */
   readonly podeConfirmar = input<true | Impedimento>(true);
+  /** Um problema que não impede confirmar, como o erro de uma tentativa anterior de salvar. */
+  readonly aviso = input<string>();
   /** Com `aosProximos`, o usuário pede o mesmo para os próximos arquivos do estêncil, sem tela. */
   readonly confirmed = output<{ readonly aosProximos: boolean }>();
-  /** No lote, o botão se chama Pular: o usuário desiste só deste arquivo. */
-  readonly cancelled = output<void>();
+  /**
+   * No lote, o botão se chama Pular: o usuário desiste só deste arquivo.
+   * Com `todosOsDuplicados`, o usuário pede o mesmo para os próximos arquivos já importados, sem tela.
+   */
+  readonly cancelled = output<{ readonly todosOsDuplicados: boolean }>();
   /** Só no lote, pelo menu do Pular: o usuário desiste deste arquivo e dos seguintes. */
   readonly stopped = output<void>();
 
-  /** Só no lote, e não no último arquivo. Desmarcado a cada arquivo. */
+  /** O impedimento do arquivo é ser já importado. */
+  protected readonly duplicado = computed(() => {
+    const pode = this.podeConfirmar();
+    return pode !== true && pode.motivo === "duplicado";
+  });
+  /**
+   * Só no lote, e não no último arquivo. Desmarcado a cada arquivo.
+   * No arquivo duplicado, vale para o Pular; nos outros, para o Confirmar.
+   */
   protected readonly aosProximos = linkedSignal(() => {
     this.documento();
     return false;
