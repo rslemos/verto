@@ -72,6 +72,11 @@ export class Importacao {
     await this.semRepetir(() => this.avanca());
   }
 
+  /** Os arquivos já gravados ficam. O arquivo da confirmação e os seguintes ficam de fora. */
+  protected async para(): Promise<void> {
+    await this.semRepetir(() => this.troca({ etapa: "drop" }));
+  }
+
   /**
    * Impede que um clique repetido na mesma tela grave o arquivo duas vezes, ou pule um arquivo do lote.
    * A tela do próximo arquivo já aceita cliques, mesmo com o documento anterior ainda fechando.
@@ -93,26 +98,26 @@ export class Importacao {
     if (estado.etapa === "confirmacao") await this.abre(estado.lote, estado.posicao + 1);
   }
 
-  /**
-   * Põe na confirmação o arquivo da posição dada no lote. Depois do último arquivo, volta à área de soltar.
-   * O documento da confirmação anterior, se houver, é fechado.
-   */
+  /** Põe na confirmação o arquivo da posição dada no lote. Depois do último arquivo, volta à área de soltar. */
   private async abre(lote: Lote, posicao: number): Promise<void> {
-    const anterior = this.estado();
     const arquivo = lote.arquivos[posicao];
-    if (arquivo) {
-      // a importação abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
-      const documento = new DocumentoAberto(arquivo, conteudo => procuraImportado(this.db, conteudo));
-      try {
-        const ficha = await lote.pipeline.extrai(documento);
-        this.estado.set({ etapa: "confirmacao", lote, posicao, documento, ficha });
-      } catch (erro) {
-        await documento[Symbol.asyncDispose]();
-        throw erro;
-      }
-    } else {
-      this.estado.set({ etapa: "drop" });
+    if (!arquivo) return this.troca({ etapa: "drop" });
+    // a importação abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
+    const documento = new DocumentoAberto(arquivo, conteudo => procuraImportado(this.db, conteudo));
+    let ficha: Ficha;
+    try {
+      ficha = await lote.pipeline.extrai(documento);
+    } catch (erro) {
+      await documento[Symbol.asyncDispose]();
+      throw erro;
     }
+    await this.troca({ etapa: "confirmacao", lote, posicao, documento, ficha });
+  }
+
+  /** Passa ao estado novo. O documento da confirmação anterior, se houver, é fechado. */
+  private async troca(novo: Estado): Promise<void> {
+    const anterior = this.estado();
+    this.estado.set(novo);
     if (anterior.etapa !== "drop") await anterior.documento[Symbol.asyncDispose]();
   }
 }

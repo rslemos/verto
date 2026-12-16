@@ -96,6 +96,7 @@ const NOTA = new File(["só texto"], "nota.txt", { type: "text/plain" });
 // arquivos de texto, que só o estêncil zero lê; com o mesmo texto, seriam o mesmo arquivo
 const JANEIRO = new File(["saldo de janeiro"], "janeiro.txt", { type: "text/plain" });
 const FEVEREIRO = new File(["saldo de fevereiro"], "fevereiro.txt", { type: "text/plain" });
+const MARCO = new File(["saldo de março"], "marco.txt", { type: "text/plain" });
 
 /** O nome de cada arquivo gravado, na ordem da gravação. */
 function nomesGravados(): DbValue[] {
@@ -173,17 +174,31 @@ describe("Importacao", () => {
     expect(observacoes).toEqual(["primeiro", "segundo"]);
   });
 
-  it("pula o arquivo quando o usuário cancela, e segue com o próximo", async () => {
+  it("pula o arquivo quando o usuário pede, e segue com o próximo", async () => {
     const { tela, seletor } = monta();
 
     await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
     await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
-    await tela.getByRole("button", { name: "Cancelar" }).click();
+    await tela.getByRole("button", { name: "Pular" }).click();
     await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
     await tela.getByRole("button", { name: "Confirmar" }).click();
 
     await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
     expect(nomesGravados()).toEqual(["fevereiro.txt"]);
+  });
+
+  it("interrompe o processo: os arquivos já gravados ficam, e o arquivo da tela e os seguintes ficam de fora", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO, MARCO]);
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Mais opções" }).click();
+    await page.getByRole("menuitem", { name: "Interromper o processo" }).click();
+
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    expect(nomesGravados()).toEqual(["janeiro.txt"]);
   });
 
   it("mostra a posição do arquivo no lote", async () => {

@@ -5,6 +5,9 @@ import { output } from "@angular/core";
 import { MatButton } from "@angular/material/button";
 import { MatChip } from "@angular/material/chips";
 import { MatChipSet } from "@angular/material/chips";
+import { MatMenu } from "@angular/material/menu";
+import { MatMenuItem } from "@angular/material/menu";
+import { MatMenuTrigger } from "@angular/material/menu";
 import type { Documento } from "../estencil/documento";
 import type { Badge } from "../estencil/estencil";
 import type { Impedimento } from "../estencil/estencil";
@@ -18,7 +21,7 @@ export interface PosicaoNoLote {
 
 @Component({
   selector: "app-confirmation",
-  imports: [MatButton, MatChip, MatChipSet],
+  imports: [MatButton, MatChip, MatChipSet, MatMenu, MatMenuItem, MatMenuTrigger],
   template: `
     <header>
       <div class="metadata">
@@ -47,11 +50,27 @@ export interface PosicaoNoLote {
       @if (pode !== true) {
         <p class="impedimento">{{ pode.mensagem }}</p>
       }
-      @if (lote(); as l) {
-        <span class="posicao">{{ l.numero }} de {{ l.total }}</span>
-      }
-      <button matButton type="button" (click)="cancelled.emit()">Cancelar</button>
-      <button matButton="filled" type="button" [disabled]="pode !== true" (click)="confirmed.emit()">Confirmar</button>
+      <div class="arquivo">
+        @if (lote(); as l) {
+          <span class="posicao">{{ l.numero }} de {{ l.total }}</span>
+        }
+        @if (lote()) {
+          <div class="pular">
+            <button matButton="outlined" type="button" (click)="cancelled.emit()">Pular</button>
+            <button matButton="outlined" class="mais" type="button" aria-label="Mais opções"
+              [matMenuTriggerFor]="opcoes">
+              <!-- a seta do menu, como a do mat-select -->
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
+            </button>
+            <mat-menu #opcoes xPosition="before" yPosition="above">
+              <button mat-menu-item type="button" (click)="stopped.emit()">Interromper o processo</button>
+            </mat-menu>
+          </div>
+        } @else {
+          <button matButton type="button" (click)="cancelled.emit()">Cancelar</button>
+        }
+        <button matButton="filled" type="button" [disabled]="pode !== true" (click)="confirmed.emit()">Confirmar</button>
+      </div>
     </footer>
   `,
   styles: [`
@@ -121,10 +140,38 @@ export interface PosicaoNoLote {
     footer {
       grid-area: footer;
       display: flex;
-      justify-content: flex-end;
       gap: 8px;
       padding: 12px 20px;
       border-top: 1px solid var(--color-border);
+    }
+
+    // o impedimento fica à esquerda, longe dos botões do arquivo
+    .arquivo {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    // o Pular e o seu menu formam um botão dividido, como o split button do M3: os cantos de dentro ficam pequenos
+    .pular {
+      display: flex;
+      gap: 2px;
+    }
+
+    .pular > :first-child {
+      border-top-right-radius: 4px;
+      border-bottom-right-radius: 4px;
+    }
+
+    .mais {
+      min-width: 0;
+      padding: 0 8px;
+      border-top-left-radius: 4px;
+      border-bottom-left-radius: 4px;
+    }
+
+    .mais svg {
+      fill: currentColor;
     }
 
     // ao lado dos botões: é para o rodapé que o usuário olha para ver o progresso
@@ -135,9 +182,8 @@ export interface PosicaoNoLote {
       color: var(--color-text-secondary);
     }
 
-    // à esquerda, longe dos botões
     .impedimento {
-      margin: 0 auto 0 0;
+      margin: 0;
       align-self: center;
       color: var(--mat-sys-error);
       font: var(--mat-sys-body-medium);
@@ -152,7 +198,10 @@ export class Confirmation {
   /** `true`, ou o impedimento: o Confirmar fica desligado, e a mensagem aparece ao lado. */
   readonly podeConfirmar = input<true | Impedimento>(true);
   readonly confirmed = output<void>();
+  /** No lote, o botão se chama Pular: o usuário desiste só deste arquivo. */
   readonly cancelled = output<void>();
+  /** Só no lote, pelo menu do Pular: o usuário desiste deste arquivo e dos seguintes. */
+  readonly stopped = output<void>();
 
   protected readonly size = computed(() => formatSize(this.documento().comoBlob().size));
   protected readonly tipo = computed(() => this.documento().comoBlob().type);

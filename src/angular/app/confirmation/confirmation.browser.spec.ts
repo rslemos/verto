@@ -44,7 +44,7 @@ class FormFalso {
   imports: [Confirmation, FormFalso],
   template: `
     <app-confirmation [documento]="documento" [badge]="badge" [podeConfirmar]="podeConfirmar" [lote]="lote"
-      (confirmed)="confirmou = true" (cancelled)="cancelou = true">
+      (confirmed)="confirmou = true" (cancelled)="cancelou = true" (stopped)="parou = true">
       <app-form-falso [linhas]="linhas" [pdf]="pdf"/>
     </app-confirmation>
   `,
@@ -58,6 +58,7 @@ class Hospedeiro {
   lote: PosicaoNoLote | undefined = undefined;
   confirmou = false;
   cancelou = false;
+  parou = false;
 }
 
 function monta(
@@ -101,9 +102,9 @@ describe("Confirmation", () => {
     const posicao = tela.getByRole("contentinfo").getByText("3 de 47");
     await expect.element(posicao).toBeVisible();
 
-    const cancelar = caixa(tela.getByRole("button", { name: "Cancelar" }).element());
-    expect(caixa(posicao.element()).right).toBeLessThanOrEqual(cancelar.left);
-    expect(caixa(posicao.element()).right).toBeGreaterThan(cancelar.left - 50);
+    const pular = caixa(tela.getByRole("button", { name: "Pular" }).element());
+    expect(caixa(posicao.element()).right).toBeLessThanOrEqual(pular.left);
+    expect(caixa(posicao.element()).right).toBeGreaterThan(pular.left - 50);
   });
 
   it("mostra o ícone do estêncil com o seu texto alternativo", async () => {
@@ -183,5 +184,42 @@ describe("Confirmation", () => {
 
     expect(hospedeiro.cancelou).toBe(true);
     expect(hospedeiro.confirmou).toBe(false);
+  });
+
+  it("não oferece interromper o processo fora do lote", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByRole("button", { name: "Cancelar" })).toBeVisible();
+    expect(tela.getByRole("button", { name: "Mais opções" }).query()).toBeNull();
+  });
+
+  it("no lote, chama o Cancelar de Pular", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    expect(hospedeiro.cancelou).toBe(true);
+    expect(tela.getByRole("button", { name: "Cancelar" }).query()).toBeNull();
+  });
+
+  it("avisa quando o usuário interrompe o processo pelo menu do Pular", async () => {
+    const { hospedeiro, tela } = monta({ lote: { numero: 3, total: 47 } });
+
+    await tela.getByRole("button", { name: "Mais opções" }).click();
+    await page.getByRole("menuitem", { name: "Interromper o processo" }).click();
+
+    expect(hospedeiro.parou).toBe(true);
+    expect(hospedeiro.cancelou).toBe(false);
+    expect(hospedeiro.confirmou).toBe(false);
+  });
+
+  it("põe o Pular e o Confirmar à direita", async () => {
+    const { tela } = monta({ lote: { numero: 3, total: 47 } });
+    const pular = tela.getByRole("button", { name: "Pular" });
+    await expect.element(pular).toBeVisible();
+
+    const meio = window.innerWidth / 2;
+    expect(caixa(pular.element()).left).toBeGreaterThan(meio);
+    expect(caixa(tela.getByRole("button", { name: "Confirmar" }).element()).left).toBeGreaterThan(meio);
   });
 });
