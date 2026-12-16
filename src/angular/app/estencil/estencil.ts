@@ -62,6 +62,8 @@ export interface Estencil<D extends DadosExtraidos = DadosExtraidos, C extends o
  */
 export interface Final<D extends DadosExtraidos = DadosExtraidos, C extends object = object>
   extends Omit<Estencil<D, C>, "tentaExtrair"> {
+  /** Como o resumo do lote chama o arquivo salvo, no singular: "importado", por exemplo. */
+  readonly salvo: string;
   finaliza(documento: Documento, vencedor: Ficha | undefined, sessao: Sessao<D, C>): Promise<Ficha>;
 }
 

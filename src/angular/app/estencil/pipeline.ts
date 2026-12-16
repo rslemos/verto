@@ -14,7 +14,7 @@ export class Pipeline {
   private readonly estenceis: readonly { readonly estencil: Estencil; readonly sessao: Sessao }[];
   private readonly sessaoDoFinal: Sessao;
 
-  constructor(estenceis: readonly Estencil[], private readonly final: Final) {
+  constructor(estenceis: readonly Estencil[], readonly final: Final) {
     this.estenceis = estenceis.map(estencil => ({ estencil, sessao: new Sessao(estencil) }));
     this.sessaoDoFinal = new Sessao(final);
   }

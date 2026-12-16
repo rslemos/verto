@@ -47,6 +47,7 @@ class FinalFalso implements Final {
   readonly id = "final";
   readonly badge = { texto: "final" };
   readonly nome = { plural: "finais" };
+  readonly salvo = "finalizado";
   readonly vencedores: (string | undefined)[] = [];
 
   constructor(private readonly sempre = false) {}

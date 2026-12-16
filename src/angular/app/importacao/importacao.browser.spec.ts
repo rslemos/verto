@@ -126,6 +126,7 @@ class FormFalso implements Formulario<DadosExtraidosFalso, ComplementoFalso> {
 /**
  * Um estêncil ao lado do zero: reconhece o arquivo com a extensão .falso, e grava a nota do usuário.
  * Ele recusa salvar o arquivo já importado, e o arquivo com o texto "ilegível".
+ * Ele não consegue ler o arquivo com o texto "corrompido".
  */
 class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
   readonly id = "falso";
@@ -135,6 +136,7 @@ class EstencilFalso implements Estencil<DadosExtraidosFalso, ComplementoFalso> {
 
   async tentaExtrair(documento: Documento): Promise<DadosExtraidosFalso | undefined> {
     if (!documento.nome.endsWith(".falso")) return undefined;
+    if ((await documento.comoBlob().text()).includes("corrompido")) throw new Error("arquivo corrompido");
     const legivel = !(await documento.comoBlob().text()).includes("ilegível");
     const importado = await documento.jaImportado();
     return { estencilId: "falso", confianca: 1, legivel, ...(importado && { importado }) };
@@ -199,6 +201,7 @@ const FATURA_JANEIRO = new File(["fatura de janeiro"], "janeiro.falso");
 const FATURA_FEVEREIRO = new File(["fatura de fevereiro"], "fevereiro.falso");
 const FATURA_MARCO = new File(["fatura de março"], "marco.falso");
 const FATURA_ILEGIVEL = new File(["fatura ilegível"], "abril.falso");
+const FATURA_CORROMPIDA = new File(["arquivo corrompido"], "maio.falso");
 // o mesmo conteúdo, com outro nome: o arquivo já importado
 const COPIA_DE_FEVEREIRO = new File([FATURA_FEVEREIRO], "copia de fevereiro.falso");
 const COPIA_DE_MARCO = new File([FATURA_MARCO], "copia de marco.falso");
@@ -222,6 +225,13 @@ async function emBranco(nome = "branco.pdf"): Promise<File> {
   const doc = await PDFDocument.create();
   doc.addPage();
   return new File([new Uint8Array(await doc.save())], nome, { type: "application/pdf" });
+}
+
+/** O texto de cada elemento, com os espaços juntados, e com um espaço entre as partes de cada linha. */
+function textos(elementos: Locator): string[] {
+  return elementos.elements().map(elemento =>
+    Array.from(elemento.children.length > 0 ? elemento.children : [elemento], parte => parte.textContent.trim())
+      .join(" "));
 }
 
 /** Importa o arquivo sozinho, antes do lote do teste. */
@@ -316,7 +326,12 @@ describe("Importacao", () => {
     await tela.getByRole("button", { name: "Mais opções" }).click();
     await page.getByRole("menuitem", { name: "Interromper o processo" }).click();
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    const resumo = tela.getByRole("dialog", { name: "Fim do lote" });
+    await expect.element(resumo.getByText("1 importado")).toBeVisible();
+    await expect.element(resumo.getByText("Processo interrompido")).toBeVisible();
+    await expect.element(resumo.getByRole("list", { name: "Não processados" })).toBeVisible();
+    expect(textos(resumo.getByRole("list", { name: "Não processados" }).getByRole("listitem")))
+      .toEqual(["fevereiro.txt", "marco.txt"]);
     expect(nomesGravados()).toEqual(["janeiro.txt"]);
   });
 
@@ -378,9 +393,11 @@ describe("Importacao", () => {
     await tela.getByRole("button", { name: "Interromper o processo" }).click();
     banco.permite(Number.POSITIVE_INFINITY);
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
     // o arquivo que o automático salvava fica: o Interromper o processo vale daqui para a frente
-    await expect.poll(nomesGravados).toEqual(["janeiro.falso", "fevereiro.falso"]);
+    const resumo = tela.getByRole("dialog", { name: "Fim do lote" });
+    await expect.element(resumo.getByText("2 importados")).toBeVisible();
+    await expect.element(resumo.getByRole("list", { name: "Não processados" })).toHaveTextContent("marco.falso");
+    expect(nomesGravados()).toEqual(["janeiro.falso", "fevereiro.falso"]);
   });
 
   it("para no arquivo já importado, mesmo com o estêncil no automático", async () => {
@@ -454,6 +471,67 @@ describe("Importacao", () => {
     expect(nomesGravados()).toEqual(["janeiro.falso"]);
   });
 
+  it("mostra o resumo no fim do lote, com o destino de cada arquivo, na ordem do lote", async () => {
+    const { tela, seletor } = monta();
+    await importaAntes(tela, seletor, FATURA_FEVEREIRO);
+
+    await userEvent.upload(seletor, [FATURA_JANEIRO, COPIA_DE_FEVEREIRO, FATURA_CORROMPIDA, FATURA_MARCO, JANEIRO]);
+    await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("copia de fevereiro.falso")).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    const resumo = tela.getByRole("dialog", { name: "Fim do lote" });
+    await expect.element(resumo.getByText("2 importados · 1 já importado · 1 pulado · 1 não lido")).toBeVisible();
+    expect(textos(resumo.getByRole("listitem"))).toEqual([
+      "janeiro.falso Importado",
+      expect.stringMatching(/^copia de fevereiro\.falso Arquivo já importado em .+\.$/),
+      "maio.falso Não lido",
+      "marco.falso Importado",
+      "janeiro.txt Pulado",
+    ]);
+    expect(resumo.getByText("Processo interrompido").query()).toBeNull();
+  });
+
+  it("fecha o resumo com o OK, e a área de soltar recebe o próximo lote", async () => {
+    const { tela, seletor } = monta();
+    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
+    await tela.getByRole("button", { name: "Pular" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+
+    await tela.getByRole("button", { name: "OK" }).click();
+
+    expect(tela.getByRole("dialog").query()).toBeNull();
+    await userEvent.upload(seletor, MARCO);
+    await expect.element(tela.getByText("marco.txt")).toBeVisible();
+  });
+
+  it("fecha o resumo quando o usuário arrasta o próximo lote por cima dele", async () => {
+    const { tela, seletor } = monta();
+    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
+    await tela.getByRole("button", { name: "Pular" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+    const resumo = tela.getByRole("dialog", { name: "Fim do lote" });
+    await expect.element(resumo).toBeVisible();
+
+    // o arrasto vem de outro programa, fora do alcance do navegador: é a fronteira simulada
+    resumo.element().dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true }));
+
+    await expect.element(resumo).not.toBeInTheDocument();
+  });
+
+  it("não mostra resumo quando o usuário solta um arquivo só", async () => {
+    const { tela, seletor } = monta();
+
+    await importaAntes(tela, seletor, NOTA);
+
+    expect(tela.getByRole("dialog").query()).toBeNull();
+  });
+
   it("mostra a posição do arquivo no lote", async () => {
     const { tela, seletor } = monta();
 
@@ -506,6 +584,7 @@ describe("Importacao", () => {
       expect.stringMatching(/^ofuscado-.+\.pdf$/),
       expect.stringMatching(/^ofuscado-.+\.pdf$/),
     ]);
+    await expect.element(tela.getByRole("dialog").getByText("2 ofuscados")).toBeVisible();
   });
 
   it("guarda a whitelist ao confirmar, e não ao cancelar", async () => {

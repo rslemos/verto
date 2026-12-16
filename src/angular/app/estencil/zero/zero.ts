@@ -22,6 +22,7 @@ export class EstencilZero implements Final<DadosExtraidosEstencilZero, Complemen
   readonly id = "zero" as const;
   readonly badge = { texto: "Não reconhecido" };
   readonly nome = { plural: "arquivos não reconhecidos" };
+  readonly salvo = "importado";
   private readonly db = inject(Database);
 
   // fica só com o arquivo que nenhum estêncil reconheceu, e não tem nenhum indício sobre ele
