@@ -93,11 +93,22 @@ function monta() {
 
 const NOTA = new File(["só texto"], "nota.txt", { type: "text/plain" });
 
+// arquivos de texto, que só o estêncil zero lê; com o mesmo texto, seriam o mesmo arquivo
+const JANEIRO = new File(["saldo de janeiro"], "janeiro.txt", { type: "text/plain" });
+const FEVEREIRO = new File(["saldo de fevereiro"], "fevereiro.txt", { type: "text/plain" });
+
+/** O nome de cada arquivo gravado, na ordem da gravação. */
+function nomesGravados(): DbValue[] {
+  return banco.confirmadas.flat()
+    .filter(({ sql }) => sql.startsWith("INSERT INTO arquivo "))
+    .map(({ params }) => params[0] ?? null);
+}
+
 /** Um PDF de uma página em branco: o teste da importação confere o caminho, não a ofuscação. */
-async function emBranco(): Promise<File> {
+async function emBranco(nome = "branco.pdf"): Promise<File> {
   const doc = await PDFDocument.create();
   doc.addPage();
-  return new File([new Uint8Array(await doc.save())], "branco.pdf", { type: "application/pdf" });
+  return new File([new Uint8Array(await doc.save())], nome, { type: "application/pdf" });
 }
 
 describe("Importacao", () => {
@@ -109,7 +120,7 @@ describe("Importacao", () => {
     await tela.getByRole("textbox", { name: "Observação" }).fill("conferir o saldo");
     await tela.getByRole("button", { name: "Confirmar" }).click();
 
-    await expect.element(tela.getByText("Arraste um arquivo aqui")).toBeVisible();
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
     expect(banco.confirmadas).toHaveLength(1);
     expect(banco.confirmadas[0]).toContainEqual({
       sql: "INSERT INTO estencil_zero (arquivo_id, observacao) VALUES ($1, $2)",
@@ -121,14 +132,14 @@ describe("Importacao", () => {
     const { tela, seletor } = monta();
     await userEvent.upload(seletor, NOTA);
     await tela.getByRole("button", { name: "Confirmar" }).click();
-    await expect.element(tela.getByText("Arraste um arquivo aqui")).toBeVisible();
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
 
     await userEvent.upload(seletor, new File([NOTA], "copia da nota.txt", { type: "text/plain" }));
 
     await expect.element(tela.getByText(/^Arquivo já importado em .+, pelo estêncil zero\.$/)).toBeVisible();
     await expect.element(tela.getByRole("button", { name: "Confirmar" })).toBeDisabled();
     await tela.getByRole("button", { name: "Cancelar" }).click();
-    await expect.element(tela.getByText("Arraste um arquivo aqui")).toBeVisible();
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
     expect(banco.confirmadas).toHaveLength(1);
   });
 
@@ -139,31 +150,81 @@ describe("Importacao", () => {
     await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
     await tela.getByRole("button", { name: "Cancelar" }).click();
 
-    await expect.element(tela.getByText("Arraste um arquivo aqui")).toBeVisible();
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
     expect(banco.confirmadas).toHaveLength(0);
+  });
+
+  it("apresenta os arquivos recebidos juntos um por vez, na ordem em que chegaram", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+    await tela.getByRole("textbox", { name: "Observação" }).fill("primeiro");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await tela.getByRole("textbox", { name: "Observação" }).fill("segundo");
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    expect(nomesGravados()).toEqual(["janeiro.txt", "fevereiro.txt"]);
+    const observacoes = banco.confirmadas.flat()
+      .filter(({ sql }) => sql.startsWith("INSERT INTO estencil_zero "))
+      .map(({ params }) => params[1]);
+    expect(observacoes).toEqual(["primeiro", "segundo"]);
+  });
+
+  it("pula o arquivo quando o usuário cancela, e segue com o próximo", async () => {
+    const { tela, seletor } = monta();
+
+    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Cancelar" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    expect(nomesGravados()).toEqual(["fevereiro.txt"]);
   });
 
   it("baixa o PDF ofuscado, sem gravar nada, no modo ofuscar", async () => {
     const { tela, seletor } = monta();
 
-    await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
+    await tela.getByText("Arraste arquivos aqui").click({ modifiers: ["Alt"] });
     await userEvent.upload(seletor, await emBranco());
     await expect.element(tela.getByText("Ofuscação")).toBeVisible();
     await expect.element(tela.getByRole("img", { name: "Máscara" })).toBeVisible();
     await expect.element(tela.getByRole("textbox", { name: "Palavras preservadas" })).toBeVisible();
     await tela.getByRole("button", { name: "Confirmar" }).click();
 
-    await expect.element(tela.getByText("Arraste um arquivo aqui")).toBeVisible();
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
     expect(banco.confirmadas).toHaveLength(0);
     expect(download.baixados).toHaveLength(1);
     expect(download.baixados[0]?.dados.type).toBe("application/pdf");
     expect(download.baixados[0]?.nome).toMatch(/^ofuscado-.+\.pdf$/);
   });
 
+  it("ofusca todos os arquivos recebidos juntos no modo ofuscar", async () => {
+    const { tela, seletor } = monta();
+
+    await tela.getByText("Arraste arquivos aqui").click({ modifiers: ["Alt"] });
+    await userEvent.upload(seletor, [await emBranco("janeiro.pdf"), await emBranco("fevereiro.pdf")]);
+    await expect.element(tela.getByText("janeiro.pdf")).toBeVisible();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+    await expect.element(tela.getByText("fevereiro.pdf")).toBeVisible();
+    await expect.element(tela.getByText("Ofuscação")).toBeVisible();
+    await tela.getByRole("button", { name: "Confirmar" }).click();
+
+    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    expect(download.baixados.map(({ nome }) => nome)).toEqual([
+      expect.stringMatching(/^ofuscado-.+\.pdf$/),
+      expect.stringMatching(/^ofuscado-.+\.pdf$/),
+    ]);
+  });
+
   it("guarda a whitelist ao confirmar, e não ao cancelar", async () => {
     const { tela, seletor } = monta();
     const ofusca = async () => {
-      await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
+      await tela.getByText("Arraste arquivos aqui").click({ modifiers: ["Alt"] });
       await userEvent.upload(seletor, await emBranco());
       return tela.getByRole("textbox", { name: "Palavras preservadas" });
     };
@@ -179,7 +240,7 @@ describe("Importacao", () => {
   it("não deixa confirmar a ofuscação com a whitelist escrita errado, e diz por quê", async () => {
     const { tela, seletor } = monta();
 
-    await tela.getByText("Arraste um arquivo aqui").click({ modifiers: ["Alt"] });
+    await tela.getByText("Arraste arquivos aqui").click({ modifiers: ["Alt"] });
     await userEvent.upload(seletor, await emBranco());
     await tela.getByRole("textbox", { name: "Palavras preservadas" }).fill("/(abc/");
 

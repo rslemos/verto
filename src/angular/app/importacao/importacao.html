@@ -2,8 +2,8 @@
 @switch (e.etapa) {
   @case ("drop") {
     <app-drop-zone style="--alternate-accent: var(--color-ofuscacao)"
-      [(alternate)]="ofuscando" alternateLabel="Arraste um arquivo para ofuscar"
-      (fileSelected)="recebe($event)"/>
+      [(alternate)]="ofuscando" alternateLabel="Arraste arquivos para ofuscar"
+      (filesSelected)="recebe($event)"/>
   }
   @case ("confirmacao") {
     <app-confirmation [documento]="e.documento" [badge]="e.ficha.badge" [podeConfirmar]="e.ficha.podeSalvar()"

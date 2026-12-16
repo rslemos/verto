@@ -22,7 +22,7 @@ import { viewChild } from "@angular/core";
     "(drop)": "onDrop($event)",
   },
   template: `
-    <input #fileInput type="file" hidden
+    <input #fileInput type="file" multiple hidden
       (click)="$event.stopPropagation()"
       (change)="onFileSelected()">
 
@@ -48,7 +48,7 @@ import { viewChild } from "@angular/core";
       }
     </svg>
 
-    <span class="primary-text">{{ dragging() ? "Despeje o arquivo aqui" : alternate() ? alternateLabel() : "Arraste um arquivo aqui" }}</span>
+    <span class="primary-text">{{ dragging() ? "Despeje os arquivos aqui" : alternate() ? alternateLabel() : "Arraste arquivos aqui" }}</span>
     <span class="secondary-text">ou clique para selecionar</span>
   `,
   styles: [`
@@ -136,7 +136,7 @@ export class DropZone {
   /** Alt+click (or Alt+Enter) toggles it; what it means is up to the parent. */
   readonly alternate = model(false);
   readonly alternateLabel = input("");
-  readonly fileSelected = output<File>();
+  readonly filesSelected = output<readonly File[]>();
 
   // the alternate icon is the same document wearing a (carnival) mask
   protected readonly maskPath =
@@ -173,15 +173,18 @@ export class DropZone {
     e.preventDefault();
     this.dragCount = 0;
     this.dragging.set(false);
-    const file = e.dataTransfer?.files.item(0);
-    if (file) this.fileSelected.emit(file);
+    this.emit(Array.from(e.dataTransfer?.files ?? []));
   }
 
   protected onFileSelected(): void {
     const input = this.fileInput().nativeElement;
-    const file = input.files?.item(0);
+    const files = Array.from(input.files ?? []);
     // reset so that picking the same file again still fires change
     input.value = "";
-    if (file) this.fileSelected.emit(file);
+    this.emit(files);
+  }
+
+  private emit(files: readonly File[]): void {
+    if (files.length > 0) this.filesSelected.emit(files);
   }
 }

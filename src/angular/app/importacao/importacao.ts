@@ -13,9 +13,22 @@ import { EstencilOfuscadora } from "../estencil/ofuscadora/ofuscadora";
 import { Pipeline } from "../estencil/pipeline";
 import { EstencilZero } from "../estencil/zero/zero";
 
+/** Os arquivos recebidos juntos. Todos passam pelo mesmo pipeline, um por vez, na ordem em que chegaram. */
+interface Lote {
+  readonly pipeline: Pipeline;
+  readonly arquivos: readonly File[];
+}
+
 type Estado =
   | { readonly etapa: "drop" }
-  | { readonly etapa: "confirmacao"; readonly documento: DocumentoAberto; readonly ficha: Ficha };
+  | {
+      readonly etapa: "confirmacao";
+      readonly lote: Lote;
+      /** A posição do arquivo da confirmação no lote. */
+      readonly posicao: number;
+      readonly documento: DocumentoAberto;
+      readonly ficha: Ficha;
+    };
 
 @Component({
   imports: [Confirmation, DropZone, ApresentaFicha],
@@ -29,44 +42,69 @@ export class Importacao {
   private readonly db = inject(Database);
 
   protected readonly estado = signal<Estado>({ etapa: "drop" });
-  /** Armado por Alt+clique na área de soltar; vale para um arquivo só. */
+  /** Armado por Alt+clique na área de soltar; vale para um lote só. */
   protected readonly ofuscando = signal(false);
-  private salvando = false;
+  /** A tela em que um clique já está trabalhando. */
+  private ocupada: Estado | undefined;
 
-  protected async recebe(file: File): Promise<void> {
-    // a importação abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
-    const documento = new DocumentoAberto(file, conteudo => procuraImportado(this.db, conteudo));
+  protected async recebe(arquivos: readonly File[]): Promise<void> {
     const pipeline = this.ofuscando() ? this.ofuscar : this.normal;
     this.ofuscando.set(false);
-    try {
-      const ficha = await pipeline.extrai(documento);
-      this.estado.set({ etapa: "confirmacao", documento, ficha });
-    } catch (erro) {
-      await documento[Symbol.asyncDispose]();
-      throw erro;
-    }
+    await this.abre({ pipeline, arquivos }, 0);
   }
 
   protected async confirma(ficha: Ficha): Promise<void> {
-    // impede gravação dupla por clique repetido em Confirmar
-    if (this.salvando) return;
-    this.salvando = true;
-    try {
+    await this.semRepetir(async () => {
       await ficha.salva();
-      await this.volta();
-    } finally {
-      this.salvando = false;
-    }
+      await this.avanca();
+    });
   }
 
   protected async cancela(): Promise<void> {
-    await this.volta();
+    await this.semRepetir(() => this.avanca());
   }
 
-  /** Volta à área de soltar. O documento da confirmação, se houver, é fechado. */
-  private async volta(): Promise<void> {
+  /**
+   * Impede que um clique repetido na mesma tela grave o arquivo duas vezes, ou pule um arquivo do lote.
+   * A tela do próximo arquivo já aceita cliques, mesmo com o documento anterior ainda fechando.
+   */
+  private async semRepetir(trabalho: () => Promise<void>): Promise<void> {
+    const tela = this.estado();
+    if (this.ocupada === tela) return;
+    this.ocupada = tela;
+    try {
+      await trabalho();
+    } finally {
+      if (this.ocupada === tela) this.ocupada = undefined;
+    }
+  }
+
+  /** Passa ao próximo arquivo do lote. */
+  private async avanca(): Promise<void> {
     const estado = this.estado();
-    this.estado.set({ etapa: "drop" });
-    if (estado.etapa !== "drop") await estado.documento[Symbol.asyncDispose]();
+    if (estado.etapa === "confirmacao") await this.abre(estado.lote, estado.posicao + 1);
+  }
+
+  /**
+   * Põe na confirmação o arquivo da posição dada no lote. Depois do último arquivo, volta à área de soltar.
+   * O documento da confirmação anterior, se houver, é fechado.
+   */
+  private async abre(lote: Lote, posicao: number): Promise<void> {
+    const anterior = this.estado();
+    const arquivo = lote.arquivos[posicao];
+    if (arquivo) {
+      // a importação abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
+      const documento = new DocumentoAberto(arquivo, conteudo => procuraImportado(this.db, conteudo));
+      try {
+        const ficha = await lote.pipeline.extrai(documento);
+        this.estado.set({ etapa: "confirmacao", lote, posicao, documento, ficha });
+      } catch (erro) {
+        await documento[Symbol.asyncDispose]();
+        throw erro;
+      }
+    } else {
+      this.estado.set({ etapa: "drop" });
+    }
+    if (anterior.etapa !== "drop") await anterior.documento[Symbol.asyncDispose]();
   }
 }
