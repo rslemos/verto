@@ -1,0 +1,49 @@
+import { TestBed } from "@angular/core/testing";
+import { beforeEach } from "vitest";
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import type { DbRow } from "../../../electron/api";
+import { bancoNaJanela } from "../../../testing/banco";
+import { AcervoDaPrevisao } from "./acervo-da-previsao";
+
+describe("AcervoDaPrevisao", () => {
+  let consulta: (sql: string) => Promise<DbRow[]>;
+
+  beforeEach(async () => {
+    consulta = await bancoNaJanela();
+  });
+
+  it("não dá ano nenhum sem documento", async () => {
+    expect(await TestBed.inject(AcervoDaPrevisao).anos()).toEqual([]);
+  });
+
+  it("dá os anos do mais recente ao mais antigo, com os pagamentos e o informe", async () => {
+    await consulta(`INSERT INTO pagamento_bndes (data_credito) VALUES
+      ('2024-01-30'), ('2024-12-20'), ('2025-03-01'), ('2026-01-30')`);
+    await consulta(`INSERT INTO informe_rendimentos_irpf (ano_calendario, cnpj) VALUES
+      (2024, '00.000.000/0001-00'), (2025, '00.000.000/0001-00')`);
+
+    expect(await TestBed.inject(AcervoDaPrevisao).anos()).toEqual([
+      { ano: 2026, pagamentos: 1, informe: false },
+      { ano: 2025, pagamentos: 1, informe: true },
+      { ano: 2024, pagamentos: 2, informe: true },
+    ]);
+  });
+
+  it("dá o ano do meio sem documento nenhum", async () => {
+    await consulta("INSERT INTO pagamento_bndes (data_credito) VALUES ('2022-05-30'), ('2024-05-30')");
+
+    expect(await TestBed.inject(AcervoDaPrevisao).anos()).toEqual([
+      { ano: 2024, pagamentos: 1, informe: false },
+      { ano: 2023, pagamentos: 0, informe: false },
+      { ano: 2022, pagamentos: 1, informe: false },
+    ]);
+  });
+
+  it("dá o ano só com informe, sem pagamento", async () => {
+    await consulta("INSERT INTO informe_rendimentos_irpf (ano_calendario, cnpj) VALUES (2023, '00.000.000/0001-00')");
+
+    expect(await TestBed.inject(AcervoDaPrevisao).anos()).toEqual([{ ano: 2023, pagamentos: 0, informe: true }]);
+  });
+});
