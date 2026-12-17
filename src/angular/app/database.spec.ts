@@ -16,6 +16,7 @@ type Fim = "commit" | "rollback";
 
 /** Banco de mentira atrás do IPC: guarda o que foi feito em cada transação e falha quando mandado. */
 class FakeApi implements ElectronApi {
+  readonly banco = "verto_test";
   readonly consultas: { sql: string; tx: TxId | null }[] = [];
   readonly fins = new Map<TxId, Fim>();
   falhaNoBegin: DbErrorInfo | null = null;

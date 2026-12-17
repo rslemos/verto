@@ -49,6 +49,7 @@ interface Instrucao {
  * O teste pode também mandar o banco recusar o arquivo de um nome dado.
  */
 class BancoFalso implements ElectronApi {
+  readonly banco = "verto_test";
   readonly confirmadas: (readonly Instrucao[])[] = [];
   private readonly abertas = new Map<TxId, Instrucao[]>();
   private ultima = 0;

@@ -42,6 +42,9 @@ html {
   --color-text-muted:     #9a9996;
   // o azul do véu do arrasto: mais escuro que o primary, para o véu translúcido não lavar a tela
   --color-veu:            #1a5fb4;
+  // a faixa e a borda das janelas fora da produção (ver App)
+  --color-banco:          #e66100;
+  --color-banco-claro:    #ffa348;
 }
 
 // o menu não encosta no botão que o abriu
