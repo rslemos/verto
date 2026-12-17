@@ -1,6 +1,8 @@
 import { Component } from "@angular/core";
+import { computed } from "@angular/core";
 import { input } from "@angular/core";
 import { model } from "@angular/core";
+import { output } from "@angular/core";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 
 /** O papel de um ano, escolhido pelo usuário: exemplo para o treino, ano a prever, ou ignorado. */
@@ -57,6 +59,11 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
         }
       </ol>
     }
+    <div class="acoes">
+      <button type="button" class="aprender" [disabled]="!podeAprender()" (click)="aprende.emit()">
+        Aprender e prever
+      </button>
+    </div>
   `,
   styles: [`
     :host {
@@ -184,15 +191,41 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
       font: var(--mat-sys-body-small);
       color: var(--color-text-secondary);
     }
+
+    .acoes {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+
+    .aprender {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      background: var(--mat-sys-primary);
+      color: white;
+      font: var(--mat-sys-title-medium);
+      cursor: pointer;
+
+      &:disabled {
+        background: var(--color-border);
+        color: var(--color-text-muted);
+        cursor: default;
+      }
+    }
   `],
 })
 export class Entrada {
   readonly anos = input.required<readonly AnoDoAcervo[]>();
   /** O papel de cada ano; o ano que falta no mapa fica Ignorado. */
   readonly papeis = model.required<ReadonlyMap<number, Papel>>();
+  /** O usuário pediu o aprendizado com os papéis escolhidos. */
+  readonly aprende = output();
 
   protected readonly nomes = NOMES;
   protected readonly papeisDoAno = papeisDoAno;
+  // sem exemplo, não há com o que aprender
+  protected readonly podeAprender = computed(() => [...this.papeis().values()].includes("exemplo"));
 
   protected papelDo(ano: number): Papel {
     return this.papeis().get(ano) ?? "ignorado";

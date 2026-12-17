@@ -18,14 +18,15 @@ const ANOS: AnoDoAcervo[] = [
   { ano: 2022, pagamentos: 0, informe: true },
 ];
 
-// como o caso de uso usa a entrada: com os papéis de partida
+// como o caso de uso usa a entrada: com os papéis de partida, e contando os pedidos de aprendizado
 @Component({
   imports: [Entrada],
-  template: `<app-entrada-previsao [anos]="anos()" [(papeis)]="papeis"/>`,
+  template: `<app-entrada-previsao [anos]="anos()" [(papeis)]="papeis" (aprende)="pedidos = pedidos + 1"/>`,
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDoAcervo[]>(ANOS);
   readonly papeis = signal<ReadonlyMap<number, Papel>>(new Map(ANOS.map(a => [a.ano, papelInicial(a)])));
+  pedidos = 0;
 }
 
 function monta(anos = ANOS) {
@@ -86,6 +87,23 @@ describe("Entrada", () => {
     await ano(tela, 2025).getByRole("radio", { name: "Ignorado" }).click();
 
     expect(hospedeiro.papeis().get(2025)).toBe("ignorado");
+  });
+
+  it("pede o aprendizado", async () => {
+    const { tela, hospedeiro } = monta();
+
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+
+    expect(hospedeiro.pedidos).toBe(1);
+  });
+
+  it("não deixa aprender sem nenhum exemplo", async () => {
+    const { tela } = monta();
+
+    await ano(tela, 2025).getByRole("radio", { name: "Previsão" }).click();
+    await ano(tela, 2023).getByRole("radio", { name: "Ignorado" }).click();
+
+    await expect.element(tela.getByRole("button", { name: "Aprender e prever" })).toBeDisabled();
   });
 
   it("avisa quando não há nada importado", async () => {
