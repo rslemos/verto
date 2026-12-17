@@ -272,6 +272,17 @@ describe("Importacao", () => {
     expect(janelas.abertas).toEqual([expect.stringMatching(/^\/importacao\?entrega=.+$/)]);
   });
 
+  it("mostra no título da janela o progresso do lote", async () => {
+    const { tela, seletor } = await monta();
+
+    await userEvent.upload(seletor(), [JANEIRO, FEVEREIRO]);
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+    await expect.poll(() => document.title).toBe("Importação: 1 de 2");
+    await tela.getByRole("button", { name: "Importar" }).click();
+
+    await expect.poll(() => document.title).toBe("Importação: 2 de 2");
+  });
+
   it("fecha a janela ao confirmar o lote de um arquivo só", async () => {
     const { tela, seletor, janelas } = await monta();
 

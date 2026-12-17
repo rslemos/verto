@@ -5,5 +5,5 @@ import { Inicial } from "./inicial/inicial";
 
 export const rotas: Routes = [
   { path: "", component: Inicial },
-  { path: "importacao", component: Importacao, canActivate: [comEntrega] },
+  { path: "importacao", title: "Importação", component: Importacao, canActivate: [comEntrega] },
 ];

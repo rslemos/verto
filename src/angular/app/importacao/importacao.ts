@@ -1,7 +1,9 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
+import { effect } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
+import { Title } from "@angular/platform-browser";
 import { ActivatedRoute } from "@angular/router";
 import { MatButton } from "@angular/material/button";
 import { MatCard } from "@angular/material/card";
@@ -191,6 +193,15 @@ export class Importacao {
   private ocupada: Estado | undefined;
 
   constructor() {
+    // o título da janela mostra o progresso do lote, na barra de tarefas também
+    const titulo = inject(Title);
+    effect(() => {
+      const estado = this.estado();
+      if (estado.etapa !== "confirmacao" && estado.etapa !== "importando") return;
+      const total = estado.lote.arquivos.length;
+      // o lote de um arquivo só fica com o título da rota
+      if (total > 1) titulo.setTitle(`Importação: ${estado.posicao + 1} de ${total}`);
+    });
     const nome = inject(ActivatedRoute).snapshot.queryParamMap.get("entrega");
     if (nome === null) throw new Error("a importação abriu sem entrega");
     void this.comeca(inject(Entrega), nome);
