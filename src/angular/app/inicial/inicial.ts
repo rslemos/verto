@@ -7,6 +7,7 @@ import { untracked } from "@angular/core";
 import { viewChild } from "@angular/core";
 import { Entrega } from "../importacao/entrega";
 import { Arrasto } from "../util/arrasto";
+import { Janelas } from "../util/janelas";
 import { Transicao } from "../util/transicao";
 import { Veu } from "../veu/veu";
 
@@ -29,6 +30,19 @@ import { Veu } from "../veu/veu";
         <span id="importar" class="nome">Importar…</span>
         <span id="importar-descricao" class="descricao">
           Escolher arquivos, ou arrastá-los para qualquer janela do Verto
+        </span>
+      </button>
+      <button type="button" class="iniciador" aria-labelledby="informe" aria-describedby="informe-descricao"
+        (click)="janelas.abre('/informe')">
+        <svg class="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <polyline points="8 17 11 14 13 16 16 12"/>
+        </svg>
+        <span id="informe" class="nome">Previsão do informe</span>
+        <span id="informe-descricao" class="descricao">
+          Prever o informe de rendimentos a partir dos pagamentos
         </span>
       </button>
     </div>
@@ -134,6 +148,7 @@ import { Veu } from "../veu/veu";
 })
 export class Inicial {
   private readonly entrega = inject(Entrega);
+  protected readonly janelas = inject(Janelas);
   private readonly transicao = inject(Transicao);
   protected readonly arrasto = viewChild.required(Arrasto);
   /** O véu acompanha o arrasto, com a transição do botão ao cartão. */
