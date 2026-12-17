@@ -15,6 +15,10 @@ if (!database) {
   process.exit(1);
 }
 
+// Cada banco tem o seu diretório de dados: dev e prd abrem juntos sem disputar o mesmo
+// localStorage, e o banco de uma janela nunca se confunde com o da outra.
+app.setPath("userData", path.join(app.getPath("appData"), "verto", database));
+
 const postgres = connectPostgres({
   host: process.env["PGHOST"] ?? "/var/run/postgresql",
   database,
