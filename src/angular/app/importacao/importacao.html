@@ -1,3 +1,4 @@
+<ng-container appArrasto (soltou)="acrescenta($event)"/>
 @let e = estado();
 @switch (e.etapa) {
   @case ("resumo") {
@@ -41,8 +42,11 @@
   }
   @case ("importando") {
     <div class="importando">
-      <p>{{ e.lote.final.andamento }} {{ e.posicao + 1 }} de {{ e.lote.arquivos.length }}…</p>
+      <p>{{ e.lote.final.andamento }} {{ e.posicao + 1 }} de {{ e.lote.arquivos().length }}…</p>
       <button matButton type="button" (click)="para()">Interromper o processo</button>
     </div>
   }
+}
+@if (arrasto().arrastando() && lote(); as l) {
+  <app-veu titulo="Solte para pôr no fim da fila" [explicacao]="'Entram depois do ' + l.arquivos().length + 'º'"/>
 }

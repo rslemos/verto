@@ -249,6 +249,13 @@ function textos(elementos: Locator): string[] {
       .join(" "));
 }
 
+// o arrasto vem de outro programa (o gerenciador de arquivos), fora do alcance do navegador: é a fronteira simulada
+function arrasta(tipo: "dragenter" | "drop", ...arquivos: File[]): void {
+  const dataTransfer = new DataTransfer();
+  for (const arquivo of arquivos) dataTransfer.items.add(arquivo);
+  document.body.dispatchEvent(new DragEvent(tipo, { bubbles: true, cancelable: true, dataTransfer }));
+}
+
 /** Importa o arquivo sozinho, antes do lote do teste. */
 async function importaAntes(tela: Locator, seletor: () => Locator, arquivo: File): Promise<void> {
   await userEvent.upload(seletor(), arquivo);
@@ -281,6 +288,25 @@ describe("Importacao", () => {
     await tela.getByRole("button", { name: "Importar" }).click();
 
     await expect.poll(() => document.title).toBe("Importação: 2 de 2");
+  });
+
+  it("põe no fim da fila os arquivos soltos na janela durante o lote", async () => {
+    const { tela, seletor } = await monta();
+    await userEvent.upload(seletor(), JANEIRO);
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+
+    arrasta("dragenter", FEVEREIRO, MARCO);
+    await expect.element(tela.getByRole("status").getByText("Entram depois do 1º")).toBeVisible();
+    arrasta("drop", FEVEREIRO, MARCO);
+
+    await expect.element(tela.getByText("1 de 3")).toBeVisible();
+    await tela.getByRole("button", { name: "Importar" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Importar" }).click();
+    await expect.element(tela.getByText("marco.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Importar" }).click();
+    await expect.element(tela.getByRole("dialog", { name: "Fim do lote" })).toBeVisible();
+    expect(nomesGravados()).toEqual(["janeiro.txt", "fevereiro.txt", "marco.txt"]);
   });
 
   it("fecha a janela ao confirmar o lote de um arquivo só", async () => {

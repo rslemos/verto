@@ -2,7 +2,9 @@ import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { effect } from "@angular/core";
 import { inject } from "@angular/core";
+import { viewChild } from "@angular/core";
 import { signal } from "@angular/core";
+import type { WritableSignal } from "@angular/core";
 import { Title } from "@angular/platform-browser";
 import { ActivatedRoute } from "@angular/router";
 import { MatButton } from "@angular/material/button";
@@ -24,7 +26,9 @@ import { Sessao } from "../estencil/ficha";
 import { EstencilOfuscadora } from "../estencil/ofuscadora/ofuscadora";
 import { Pipeline } from "../estencil/pipeline";
 import { EstencilZero } from "../estencil/zero/zero";
+import { Arrasto } from "../util/arrasto";
 import { Janelas } from "../util/janelas";
+import { Veu } from "../veu/veu";
 import { Entrega } from "./entrega";
 
 /**
@@ -37,7 +41,8 @@ interface Lote {
   final: Final;
   /** A sessão de cada final, que dura o lote, como as dos estênceis no pipeline. */
   readonly sessoes: ReadonlyMap<Final, Sessao>;
-  readonly arquivos: readonly File[];
+  /** Os arquivos soltos na janela durante o lote entram no fim da fila. */
+  readonly arquivos: WritableSignal<readonly File[]>;
   /** Os estênceis no automático: os arquivos deles são salvos sem tela. */
   readonly automaticos: Set<string>;
   /** O usuário pediu pular todos os arquivos já importados: eles são pulados sem tela. */
@@ -92,8 +97,8 @@ interface Confirmacao {
 
 @Component({
   imports: [
-    ApresentaFicha, Confirmation, MatButton, MatCard, MatCardActions, MatCardContent, MatCardHeader,
-    MatCardTitle,
+    ApresentaFicha, Arrasto, Confirmation, MatButton, MatCard, MatCardActions, MatCardContent, MatCardHeader,
+    MatCardTitle, Veu,
   ],
   selector: "app-importacao",
   templateUrl: "./importacao.html",
@@ -177,6 +182,7 @@ export class Importacao {
   protected readonly acoes = this.finais.map(({ acao }) => acao);
   private readonly db = inject(Database);
   private readonly janelas = inject(Janelas);
+  protected readonly arrasto = viewChild.required(Arrasto);
   /** O nome de cada estêncil pelo id: a mensagem do arquivo já importado diz como foi importado. */
   private readonly nomes = new Map(
     [...this.estenceis, this.zero, this.ofuscadora].map(({ id, nome }) => [id, nome.singular]),
@@ -186,8 +192,8 @@ export class Importacao {
   /** A posição do arquivo da confirmação no lote. O lote de um arquivo só não tem posição. */
   protected readonly posicaoNoLote = computed((): PosicaoNoLote | undefined => {
     const estado = this.estado();
-    if (estado.etapa !== "confirmacao" || estado.lote.arquivos.length === 1) return undefined;
-    return { numero: estado.posicao + 1, total: estado.lote.arquivos.length };
+    if (estado.etapa !== "confirmacao" || estado.lote.arquivos().length === 1) return undefined;
+    return { numero: estado.posicao + 1, total: estado.lote.arquivos().length };
   });
   /** A tela em que um clique já está trabalhando. */
   private ocupada: Estado | undefined;
@@ -198,7 +204,7 @@ export class Importacao {
     effect(() => {
       const estado = this.estado();
       if (estado.etapa !== "confirmacao" && estado.etapa !== "importando") return;
-      const total = estado.lote.arquivos.length;
+      const total = estado.lote.arquivos().length;
       // o lote de um arquivo só fica com o título da rota
       if (total > 1) titulo.setTitle(`Importação: ${estado.posicao + 1} de ${total}`);
     });
@@ -216,7 +222,7 @@ export class Importacao {
     // Cada lote começa em Importar.
     const lote: Lote = {
       pipeline: new Pipeline(this.estenceis), final: this.zero,
-      sessoes: new Map(this.finais.map(final => [final, new Sessao(final)])), arquivos,
+      sessoes: new Map(this.finais.map(final => [final, new Sessao(final)])), arquivos: signal(arquivos),
       automaticos: new Set<string>(), pulaDuplicados: false, parado: false, passagens: [],
     };
     await this.abre(lote, 0);
@@ -259,6 +265,17 @@ export class Importacao {
     if (this.estado() !== confirmacao) return;
     const { lote, posicao } = confirmacao;
     this.estado.set({ etapa: "confirmacao", lote, posicao, documento, melhor, fichas, ficha });
+  }
+
+  /** O lote em andamento; `undefined` antes dos arquivos chegarem e no resumo. */
+  protected readonly lote = computed(() => {
+    const estado = this.estado();
+    return estado.etapa === "confirmacao" || estado.etapa === "importando" ? estado.lote : undefined;
+  });
+
+  /** Os arquivos soltos na janela entram no fim da fila do lote. O lote de um arquivo vira lote. */
+  protected acrescenta(arquivos: readonly File[]): void {
+    this.lote()?.arquivos.update(fila => [...fila, ...arquivos]);
   }
 
   /** Os arquivos já gravados ficam. O arquivo da tela e os seguintes ficam de fora. */
@@ -324,7 +341,7 @@ export class Importacao {
    * usuário pede pular todos os duplicados.
    */
   private async abre(lote: Lote, posicao: number): Promise<void> {
-    const arquivo = lote.arquivos[posicao];
+    const arquivo = lote.arquivos()[posicao];
     // o usuário pode parar o lote enquanto o automático salva
     if (!arquivo || lote.parado) return this.encerra(lote, posicao);
     // a importação abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
@@ -375,12 +392,12 @@ export class Importacao {
    * A janela do lote de um arquivo só fecha direto, sem resumo.
    */
   private async encerra(lote: Lote, posicao: number): Promise<void> {
-    if (lote.arquivos.length === 1) {
+    if (lote.arquivos().length === 1) {
       await this.troca({ etapa: "espera" });
       this.janelas.fecha();
       return;
     }
-    const interrompidos = lote.arquivos.slice(posicao).map(arquivo => arquivo.name);
+    const interrompidos = lote.arquivos().slice(posicao).map(arquivo => arquivo.name);
     const resumo = { passagens: lote.passagens, interrompidos };
     await this.troca({ etapa: "resumo", resumo });
   }
