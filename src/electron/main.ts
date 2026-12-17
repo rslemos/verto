@@ -32,8 +32,6 @@ const postgres = connectPostgres({
 
 function opcoes(): BrowserWindowConstructorOptions {
   return {
-    width: 1200,
-    height: 800,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       additionalArguments: [`--verto-banco=${database}`],
@@ -60,6 +58,8 @@ app.on("browser-window-created", (_event, win) => {
     outlivesOpener: true,
     overrideBrowserWindowOptions: opcoes(),
   }));
+  // Os casos de uso abrem maximizados: o usuário trabalha neles com a tela toda.
+  win.webContents.on("did-create-window", (filha) => filha.maximize());
 });
 
 let inicial: BrowserWindow | undefined;
@@ -70,7 +70,8 @@ function abreInicial(): void {
     inicial.focus();
     return;
   }
-  const win = new BrowserWindow(opcoes());
+  // A inicial só tem os botões dos casos de uso: pequena, no meio da tela.
+  const win = new BrowserWindow({ ...opcoes(), width: 800, height: 560, center: true });
   win.on("closed", () => (inicial = undefined));
   win.loadURL("http://localhost:4200");
   inicial = win;
