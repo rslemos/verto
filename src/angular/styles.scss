@@ -40,6 +40,8 @@ html {
   --color-text:           #2d2d2d;
   --color-text-secondary: #77767b;
   --color-text-muted:     #9a9996;
+  // o azul do véu do arrasto: mais escuro que o primary, para o véu translúcido não lavar a tela
+  --color-veu:            #1a5fb4;
 }
 
 // o menu não encosta no botão que o abriu
@@ -65,4 +67,97 @@ body {
   font: var(--mat-sys-body-medium);
   margin: 0;
   height: 100%;
+}
+
+// a transição do Importar… ao cartão do véu (ver Inicial). Na volta, o caminho é o mesmo, mais rápido
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: .4s;
+}
+
+html:active-view-transition-type(sai) {
+  &::view-transition-group(*),
+  &::view-transition-image-pair(*),
+  &::view-transition-old(*),
+  &::view-transition-new(*) {
+    animation-duration: .15s;
+  }
+}
+
+// o nome do botão vira o título do cartão: os dois textos crescem sem se deformar
+::view-transition-old(importar-nome),
+::view-transition-new(importar-nome) {
+  width: auto;
+  height: 100%;
+  margin: 0 auto;
+}
+
+// a descrição do botão sai empurrada para cima pela do cartão, que entra por baixo; na volta, o contrário
+::view-transition-image-pair(importar-descricao) {
+  overflow: hidden;
+}
+
+// as duas descrições ficam no tamanho natural: só a caixa delas muda
+::view-transition-old(importar-descricao),
+::view-transition-new(importar-descricao) {
+  width: auto;
+  height: auto;
+  margin: 0 auto;
+}
+
+::view-transition-old(importar-descricao) {
+  animation-name: sai-por-cima;
+}
+
+::view-transition-new(importar-descricao) {
+  animation-name: entra-por-baixo;
+}
+
+html:active-view-transition-type(sai) {
+  &::view-transition-old(importar-descricao) {
+    animation-name: sai-por-baixo;
+  }
+
+  &::view-transition-new(importar-descricao) {
+    animation-name: entra-por-cima;
+  }
+}
+
+@keyframes sai-por-cima {
+  to {
+    translate: 0 -100%;
+    opacity: 0;
+  }
+}
+
+@keyframes entra-por-baixo {
+  from {
+    translate: 0 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes sai-por-baixo {
+  to {
+    translate: 0 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes entra-por-cima {
+  from {
+    translate: 0 -100%;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
 }
