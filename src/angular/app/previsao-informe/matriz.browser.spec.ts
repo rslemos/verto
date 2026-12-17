@@ -1,0 +1,93 @@
+import { Component } from "@angular/core";
+import { signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import { page } from "vitest/browser";
+import { Matriz } from "./matriz";
+import type { AnoDaMatriz } from "./matriz";
+import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
+import { Summation } from "../subset-sum/summation";
+
+// inventado
+const ANOS: AnoDaMatriz[] = [
+  {
+    ano: 2026, papel: "previsao",
+    somas: {
+      ano: 2026,
+      verbas: new Map([["Q001", 13000000n], ["Q130", 1200000n], ["Q900", -2000000n], ["Q901", -1000000n]]),
+      campos: new Map([["tributaveis.impostoRetido", 3100000n]]),
+    },
+  },
+  {
+    ano: 2025, papel: "exemplo",
+    somas: {
+      ano: 2025,
+      verbas: new Map([["Q001", 12000000n], ["Q130", 1000000n], ["Q900", -2000000n], ["Q901", -700000n]]),
+      campos: new Map([
+        ["tributaveis.totalDosRendimentos", 13000000n], ["tributaveis.impostoRetido", 2700000n], ["isentos.molestiaGrave", 0n],
+      ]),
+    },
+  },
+  { ano: 2024, papel: "ignorado" },
+];
+
+const SOMAS = new Map<CampoDoInforme, Summation<string> | undefined>([
+  ["tributaveis.totalDosRendimentos", new Summation(false, ["Q001", "Q130"])],
+  ["tributaveis.impostoRetido", new Summation(true, ["Q900", "Q901"])],
+  ["isentos.molestiaGrave", undefined],
+]);
+
+@Component({
+  imports: [Matriz],
+  template: `<app-matriz-previsao [anos]="anos()" [somas]="somas()"/>`,
+})
+class Hospedeiro {
+  readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
+  readonly somas = signal<ReadonlyMap<CampoDoInforme, Summation<string> | undefined>>(SOMAS);
+}
+
+function monta() {
+  const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.detectChanges();
+  return page.elementLocator(fixture.nativeElement);
+}
+
+describe("Matriz", () => {
+  it("mostra uma coluna por ano, inclusive o ignorado", async () => {
+    const tela = monta();
+
+    await expect.element(tela.getByRole("columnheader", { name: "2026" })).toBeVisible();
+    await expect.element(tela.getByRole("columnheader", { name: "2025" })).toBeVisible();
+    await expect.element(tela.getByRole("columnheader", { name: "2024" })).toBeVisible();
+  });
+
+  it("mostra cada campo com a soma aprendida e o valor dela em cada ano", async () => {
+    const tela = monta();
+
+    await expect.element(tela.getByRole("row", {
+      name: "Rendimentos tributáveis (inclusive férias) Q001 + Q130 142.000,00 previsto 130.000,00 bate",
+    })).toBeVisible();
+  });
+
+  it("escreve a soma negativa sem o sinal", async () => {
+    const tela = monta();
+
+    await expect.element(tela.getByText("Q900 + Q901", { exact: true })).toBeVisible();
+  });
+
+  it("mostra o informe real do ano previsto ao lado da previsão", async () => {
+    const tela = monta();
+
+    const celula = tela.getByTitle("informe: 31.000,00");
+    await expect.element(celula.getByText("30.000,00")).toBeVisible();
+    await expect.element(celula.getByText("previsto")).toBeVisible();
+  });
+
+  it("mostra o campo sem soma", async () => {
+    const tela = monta();
+
+    await expect.element(tela.getByRole("row", { name: "Moléstia grave ou acidente em serviço sem fórmula — —" })).toBeVisible();
+  });
+});
