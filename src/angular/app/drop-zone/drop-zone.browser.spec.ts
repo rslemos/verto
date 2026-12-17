@@ -60,10 +60,10 @@ describe("DropZone", () => {
   it("avisa que está pronta para receber enquanto o arquivo passa por cima, e desavisa quando ele sai", async () => {
     const { zona } = monta();
 
-    arrasta(zona, "dragenter");
+    arrasta(zona, "dragenter", ARQUIVO);
     await expect.element(zona.getByText("Despeje os arquivos aqui")).toBeVisible();
 
-    arrasta(zona, "dragleave");
+    arrasta(zona, "dragleave", ARQUIVO);
     await expect.element(zona.getByText("Arraste arquivos aqui")).toBeVisible();
   });
 

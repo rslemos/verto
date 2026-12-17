@@ -1,24 +1,22 @@
 import { Component } from "@angular/core";
 import { ElementRef } from "@angular/core";
 import { output } from "@angular/core";
-import { signal } from "@angular/core";
 import { viewChild } from "@angular/core";
+import { Arrasto } from "../util/arrasto";
 
 @Component({
+  imports: [Arrasto],
   selector: "app-drop-zone",
   host: {
     "role": "button",
     "tabindex": "0",
-    "[class.dragging]": "dragging()",
+    "[class.dragging]": "arrasto().arrastando()",
     "(click)": "openPicker()",
     "(keydown.enter)": "openPicker()",
     "(keydown.space)": "$event.preventDefault(); openPicker()",
-    "(dragenter)": "onDragEnter($event)",
-    "(dragleave)": "onDragLeave()",
-    "(dragover)": "$event.preventDefault()",
-    "(drop)": "onDrop($event)",
   },
   template: `
+    <ng-container appArrasto (soltou)="emit($event)"/>
     <input #fileInput type="file" multiple hidden
       (click)="$event.stopPropagation()"
       (change)="onFileSelected()">
@@ -31,7 +29,7 @@ import { viewChild } from "@angular/core";
       <line x1="8" y1="17" x2="13" y2="17"/>
     </svg>
 
-    <span class="primary-text">{{ dragging() ? "Despeje os arquivos aqui" : "Arraste arquivos aqui" }}</span>
+    <span class="primary-text">{{ arrasto().arrastando() ? "Despeje os arquivos aqui" : "Arraste arquivos aqui" }}</span>
     <span class="secondary-text">ou clique para selecionar</span>
   `,
   styles: [`
@@ -111,30 +109,10 @@ export class DropZone {
 
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>("fileInput");
 
-  protected readonly dragging = signal(false);
-  // dragenter/dragleave also fire when crossing children (icon, texts)
-  private dragCount = 0;
+  protected readonly arrasto = viewChild.required(Arrasto);
 
   protected openPicker(): void {
     this.fileInput().nativeElement.click();
-  }
-
-  protected onDragEnter(e: DragEvent): void {
-    e.preventDefault();
-    this.dragCount++;
-    this.dragging.set(true);
-  }
-
-  protected onDragLeave(): void {
-    this.dragCount--;
-    this.dragging.set(this.dragCount > 0);
-  }
-
-  protected onDrop(e: DragEvent): void {
-    e.preventDefault();
-    this.dragCount = 0;
-    this.dragging.set(false);
-    this.emit(Array.from(e.dataTransfer?.files ?? []));
   }
 
   protected onFileSelected(): void {
@@ -145,7 +123,7 @@ export class DropZone {
     this.emit(files);
   }
 
-  private emit(files: readonly File[]): void {
+  protected emit(files: readonly File[]): void {
     if (files.length > 0) this.filesSelected.emit(files);
   }
 }
