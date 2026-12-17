@@ -76,20 +76,23 @@ export class MotorOfuscadora {
   // Chaveados pelos objetos de cada documento carregado: somem com ele, e um resultado não confunde os de outro.
   private readonly fontes = new WeakMap<PDFDict, Fonte>();
   private readonly feitos = new WeakSet<PDFRawStream>();
-  // o quanto as datas andam no resultado em construção
-  private deslocamento = 0;
-
-  private constructor(private readonly original: Uint8Array, private readonly falsos: Falsos) {}
+  private constructor(
+    private readonly original: Uint8Array,
+    private readonly falsos: Falsos,
+    /** O quanto as datas andam: o mesmo em todo resultado, para a prévia mostrar as datas do arquivo baixado. */
+    private readonly deslocamento: number,
+  ) {}
 
   static async de(arquivo: Blob, falsos: Falsos): Promise<MotorOfuscadora> {
-    return new MotorOfuscadora(new Uint8Array(await arquivo.arrayBuffer()), falsos);
+    const original = new Uint8Array(await arquivo.arrayBuffer());
+    const doc = await PDFDocument.load(original, { updateMetadata: false });
+    return new MotorOfuscadora(original, falsos, sorteiaDeslocamento(doc.getCreationDate() ?? doc.getModificationDate()));
   }
 
   /** Uma cópia do PDF com os dados pessoais embaralhados e a mesma aparência. */
   async resultadoOfuscado(): Promise<Blob> {
     // sem updateMetadata, a pdf-lib carimbaria o próprio nome como Producer
     const doc = await PDFDocument.load(this.original, { updateMetadata: false });
-    this.deslocamento = sorteiaDeslocamento(doc.getCreationDate() ?? doc.getModificationDate());
     this.foraDasPaginas(doc);
     this.paginas(doc);
     const bytes = await doc.save({ useObjectStreams: usaObjectStreams(this.original) });

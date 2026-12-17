@@ -2,6 +2,7 @@ import { inject } from "@angular/core";
 import { Download } from "../../download";
 import { nomeOfuscado } from "../../ofuscacao/embaralha";
 import { Falsos } from "../../ofuscacao/falsos";
+import { Ofuscacao } from "../../ofuscacao/ofuscacao";
 import { Preservadas } from "../../ofuscacao/preservadas";
 import { guardado } from "../../util/guardado";
 import type { Documento } from "../documento";
@@ -14,6 +15,7 @@ import type { Sessao } from "../ficha";
 /** A ofuscadora não extrai nada: ela só reescreve o arquivo. */
 export interface DadosExtraidosOfuscadora extends DadosExtraidos {
   readonly estencilId: "ofuscadora";
+  readonly ofuscacao: Ofuscacao;
 }
 
 /** Informações extras dadas pelo usuário para ofuscar: a whitelist, como foi escrita. */
@@ -25,20 +27,23 @@ export interface ComplementoOfuscadora {
 export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, ComplementoOfuscadora> {
   readonly id = "ofuscadora" as const;
   readonly badge = { icone: "ofuscacao.svg", alt: "Máscara", texto: "Ofuscação" };
-  readonly nome = { singular: "arquivo a ofuscar", plural: "arquivos a ofuscar" };
+  readonly nome = { singular: "arquivo", plural: "arquivos" };
+  readonly acao = "Ofuscar";
+  readonly andamento = "Ofuscando";
   readonly salvo = "ofuscado";
   private readonly falsos = inject(Falsos);
   private readonly download = inject(Download);
   /** A última whitelist confirmada. */
   private readonly preservadas = guardado("verto.preservadas");
 
-  // fica com todo arquivo: a ofuscadora ainda não usa o vencedor
+  // fica com todo arquivo: a ofuscadora ainda não usa o melhor
   async finaliza(
     documento: Documento,
-    _vencedor: Ficha | undefined,
+    _melhor: Ficha | undefined,
     sessao: Sessao<DadosExtraidosOfuscadora, ComplementoOfuscadora>,
   ): Promise<Ficha> {
-    return sessao.abreFicha({ estencilId: "ofuscadora", confianca: 0 }, documento);
+    const ofuscacao = new Ofuscacao(documento.comoBlob(), this.falsos);
+    return sessao.abreFicha({ estencilId: "ofuscadora", confianca: 0, ofuscacao }, documento);
   }
 
   complementoInicial(): ComplementoOfuscadora {
@@ -56,15 +61,11 @@ export class EstencilOfuscadora implements Final<DadosExtraidosOfuscadora, Compl
   }
 
   async salva(
-    documento: Documento,
-    _extraido: DadosExtraidosOfuscadora,
+    _documento: Documento,
+    { ofuscacao }: DadosExtraidosOfuscadora,
     { preservadas }: ComplementoOfuscadora,
   ): Promise<void> {
-    // sob demanda: a pdf-lib só é carregada por quem de fato ofusca, não na abertura do app
-    const { MotorOfuscadora } = await import("../../ofuscacao/motor");
-    const ofuscadora = await MotorOfuscadora.de(documento.comoBlob(), this.falsos);
-    ofuscadora.config = { preservadas: new Preservadas(preservadas) };
-    this.download.baixa(await ofuscadora.resultadoOfuscado(), nomeOfuscado());
+    this.download.baixa(await ofuscacao.resultado(preservadas), nomeOfuscado());
     this.preservadas.set(preservadas);
   }
 }

@@ -1,9 +1,7 @@
 @let e = estado();
 @switch (e.etapa) {
   @case ("drop") {
-    <app-drop-zone style="--alternate-accent: var(--color-ofuscacao)"
-      [(alternate)]="ofuscando" alternateLabel="Arraste arquivos para ofuscar"
-      (filesSelected)="recebe($event)"/>
+    <app-drop-zone (filesSelected)="recebe($event)"/>
     @if (e.resumo; as r) {
       <!-- o próximo lote, arrastado por cima do card, cai na área de soltar -->
       <mat-card class="resumo" role="dialog" aria-labelledby="titulo-do-resumo" (dragenter)="fechaResumo()">
@@ -16,7 +14,7 @@
             @for (p of r.passagens; track $index) {
               <li>
                 <span>{{ p.nome }}</span>
-                <span class="destino">{{ destino(p, r) }}</span>
+                <span class="destino">{{ destino(p) }}</span>
               </li>
             }
           </ol>
@@ -37,6 +35,7 @@
   }
   @case ("confirmacao") {
     <app-confirmation [documento]="e.documento" [badge]="e.ficha.badge" [nome]="e.ficha.nome"
+      [acoes]="acoes" [acao]="e.lote.final.acao" (acaoChange)="escolhe(e, $event)"
       [podeConfirmar]="e.ficha.podeSalvar()" [lote]="posicaoNoLote()" [aviso]="e.aviso"
       (cancelled)="cancela(e, $event.todosOsDuplicados)" (stopped)="para()"
       (confirmed)="confirma(e, $event.aosProximos)">
@@ -45,7 +44,7 @@
   }
   @case ("importando") {
     <div class="importando">
-      <p>Importando {{ e.posicao + 1 }} de {{ e.lote.arquivos.length }}…</p>
+      <p>{{ e.lote.final.andamento }} {{ e.posicao + 1 }} de {{ e.lote.arquivos.length }}…</p>
       <button matButton type="button" (click)="para()">Interromper o processo</button>
     </div>
   }

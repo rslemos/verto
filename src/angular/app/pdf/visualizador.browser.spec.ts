@@ -13,10 +13,10 @@ import type { Pdf } from "./pdf";
 import type { Texto } from "./pdf";
 import { VisualizadorPdf } from "./visualizador";
 
-async function pdfDeDuasPaginas(): Promise<Pdf> {
+async function pdfDeDuasPaginas(titulo = ""): Promise<Pdf> {
   const doc = await PDFDocument.create();
-  doc.addPage().drawText("primeira página", { x: 50, y: 700 });
-  doc.addPage().drawText("segunda página", { x: 50, y: 700 });
+  doc.addPage().drawText(`${titulo}primeira página`, { x: 50, y: 700 });
+  doc.addPage().drawText(`${titulo}segunda página`, { x: 50, y: 700 });
   const pdf = await abre(await doc.save());
   if (!pdf) throw new Error("o pdf-lib não gerou um PDF");
   return pdf;
@@ -196,6 +196,25 @@ describe("VisualizadorPdf", () => {
     expect(evento.defaultPrevented).toBe(false);
     await expect.element(tela.getByText("segunda página")).toBeInTheDocument();
     expect(escala(atual.element().textContent)).toBe(inicial);
+  });
+
+  it("mantém a escala e a página quando o PDF muda", async () => {
+    const { tela, hospedeiro } = await monta();
+    const atual = tela.getByText(/^\d+%$/);
+    const pagina = tela.getByRole("spinbutton", { name: "Página" });
+    await expect.element(tela.getByText("de 2")).toBeVisible();
+    await tela.getByRole("button", { name: "Aumentar" }).click();
+    await tela.getByRole("button", { name: "Próxima página" }).click();
+    await expect.element(pagina).toHaveValue(2);
+    const ampliada = escala(atual.element().textContent);
+
+    const outro = await pdfDeDuasPaginas("outra ");
+    abertos.push(outro);
+    hospedeiro.pdf.set(outro);
+
+    await expect.element(tela.getByText("outra segunda página")).toBeInTheDocument();
+    expect(escala(atual.element().textContent)).toBe(ampliada);
+    await expect.element(pagina).toHaveValue(2);
   });
 
   it("vai para a próxima página e volta", async () => {

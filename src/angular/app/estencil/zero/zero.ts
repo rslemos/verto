@@ -22,16 +22,18 @@ export class EstencilZero implements Final<DadosExtraidosEstencilZero, Complemen
   readonly id = "zero" as const;
   readonly badge = { texto: "Não reconhecido" };
   readonly nome = { singular: "arquivo não reconhecido", plural: "arquivos não reconhecidos" };
+  readonly acao = "Importar";
+  readonly andamento = "Importando";
   readonly salvo = "importado";
   private readonly db = inject(Database);
 
   // fica só com o arquivo que nenhum estêncil reconheceu, e não tem nenhum indício sobre ele
   async finaliza(
     documento: Documento,
-    vencedor: Ficha | undefined,
+    melhor: Ficha | undefined,
     sessao: Sessao<DadosExtraidosEstencilZero, ComplementoEstencilZero>,
   ): Promise<Ficha> {
-    if (vencedor) return vencedor;
+    if (melhor) return melhor;
     const importado = await documento.jaImportado();
     return sessao.abreFicha({ estencilId: "zero", confianca: 0, ...(importado && { importado }) }, documento);
   }

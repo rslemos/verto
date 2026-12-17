@@ -149,6 +149,16 @@ describe("MotorOfuscadora, fora do texto das páginas", () => {
     expect((novaModificacao?.getTime() ?? NaN) - (novaCriacao?.getTime() ?? NaN)).toBe(Date.UTC(2026, 10, 5, 8) - criacao.getTime());
   });
 
+  it("anda as datas o mesmo tanto em todo resultado do mesmo arquivo", async () => {
+    const original = await pdf(doc => doc.setCreationDate(new Date("2026-11-03T10:20:30Z")));
+    const ofuscadora = await MotorOfuscadora.de(original, new Falsos());
+
+    const primeiro = (await abre(await ofuscadora.resultadoOfuscado())).getCreationDate();
+    const segundo = (await abre(await ofuscadora.resultadoOfuscado())).getCreationDate();
+
+    expect(segundo?.getTime()).toBe(primeiro?.getTime());
+  });
+
   it("grava com object streams quando o original usa", async () => {
     const original = await pdf(doc => doc.setTitle("Extrato"), true);
 

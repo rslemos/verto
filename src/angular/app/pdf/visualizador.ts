@@ -143,6 +143,8 @@ export class VisualizadorPdf {
   protected readonly paginas = signal(0);
   protected readonly viewer = signal<PDFViewer | undefined>(undefined);
   private documentoPdfjs: ((pdf: Pdf) => PDFDocumentProxy) | undefined;
+  /** A escala e a rolagem do PDF anterior, para o PDF novo abrir onde o usuário estava. */
+  private vista: { readonly escala: string; readonly topo: number; readonly esquerda: number } | undefined;
 
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>("container");
   private readonly espaco = viewChild.required(Largura);
@@ -187,6 +189,9 @@ export class VisualizadorPdf {
       const viewer = this.viewer();
       if (!viewer || !this.documentoPdfjs) return;
       const documento = this.documentoPdfjs(this.pdf());
+      // o PDF que muda com o usuário olhando, como uma prévia, continua na mesma vista
+      const { scrollTop, scrollLeft } = this.container().nativeElement;
+      if (viewer.pdfDocument) this.vista = { escala: viewer.currentScaleValue, topo: scrollTop, esquerda: scrollLeft };
       viewer.setDocument(documento);
       this.pagina.set(1);
       this.paginas.set(documento.numPages);
@@ -267,7 +272,12 @@ export class VisualizadorPdf {
     // o abortSignal solta o que o viewer observa no container; os tipos do pdfjs ainda não o declaram
     const opcoes = { container: this.container().nativeElement, eventBus, abortSignal: desligado };
     const viewer = new PDFViewer(opcoes);
-    eventBus.on("pagesinit", () => viewer.currentScaleValue = "page-width");
+    eventBus.on("pagesinit", () => {
+      viewer.currentScaleValue = this.vista?.escala ?? "page-width";
+      if (!this.vista) return;
+      this.container().nativeElement.scrollTo(this.vista.esquerda, this.vista.topo);
+      this.vista = undefined;
+    });
     eventBus.on("scalechanging", ({ scale }: { scale: number }) => this.escala.set(scale));
     eventBus.on("pagechanging", ({ pageNumber }: { pageNumber: number }) => this.pagina.set(pageNumber));
     this.documentoPdfjs = documentoPdfjs;
