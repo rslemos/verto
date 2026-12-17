@@ -242,7 +242,11 @@ export class Inicial {
     const arquivos = Array.from(campo.files ?? []);
     // esvaziado, o campo avisa de novo quando o usuário escolhe os mesmos arquivos
     campo.value = "";
-    if (arquivos.length > 0) await this.importa(arquivos);
+    if (arquivos.length === 0) return;
+    // O Chromium bloqueia o window.open enquanto a janela de escolha de arquivo está ativa, e durante o evento change
+    // ela ainda conta como ativa: a importação só abre na tarefa seguinte.
+    await new Promise(proxima => setTimeout(proxima));
+    await this.importa(arquivos);
   }
 
   protected async importa(arquivos: readonly File[]): Promise<void> {
