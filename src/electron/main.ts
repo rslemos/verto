@@ -19,6 +19,12 @@ if (!database) {
 // localStorage, e o banco de uma janela nunca se confunde com o da outra.
 app.setPath("userData", path.join(app.getPath("appData"), "verto", database));
 
+// A trava mora no diretório de dados: uma instância por banco.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  process.exit(0);
+}
+
 const postgres = connectPostgres({
   host: process.env["PGHOST"] ?? "/var/run/postgresql",
   database,
