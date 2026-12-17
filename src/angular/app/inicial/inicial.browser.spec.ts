@@ -34,10 +34,20 @@ class ImportacaoFalsa {
   }
 }
 
+/** No lugar da predição do informe: só diz onde está. */
+@Component({
+  template: `<p>predição do informe</p>`,
+})
+class PredicaoFalsa {}
+
 beforeEach(() => {
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([{ path: "", component: Inicial }, { path: "importacao", component: ImportacaoFalsa }]),
+      provideRouter([
+        { path: "", component: Inicial },
+        { path: "importacao", component: ImportacaoFalsa },
+        { path: "informe", component: PredicaoFalsa },
+      ]),
       provideLocationMocks(),
       { provide: Janelas, useClass: JanelasFalsas },
     ],
@@ -69,6 +79,15 @@ describe("Inicial", () => {
 
     await expect.element(tela.getByRole("button", { name: "Importar…" }))
       .toHaveAccessibleDescription("Escolher arquivos, ou arrastá-los para qualquer janela do Verto");
+  });
+
+  it("abre a predição do informe numa janela própria", async () => {
+    const { tela } = await monta();
+
+    await tela.getByRole("button", { name: "Predição do informe" }).click();
+
+    await expect.element(tela.getByText("predição do informe")).toBeVisible();
+    expect(TestBed.inject(Janelas)).toMatchObject({ abertas: ["/informe"] });
   });
 
   it("abre a importação com os arquivos escolhidos", async () => {
