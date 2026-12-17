@@ -41,10 +41,19 @@
     </app-confirmation>
   }
   @case ("importando") {
-    <div class="importando">
-      <p>{{ e.lote.final.andamento }} {{ e.posicao + 1 }} de {{ e.lote.arquivos().length }}…</p>
-      <button matButton type="button" (click)="para()">Interromper o processo</button>
-    </div>
+    @let total = e.lote.arquivos().length;
+    <mat-card class="importando" role="status">
+      <mat-card-header>
+        <mat-card-title>{{ e.lote.final.andamento }} {{ e.posicao + 1 }} de {{ total }}…</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <p>Os arquivos no automático entram sem tela. Outro tipo de arquivo, ou um problema, abre a confirmação.</p>
+        <mat-progress-bar mode="determinate" [value]="100 * e.posicao / total"/>
+      </mat-card-content>
+      <mat-card-actions align="end">
+        <button matButton type="button" (click)="para()">Interromper o processo</button>
+      </mat-card-actions>
+    </mat-card>
   }
 }
 @if (arrasto().arrastando() && lote(); as l) {

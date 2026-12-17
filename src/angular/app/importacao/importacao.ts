@@ -13,6 +13,7 @@ import { MatCardActions } from "@angular/material/card";
 import { MatCardContent } from "@angular/material/card";
 import { MatCardHeader } from "@angular/material/card";
 import { MatCardTitle } from "@angular/material/card";
+import { MatProgressBar } from "@angular/material/progress-bar";
 import { Confirmation } from "../confirmation/confirmation";
 import type { PosicaoNoLote } from "../confirmation/confirmation";
 import { Database } from "../database";
@@ -98,24 +99,13 @@ interface Confirmacao {
 @Component({
   imports: [
     ApresentaFicha, Arrasto, Confirmation, MatButton, MatCard, MatCardActions, MatCardContent, MatCardHeader,
-    MatCardTitle, Veu,
+    MatCardTitle, MatProgressBar, Veu,
   ],
   selector: "app-importacao",
   templateUrl: "./importacao.html",
   styles: [`
-    .importando {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      font: var(--mat-sys-title-medium);
-      color: var(--color-text-secondary);
-    }
-
-    // no meio da tela
+    // no meio da tela, como a confirmação: bem com a janela maximizada
+    .importando,
     .resumo {
       position: fixed;
       top: 50%;
@@ -124,6 +114,11 @@ interface Confirmacao {
       width: min(640px, 80vw);
       max-height: 80vh;
       box-shadow: var(--mat-sys-level3);
+    }
+
+    .importando {
+      width: min(480px, 80vw);
+      color: var(--color-text-secondary);
     }
 
     // a lista longa rola dentro do card: o título e o OK ficam à vista
