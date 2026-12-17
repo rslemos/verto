@@ -1,0 +1,96 @@
+import { Component } from "@angular/core";
+import { signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import { page } from "vitest/browser";
+import type { AnoDoAcervo } from "./acervo-da-previsao";
+import { Entrada } from "./entrada";
+import { papelInicial } from "./entrada";
+import type { Papel } from "./entrada";
+
+const ANOS: AnoDoAcervo[] = [
+  { ano: 2026, pagamentos: 24, informe: false },
+  { ano: 2025, pagamentos: 31, informe: true },
+  { ano: 2024, pagamentos: 0, informe: false },
+  { ano: 2023, pagamentos: 1, informe: true },
+  { ano: 2022, pagamentos: 0, informe: true },
+];
+
+// como o caso de uso usa a entrada: com os papéis de partida
+@Component({
+  imports: [Entrada],
+  template: `<app-entrada-previsao [anos]="anos()" [(papeis)]="papeis"/>`,
+})
+class Hospedeiro {
+  readonly anos = signal<readonly AnoDoAcervo[]>(ANOS);
+  readonly papeis = signal<ReadonlyMap<number, Papel>>(new Map(ANOS.map(a => [a.ano, papelInicial(a)])));
+}
+
+function monta(anos = ANOS) {
+  const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentInstance.anos.set(anos);
+  fixture.componentInstance.papeis.set(new Map(anos.map(a => [a.ano, papelInicial(a)])));
+  fixture.detectChanges();
+  return { tela: page.elementLocator(fixture.nativeElement), hospedeiro: fixture.componentInstance };
+}
+
+const ano = (tela: ReturnType<typeof monta>["tela"], numero: number) =>
+  tela.getByRole("radiogroup", { name: String(numero) });
+const linha = (tela: ReturnType<typeof monta>["tela"], numero: number) =>
+  tela.getByRole("listitem").filter({ hasText: String(numero) });
+
+describe("Entrada", () => {
+  it("começa cada ano no papel mais forte que ele aceita", async () => {
+    const { tela } = monta();
+
+    await expect.element(ano(tela, 2026).getByRole("radio", { name: "Previsão" })).toBeChecked();
+    await expect.element(ano(tela, 2025).getByRole("radio", { name: "Exemplo" })).toBeChecked();
+    await expect.element(ano(tela, 2024).getByRole("radio", { name: "Ignorado" })).toBeChecked();
+  });
+
+  it("não oferece o ano sem informe como exemplo, e avisa", async () => {
+    const { tela } = monta();
+
+    await expect.element(ano(tela, 2026).getByRole("radio", { name: "Exemplo" })).not.toBeInTheDocument();
+    await expect.element(tela.getByText("Sem informe importado: não serve de exemplo.")).toBeVisible();
+    await expect.element(tela.getByText("24 pagamentos · sem informe")).toBeVisible();
+  });
+
+  it("só deixa ignorado o ano sem pagamento, e avisa", async () => {
+    const { tela } = monta();
+
+    await expect.element(ano(tela, 2024).getByRole("radio")).toHaveLength(1);
+    await expect.element(linha(tela, 2024).getByText("Faltam dados: nenhum pagamento importado deste ano.")).toBeVisible();
+  });
+
+  it("só deixa ignorado o ano com informe e sem pagamento", async () => {
+    const { tela } = monta();
+
+    await expect.element(ano(tela, 2022).getByRole("radio")).toHaveLength(1);
+    await expect.element(ano(tela, 2022).getByRole("radio", { name: "Ignorado" })).toBeChecked();
+    await expect.element(linha(tela, 2022).getByText("só o informe")).toBeVisible();
+  });
+
+  it("mostra a quantidade de pagamentos, no singular quando é um", async () => {
+    const { tela } = monta();
+
+    await expect.element(tela.getByText("31 pagamentos", { exact: true })).toBeVisible();
+    await expect.element(tela.getByText("1 pagamento", { exact: true })).toBeVisible();
+  });
+
+  it("guarda o papel escolhido pelo usuário", async () => {
+    const { tela, hospedeiro } = monta();
+
+    await ano(tela, 2025).getByRole("radio", { name: "Ignorado" }).click();
+
+    expect(hospedeiro.papeis().get(2025)).toBe("ignorado");
+  });
+
+  it("avisa quando não há nada importado", async () => {
+    const { tela } = monta([]);
+
+    await expect.element(tela.getByText("Nenhum pagamento nem informe importado.")).toBeVisible();
+  });
+});

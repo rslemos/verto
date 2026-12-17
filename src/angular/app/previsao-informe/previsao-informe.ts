@@ -1,24 +1,42 @@
 import { Component } from "@angular/core";
+import { inject } from "@angular/core";
+import { signal } from "@angular/core";
+import { AcervoDaPrevisao } from "./acervo-da-previsao";
+import type { AnoDoAcervo } from "./acervo-da-previsao";
+import { Entrada } from "./entrada";
+import { papelInicial } from "./entrada";
+import type { Papel } from "./entrada";
 
-/** O caso de uso da previsão do informe de rendimentos. */
+/** O caso de uso da previsão do informe de rendimentos: a entrada, com os anos do acervo. */
 @Component({
+  imports: [Entrada],
   selector: "app-previsao-informe",
-  template: `<h1>Previsão do informe de rendimentos</h1>`,
+  template: `
+    @if (anos(); as anos) {
+      <app-entrada-previsao [anos]="anos" [(papeis)]="papeis"/>
+    }
+  `,
   styles: [`
     :host {
       display: block;
       height: 100%;
       overflow: auto;
-      padding: 32px;
       background: var(--color-bg);
-      color: var(--color-text);
-    }
-
-    h1 {
-      margin: 0;
-      font: var(--mat-sys-headline-small);
-      font-weight: 700;
     }
   `],
 })
-export class PrevisaoInforme {}
+export class PrevisaoInforme {
+  private readonly acervo = inject(AcervoDaPrevisao);
+  protected readonly anos = signal<readonly AnoDoAcervo[] | undefined>(undefined);
+  protected readonly papeis = signal<ReadonlyMap<number, Papel>>(new Map());
+
+  constructor() {
+    void this.carrega();
+  }
+
+  private async carrega(): Promise<void> {
+    const anos = await this.acervo.anos();
+    this.papeis.set(new Map(anos.map(ano => [ano.ano, papelInicial(ano)])));
+    this.anos.set(anos);
+  }
+}
