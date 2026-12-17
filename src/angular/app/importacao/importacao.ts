@@ -2,7 +2,7 @@ import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
-import { Router } from "@angular/router";
+import { ActivatedRoute } from "@angular/router";
 import { MatButton } from "@angular/material/button";
 import { MatCard } from "@angular/material/card";
 import { MatCardActions } from "@angular/material/card";
@@ -22,6 +22,7 @@ import { Sessao } from "../estencil/ficha";
 import { EstencilOfuscadora } from "../estencil/ofuscadora/ofuscadora";
 import { Pipeline } from "../estencil/pipeline";
 import { EstencilZero } from "../estencil/zero/zero";
+import { Janelas } from "../util/janelas";
 import { Entrega } from "./entrega";
 
 /**
@@ -64,7 +65,7 @@ interface Resumo {
 }
 
 type Estado =
-  /** Nada na tela: o primeiro arquivo ainda abrindo, ou a janela voltando à inicial. */
+  /** Nada na tela: os arquivos ainda chegando, ou a janela fechando. */
   | { readonly etapa: "espera" }
   | { readonly etapa: "resumo"; readonly resumo: Resumo }
   /** O automático salva, sem tela, o arquivo da posição dada no lote. */
@@ -173,7 +174,7 @@ export class Importacao {
   private readonly finais: readonly Final[] = [this.zero, this.ofuscadora];
   protected readonly acoes = this.finais.map(({ acao }) => acao);
   private readonly db = inject(Database);
-  private readonly router = inject(Router);
+  private readonly janelas = inject(Janelas);
   /** O nome de cada estêncil pelo id: a mensagem do arquivo já importado diz como foi importado. */
   private readonly nomes = new Map(
     [...this.estenceis, this.zero, this.ofuscadora].map(({ id, nome }) => [id, nome.singular]),
@@ -190,9 +191,13 @@ export class Importacao {
   private ocupada: Estado | undefined;
 
   constructor() {
-    const arquivos = inject(Entrega).recebe();
-    if (!arquivos) throw new Error("a importação abriu sem arquivos");
-    void this.recebe(arquivos);
+    const nome = inject(ActivatedRoute).snapshot.queryParamMap.get("entrega");
+    if (nome === null) throw new Error("a importação abriu sem entrega");
+    void this.comeca(inject(Entrega), nome);
+  }
+
+  private async comeca(entrega: Entrega, nome: string): Promise<void> {
+    await this.recebe(await entrega.recebe(nome));
   }
 
   private async recebe(arquivos: readonly File[]): Promise<void> {
@@ -282,8 +287,8 @@ export class Importacao {
     }
   }
 
-  protected async fechaResumo(): Promise<void> {
-    await this.router.navigate(["/"]);
+  protected fechaResumo(): void {
+    this.janelas.fecha();
   }
 
   /**
@@ -356,12 +361,12 @@ export class Importacao {
 
   /**
    * Encerra o lote. Os arquivos a partir da posição dada ficam de fora: há algum quando o usuário parou o lote.
-   * O lote de um arquivo só volta direto à janela inicial, sem resumo.
+   * A janela do lote de um arquivo só fecha direto, sem resumo.
    */
   private async encerra(lote: Lote, posicao: number): Promise<void> {
     if (lote.arquivos.length === 1) {
       await this.troca({ etapa: "espera" });
-      await this.router.navigate(["/"]);
+      this.janelas.fecha();
       return;
     }
     const interrompidos = lote.arquivos.slice(posicao).map(arquivo => arquivo.name);

@@ -19,9 +19,11 @@ import type { DbEndResult } from "../../../electron/api";
 import type { DbResult } from "../../../electron/api";
 import type { DbValue } from "../../../electron/api";
 import type { ElectronApi } from "../../../electron/api";
+import { JanelasFalsas } from "../../../testing/janelas";
 import { rotas } from "../app.routes";
 import type { TxId } from "../../../electron/api";
 import { Database } from "../database";
+import { Janelas } from "../util/janelas";
 import { Download } from "../download";
 import { gravaArquivo } from "../estencil/arquivo";
 import { inedito } from "../estencil/arquivo";
@@ -180,12 +182,16 @@ beforeEach(() => {
       { provide: Download, useValue: download },
       { provide: ESTENCEIS, useFactory: () => [new EstencilFalso()] },
       provideRouter(rotas),
+      { provide: Janelas, useClass: JanelasFalsas },
       provideLocationMocks(),
     ],
   });
 });
 
-/** Monta o app na janela inicial. A importação abre com os arquivos escolhidos ali, como o usuário faz. */
+/**
+ * Monta o app na janela inicial. A importação abre com os arquivos escolhidos ali, como o usuário faz, na mesma
+ * janela: as janelas falsas são uma só. Ao fim do lote, a janela da importação fecha, e a inicial volta.
+ */
 async function monta() {
   const harness = await RouterTestingHarness.create("/");
   const tela = page.elementLocator(harness.fixture.nativeElement);
@@ -196,7 +202,7 @@ async function monta() {
     if (!(campo instanceof HTMLInputElement)) throw new Error("a janela inicial não mostra o campo de arquivo");
     return page.elementLocator(campo);
   };
-  return { harness, tela, seletor };
+  return { harness, tela, seletor, janelas: TestBed.inject(Janelas) as JanelasFalsas };
 }
 
 const NOTA = new File(["só texto"], "nota.txt", { type: "text/plain" });
@@ -257,7 +263,37 @@ async function escolhe(tela: Locator, acao: string): Promise<void> {
 }
 
 describe("Importacao", () => {
-  it("volta à janela inicial quando abre sem arquivos", async () => {
+  it("abre a importação numa janela nova", async () => {
+    const { tela, seletor, janelas } = await monta();
+
+    await userEvent.upload(seletor(), NOTA);
+
+    await expect.element(tela.getByText("nota.txt")).toBeVisible();
+    expect(janelas.abertas).toEqual([expect.stringMatching(/^\/importacao\?entrega=.+$/)]);
+  });
+
+  it("fecha a janela ao confirmar o lote de um arquivo só", async () => {
+    const { tela, seletor, janelas } = await monta();
+
+    await importaAntes(tela, seletor, NOTA);
+
+    expect(janelas.fechadas).toBe(1);
+  });
+
+  it("fecha a janela no OK do resumo", async () => {
+    const { tela, seletor, janelas } = await monta();
+    await userEvent.upload(seletor(), [JANEIRO, FEVEREIRO]);
+    await tela.getByRole("button", { name: "Pular" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+    expect(janelas.fechadas).toBe(0);
+
+    await tela.getByRole("button", { name: "OK" }).click();
+
+    expect(janelas.fechadas).toBe(1);
+  });
+
+  it("volta à janela inicial quando abre sem entrega", async () => {
     const { harness, tela } = await monta();
 
     await harness.navigateByUrl("/importacao");
