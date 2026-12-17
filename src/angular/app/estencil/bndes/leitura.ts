@@ -6,8 +6,15 @@ export function leData(texto: string | null): string {
   return `${ano}-${mes}-${dia}`;
 }
 
-/** Lê o valor como o BNDES o escreve ("1.234,56") e o devolve em centavos, sem passar por ponto flutuante. */
+/**
+ * Lê o valor como o BNDES o escreve ("1.234,56") e o devolve em centavos, sem passar por ponto flutuante.
+ * O sinal de menos pode vir antes ("-65,15") ou depois ("65,15-"): os contracheques trazem os dois jeitos.
+ */
 export function leValor(texto: string): bigint {
-  if (!/^-?\d{1,3}(\.\d{3})*,\d\d$/.test(texto)) throw new Error(`Valor ilegível: ${texto}`);
-  return BigInt(texto.replace(/[.,]/g, ""));
+  const partes = texto.match(/^(-?)(\d{1,3}(?:\.\d{3})*,\d\d)(-?)$/);
+  if (!partes) throw new Error(`Valor ilegível: ${texto}`);
+  const [, antes, numero = "", depois] = partes;
+  if (antes && depois) throw new Error(`Valor ilegível: ${texto}`);
+  const centavos = BigInt(numero.replace(/[.,]/g, ""));
+  return antes || depois ? -centavos : centavos;
 }
