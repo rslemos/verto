@@ -46,4 +46,37 @@ describe("AcervoDaPrevisao", () => {
 
     expect(await TestBed.inject(AcervoDaPrevisao).anos()).toEqual([{ ano: 2023, pagamentos: 0, informe: true }]);
   });
+
+  it("soma as rubricas de cada código nos pagamentos do ano, em centavos", async () => {
+    await consulta(`INSERT INTO pagamento_bndes (id, data_credito, tipo) VALUES
+      (1, '2025-01-30', 'mensal'), (2, '2025-12-19', 'decimo-terceiro'), (3, '2026-01-30', NULL)`);
+    await consulta(`INSERT INTO pagamento_bndes_rubrica (pagamento_id, linha, codigo, valor) VALUES
+      (1, 1, 'Q001', 1000.00), (1, 2, 'Q900', -100.50),
+      (2, 1, 'Q001', 500.25), (2, 2, 'Q130', 800.00),
+      (3, 1, 'Q001', 1100.00)`);
+
+    const [ano2025, ano2026] = await TestBed.inject(AcervoDaPrevisao).somas([2025, 2026]);
+
+    expect(ano2025?.verbas).toEqual(new Map([["Q001", 150025n], ["Q900", -10050n], ["Q130", 80000n]]));
+    expect(ano2026?.verbas).toEqual(new Map([["Q001", 110000n]]));
+  });
+
+  it("dá os campos do informe do ano, e nenhum campo ao ano sem informe", async () => {
+    await consulta("INSERT INTO informe_rendimentos_irpf (id, ano_calendario, cnpj) VALUES (1, 2025, '00.000.000/0001-00')");
+    await consulta(`INSERT INTO informe_rendimentos_irpf_campo (informe_id, campo, valor) VALUES
+      (1, 'tributaveis.totalDosRendimentos', 120000.00), (1, 'tributaveis.impostoRetido', 25000.10)`);
+
+    const [ano2025, ano2026] = await TestBed.inject(AcervoDaPrevisao).somas([2025, 2026]);
+
+    expect(ano2025?.campos).toEqual(new Map([["tributaveis.totalDosRendimentos", 12000000n], ["tributaveis.impostoRetido", 2500010n]]));
+    expect(ano2026?.campos).toBeUndefined();
+  });
+
+  it("recusa o ano com dois informes", async () => {
+    await consulta(`INSERT INTO informe_rendimentos_irpf (id, ano_calendario, cnpj) VALUES
+      (1, 2025, '00.000.000/0001-00'), (2, 2025, '00.000.000/0001-00')`);
+    await consulta("INSERT INTO informe_rendimentos_irpf_campo (informe_id, campo, valor) VALUES (1, 'tributaveis.totalDosRendimentos', 1.00), (2, 'tributaveis.totalDosRendimentos', 2.00)");
+
+    await expect(TestBed.inject(AcervoDaPrevisao).somas([2025])).rejects.toThrow("Mais de um informe no ano 2025");
+  });
 });
