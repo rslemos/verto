@@ -61,6 +61,23 @@ app.on("browser-window-created", (_event, win) => {
   }));
 });
 
+let inicial: BrowserWindow | undefined;
+
+function abreInicial(): void {
+  if (inicial) {
+    if (inicial.isMinimized()) inicial.restore();
+    inicial.focus();
+    return;
+  }
+  const win = new BrowserWindow(opcoes());
+  win.on("closed", () => (inicial = undefined));
+  win.loadURL("http://localhost:4200");
+  inicial = win;
+}
+
+// Abrir o Verto de novo no mesmo banco traz de volta a janela inicial, mesmo se ela foi fechada.
+app.on("second-instance", () => abreInicial());
+
 app.whenReady().then(() => {
   registerIpcHandlers(postgres);
 
@@ -73,6 +90,5 @@ app.whenReady().then(() => {
     item.setSavePath(destino);
   });
 
-  const win = new BrowserWindow(opcoes());
-  win.loadURL("http://localhost:4200");
+  abreInicial();
 });
