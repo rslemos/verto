@@ -1,6 +1,8 @@
 import { BrowserWindow } from "electron";
+import type { BrowserWindowConstructorOptions } from "electron";
 import { app } from "electron";
 import { dialog } from "electron";
+import { session } from "electron";
 import { existsSync } from "node:fs";
 import * as path from "node:path";
 import { connectPostgres } from "./postgres";
@@ -18,19 +20,20 @@ const postgres = connectPostgres({
   database,
 });
 
-app.whenReady().then(() => {
-  registerIpcHandlers(postgres);
-
-  const win = new BrowserWindow({
+function opcoes(): BrowserWindowConstructorOptions {
+  return {
     width: 1200,
     height: 800,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
     },
-  });
+  };
+}
 
+// Cada caso de uso abre na sua janela; cada janela tem as suas transações no banco.
+app.on("browser-window-created", (_event, win) => {
   win.webContents.on("console-message", ({ level, message, lineNumber, sourceId }) => {
-    console.log(`[renderer:${level}] ${message} (${sourceId}:${lineNumber})`);
+    console.log(`[renderer ${win.id}:${level}] ${message} (${sourceId}:${lineNumber})`);
   });
 
   const owner = win.webContents.id;
@@ -40,8 +43,19 @@ app.whenReady().then(() => {
   win.webContents.on("render-process-gone", () => postgres.releaseOwner(owner));
   win.on("closed", () => postgres.releaseOwner(owner));
 
+  // A janela aberta pelo window.open tem o preload, para chegar ao banco, e não fecha quando a de origem fecha.
+  win.webContents.setWindowOpenHandler(() => ({
+    action: "allow",
+    outlivesOpener: true,
+    overrideBrowserWindowOptions: opcoes(),
+  }));
+});
+
+app.whenReady().then(() => {
+  registerIpcHandlers(postgres);
+
   // Direto para Downloads, sem diálogo; nunca por cima de um arquivo existente (o original costuma estar lá).
-  win.webContents.session.on("will-download", (_event, item) => {
+  session.defaultSession.on("will-download", (_event, item) => {
     const { name, ext } = path.parse(item.getFilename());
     const pasta = app.getPath("downloads");
     let destino = path.join(pasta, item.getFilename());
@@ -49,5 +63,6 @@ app.whenReady().then(() => {
     item.setSavePath(destino);
   });
 
+  const win = new BrowserWindow(opcoes());
   win.loadURL("http://localhost:4200");
 });

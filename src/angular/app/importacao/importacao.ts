@@ -1,14 +1,19 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
+import { effect } from "@angular/core";
 import { inject } from "@angular/core";
+import { viewChild } from "@angular/core";
 import { signal } from "@angular/core";
-import { Router } from "@angular/router";
+import type { WritableSignal } from "@angular/core";
+import { Title } from "@angular/platform-browser";
+import { ActivatedRoute } from "@angular/router";
 import { MatButton } from "@angular/material/button";
 import { MatCard } from "@angular/material/card";
 import { MatCardActions } from "@angular/material/card";
 import { MatCardContent } from "@angular/material/card";
 import { MatCardHeader } from "@angular/material/card";
 import { MatCardTitle } from "@angular/material/card";
+import { MatProgressBar } from "@angular/material/progress-bar";
 import { Confirmation } from "../confirmation/confirmation";
 import type { PosicaoNoLote } from "../confirmation/confirmation";
 import { Database } from "../database";
@@ -22,6 +27,9 @@ import { Sessao } from "../estencil/ficha";
 import { EstencilOfuscadora } from "../estencil/ofuscadora/ofuscadora";
 import { Pipeline } from "../estencil/pipeline";
 import { EstencilZero } from "../estencil/zero/zero";
+import { Arrasto } from "../util/arrasto";
+import { Janelas } from "../util/janelas";
+import { Veu } from "../veu/veu";
 import { Entrega } from "./entrega";
 
 /**
@@ -34,7 +42,8 @@ interface Lote {
   final: Final;
   /** A sessão de cada final, que dura o lote, como as dos estênceis no pipeline. */
   readonly sessoes: ReadonlyMap<Final, Sessao>;
-  readonly arquivos: readonly File[];
+  /** Os arquivos soltos na janela durante o lote entram no fim da fila. */
+  readonly arquivos: WritableSignal<readonly File[]>;
   /** Os estênceis no automático: os arquivos deles são salvos sem tela. */
   readonly automaticos: Set<string>;
   /** O usuário pediu pular todos os arquivos já importados: eles são pulados sem tela. */
@@ -64,7 +73,7 @@ interface Resumo {
 }
 
 type Estado =
-  /** Nada na tela: o primeiro arquivo ainda abrindo, ou a janela voltando à inicial. */
+  /** Nada na tela: os arquivos ainda chegando, ou a janela fechando. */
   | { readonly etapa: "espera" }
   | { readonly etapa: "resumo"; readonly resumo: Resumo }
   /** O automático salva, sem tela, o arquivo da posição dada no lote. */
@@ -89,25 +98,14 @@ interface Confirmacao {
 
 @Component({
   imports: [
-    ApresentaFicha, Confirmation, MatButton, MatCard, MatCardActions, MatCardContent, MatCardHeader,
-    MatCardTitle,
+    ApresentaFicha, Arrasto, Confirmation, MatButton, MatCard, MatCardActions, MatCardContent, MatCardHeader,
+    MatCardTitle, MatProgressBar, Veu,
   ],
   selector: "app-importacao",
   templateUrl: "./importacao.html",
   styles: [`
-    .importando {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      font: var(--mat-sys-title-medium);
-      color: var(--color-text-secondary);
-    }
-
-    // no meio da tela
+    // no meio da tela, como a confirmação: bem com a janela maximizada
+    .importando,
     .resumo {
       position: fixed;
       top: 50%;
@@ -116,6 +114,11 @@ interface Confirmacao {
       width: min(640px, 80vw);
       max-height: 80vh;
       box-shadow: var(--mat-sys-level3);
+    }
+
+    .importando {
+      width: min(480px, 80vw);
+      color: var(--color-text-secondary);
     }
 
     // a lista longa rola dentro do card: o título e o OK ficam à vista
@@ -173,7 +176,8 @@ export class Importacao {
   private readonly finais: readonly Final[] = [this.zero, this.ofuscadora];
   protected readonly acoes = this.finais.map(({ acao }) => acao);
   private readonly db = inject(Database);
-  private readonly router = inject(Router);
+  private readonly janelas = inject(Janelas);
+  protected readonly arrasto = viewChild.required(Arrasto);
   /** O nome de cada estêncil pelo id: a mensagem do arquivo já importado diz como foi importado. */
   private readonly nomes = new Map(
     [...this.estenceis, this.zero, this.ofuscadora].map(({ id, nome }) => [id, nome.singular]),
@@ -183,16 +187,29 @@ export class Importacao {
   /** A posição do arquivo da confirmação no lote. O lote de um arquivo só não tem posição. */
   protected readonly posicaoNoLote = computed((): PosicaoNoLote | undefined => {
     const estado = this.estado();
-    if (estado.etapa !== "confirmacao" || estado.lote.arquivos.length === 1) return undefined;
-    return { numero: estado.posicao + 1, total: estado.lote.arquivos.length };
+    if (estado.etapa !== "confirmacao" || estado.lote.arquivos().length === 1) return undefined;
+    return { numero: estado.posicao + 1, total: estado.lote.arquivos().length };
   });
   /** A tela em que um clique já está trabalhando. */
   private ocupada: Estado | undefined;
 
   constructor() {
-    const arquivos = inject(Entrega).recebe();
-    if (!arquivos) throw new Error("a importação abriu sem arquivos");
-    void this.recebe(arquivos);
+    // o título da janela mostra o progresso do lote, na barra de tarefas também
+    const titulo = inject(Title);
+    effect(() => {
+      const estado = this.estado();
+      if (estado.etapa !== "confirmacao" && estado.etapa !== "importando") return;
+      const total = estado.lote.arquivos().length;
+      // o lote de um arquivo só fica com o título da rota
+      if (total > 1) titulo.setTitle(`Importação: ${estado.posicao + 1} de ${total}`);
+    });
+    const nome = inject(ActivatedRoute).snapshot.queryParamMap.get("entrega");
+    if (nome === null) throw new Error("a importação abriu sem entrega");
+    void this.comeca(inject(Entrega), nome);
+  }
+
+  private async comeca(entrega: Entrega, nome: string): Promise<void> {
+    await this.recebe(await entrega.recebe(nome));
   }
 
   private async recebe(arquivos: readonly File[]): Promise<void> {
@@ -200,7 +217,7 @@ export class Importacao {
     // Cada lote começa em Importar.
     const lote: Lote = {
       pipeline: new Pipeline(this.estenceis), final: this.zero,
-      sessoes: new Map(this.finais.map(final => [final, new Sessao(final)])), arquivos,
+      sessoes: new Map(this.finais.map(final => [final, new Sessao(final)])), arquivos: signal(arquivos),
       automaticos: new Set<string>(), pulaDuplicados: false, parado: false, passagens: [],
     };
     await this.abre(lote, 0);
@@ -245,6 +262,17 @@ export class Importacao {
     this.estado.set({ etapa: "confirmacao", lote, posicao, documento, melhor, fichas, ficha });
   }
 
+  /** O lote em andamento; `undefined` antes dos arquivos chegarem e no resumo. */
+  protected readonly lote = computed(() => {
+    const estado = this.estado();
+    return estado.etapa === "confirmacao" || estado.etapa === "importando" ? estado.lote : undefined;
+  });
+
+  /** Os arquivos soltos na janela entram no fim da fila do lote. O lote de um arquivo vira lote. */
+  protected acrescenta(arquivos: readonly File[]): void {
+    this.lote()?.arquivos.update(fila => [...fila, ...arquivos]);
+  }
+
   /** Os arquivos já gravados ficam. O arquivo da tela e os seguintes ficam de fora. */
   protected async para(): Promise<void> {
     const estado = this.estado();
@@ -282,8 +310,8 @@ export class Importacao {
     }
   }
 
-  protected async fechaResumo(): Promise<void> {
-    await this.router.navigate(["/"]);
+  protected fechaResumo(): void {
+    this.janelas.fecha();
   }
 
   /**
@@ -308,7 +336,7 @@ export class Importacao {
    * usuário pede pular todos os duplicados.
    */
   private async abre(lote: Lote, posicao: number): Promise<void> {
-    const arquivo = lote.arquivos[posicao];
+    const arquivo = lote.arquivos()[posicao];
     // o usuário pode parar o lote enquanto o automático salva
     if (!arquivo || lote.parado) return this.encerra(lote, posicao);
     // a importação abre o documento e o fecha: o documento fica aberto enquanto a confirmação está na tela
@@ -356,15 +384,15 @@ export class Importacao {
 
   /**
    * Encerra o lote. Os arquivos a partir da posição dada ficam de fora: há algum quando o usuário parou o lote.
-   * O lote de um arquivo só volta direto à janela inicial, sem resumo.
+   * A janela do lote de um arquivo só fecha direto, sem resumo.
    */
   private async encerra(lote: Lote, posicao: number): Promise<void> {
-    if (lote.arquivos.length === 1) {
+    if (lote.arquivos().length === 1) {
       await this.troca({ etapa: "espera" });
-      await this.router.navigate(["/"]);
+      this.janelas.fecha();
       return;
     }
-    const interrompidos = lote.arquivos.slice(posicao).map(arquivo => arquivo.name);
+    const interrompidos = lote.arquivos().slice(posicao).map(arquivo => arquivo.name);
     const resumo = { passagens: lote.passagens, interrompidos };
     await this.troca({ etapa: "resumo", resumo });
   }

@@ -1,7 +1,9 @@
 import { Component } from "@angular/core";
 import { inject } from "@angular/core";
+import { signal } from "@angular/core";
 import { provideLocationMocks } from "@angular/common/testing";
 import { TestBed } from "@angular/core/testing";
+import { ActivatedRoute } from "@angular/router";
 import { provideRouter } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { beforeEach } from "vitest";
@@ -10,15 +12,26 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
+import { JanelasFalsas } from "../../../testing/janelas";
 import { Entrega } from "../importacao/entrega";
+import { Janelas } from "../util/janelas";
 import { Inicial } from "./inicial";
 
 /** No lugar da importação: mostra os arquivos que recebeu. */
 @Component({
-  template: `<p>importando {{ arquivos.join(", ") }}</p>`,
+  template: `<p>importando {{ arquivos().join(", ") }}</p>`,
 })
 class ImportacaoFalsa {
-  protected readonly arquivos = inject(Entrega).recebe()?.map(arquivo => arquivo.name) ?? [];
+  protected readonly arquivos = signal<readonly string[]>([]);
+  private readonly entrega = inject(Entrega);
+
+  constructor() {
+    void this.recebe(inject(ActivatedRoute).snapshot.queryParamMap.get("entrega") ?? "");
+  }
+
+  private async recebe(nome: string): Promise<void> {
+    this.arquivos.set((await this.entrega.recebe(nome)).map(arquivo => arquivo.name));
+  }
 }
 
 beforeEach(() => {
@@ -26,6 +39,7 @@ beforeEach(() => {
     providers: [
       provideRouter([{ path: "", component: Inicial }, { path: "importacao", component: ImportacaoFalsa }]),
       provideLocationMocks(),
+      { provide: Janelas, useClass: JanelasFalsas },
     ],
   });
 });
