@@ -9,6 +9,7 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { Entrega } from "../importacao/entrega";
 import { Inicial } from "./inicial";
 
@@ -31,7 +32,11 @@ beforeEach(() => {
 
 async function monta() {
   const harness = await RouterTestingHarness.create("/");
-  return page.elementLocator(harness.fixture.nativeElement);
+  const tela = page.elementLocator(harness.fixture.nativeElement);
+  // a janela de escolha de arquivo é do sistema: o arquivo escolhido chega pelo campo escondido que ela preenche
+  const campo = tela.element().querySelector("input[type=file]");
+  if (!(campo instanceof HTMLInputElement)) throw new Error("a janela inicial não tem o campo de arquivo");
+  return { tela, seletor: page.elementLocator(campo) };
 }
 
 const ARQUIVO = new File(["%PDF-1.7"], "extrato.pdf", { type: "application/pdf" });
@@ -45,8 +50,23 @@ function arrasta(tipo: "dragenter" | "dragleave" | "drop", ...arquivos: File[]):
 }
 
 describe("Inicial", () => {
+  it("oferece importar arquivos", async () => {
+    const { tela } = await monta();
+
+    await expect.element(tela.getByRole("button", { name: "Importar…" }))
+      .toHaveAccessibleDescription("Escolher arquivos, ou arrastá-los para qualquer janela do Verto");
+  });
+
+  it("abre a importação com os arquivos escolhidos", async () => {
+    const { tela, seletor } = await monta();
+
+    await userEvent.upload(seletor, [ARQUIVO, OUTRO]);
+
+    await expect.element(tela.getByText("importando extrato.pdf, fatura.pdf")).toBeVisible();
+  });
+
   it("cobre a janela com o véu enquanto o usuário arrasta arquivos sobre ela", async () => {
-    const tela = await monta();
+    const { tela } = await monta();
 
     arrasta("dragenter", ARQUIVO);
     await expect.element(tela.getByRole("status").getByText("Solte para importar")).toBeVisible();
@@ -56,7 +76,7 @@ describe("Inicial", () => {
   });
 
   it("abre a importação com os arquivos soltos", async () => {
-    const tela = await monta();
+    const { tela } = await monta();
 
     arrasta("dragenter", ARQUIVO, OUTRO);
     arrasta("drop", ARQUIVO, OUTRO);
