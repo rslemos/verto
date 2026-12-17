@@ -1,5 +1,6 @@
 import { Injectable } from "@angular/core";
 import { inject } from "@angular/core";
+import type { DbRow } from "../../../electron/api";
 import { Database } from "../database";
 
 /** O que o banco tem de um ano: a quantidade de pagamentos e se tem informe. */
@@ -7,6 +8,13 @@ export interface AnoDoAcervo {
   readonly ano: number;
   readonly pagamentos: number;
   readonly informe: boolean;
+}
+
+/** Os totais de um ano, em centavos: um por verba, pelo código, e um por campo do informe (nenhum, sem informe). */
+export interface SomasDoAno {
+  readonly ano: number;
+  readonly verbas: ReadonlyMap<string, bigint>;
+  readonly campos: ReadonlyMap<string, bigint>;
 }
 
 /** Os pagamentos e os informes importados, ano a ano. */
@@ -38,4 +46,34 @@ export class AcervoDaPrevisao {
       return { ano, pagamentos: Number(linha?.["pagamentos"] ?? 0), informe: Number(linha?.["informes"] ?? 0) > 0 };
     });
   }
+
+  /**
+   * As somas de cada ano pedido. O total de uma verba soma as rubricas com o código dela em todos os pagamentos do ano,
+   * de qualquer tipo. Desconto é negativo.
+   */
+  async somas(anos: readonly number[]): Promise<SomasDoAno[]> {
+    const verbas = await this.db.query(`
+      SELECT EXTRACT(YEAR FROM p.data_credito) AS ano, r.codigo, CAST(SUM(r.valor) * 100 AS BIGINT) AS centavos
+      FROM pagamento_bndes p JOIN pagamento_bndes_rubrica r ON r.pagamento_id = p.id
+      GROUP BY EXTRACT(YEAR FROM p.data_credito), r.codigo
+    `);
+    const campos = await this.db.query(`
+      SELECT i.ano_calendario AS ano, i.id AS informe, c.campo, CAST(c.valor * 100 AS BIGINT) AS centavos
+      FROM informe_rendimentos_irpf i JOIN informe_rendimentos_irpf_campo c ON c.informe_id = i.id
+    `);
+    return anos.map(ano => {
+      const doAno = campos.filter(l => Number(l["ano"]) === ano);
+      // dois informes no mesmo ano: não há como saber qual vale
+      if (new Set(doAno.map(l => l["informe"])).size > 1) throw new Error(`Mais de um informe no ano ${ano}`);
+      return {
+        ano,
+        verbas: centavosPor("codigo", verbas.filter(l => Number(l["ano"]) === ano)),
+        campos: centavosPor("campo", doAno),
+      };
+    });
+  }
+}
+
+function centavosPor(chave: string, linhas: readonly DbRow[]): Map<string, bigint> {
+  return new Map(linhas.map(l => [String(l[chave]), BigInt(String(l["centavos"]))]));
 }
