@@ -115,6 +115,7 @@ const JANELA = 1;
 export async function bancoNaJanela(): Promise<(sql: string) => Promise<DbRow[]>> {
   const postgres = await postgresDeTeste();
   window.api = {
+    banco: "verto_test",
     "db:query": (sql, params, tx) => postgres.query(JANELA, sql, params, tx),
     "db:begin": () => postgres.begin(JANELA),
     "db:end": (tx, action) => postgres.end(JANELA, tx, action),

@@ -2,7 +2,10 @@ import { Component } from "@angular/core";
 import { inject } from "@angular/core";
 import { input } from "@angular/core";
 import { model } from "@angular/core";
+import { provideLocationMocks } from "@angular/common/testing";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
 import { PDFDocument } from "pdf-lib";
 import { beforeEach } from "vitest";
 import { describe } from "vitest";
@@ -16,8 +19,11 @@ import type { DbEndResult } from "../../../electron/api";
 import type { DbResult } from "../../../electron/api";
 import type { DbValue } from "../../../electron/api";
 import type { ElectronApi } from "../../../electron/api";
+import { JanelasFalsas } from "../../../testing/janelas";
+import { rotas } from "../app.routes";
 import type { TxId } from "../../../electron/api";
 import { Database } from "../database";
+import { Janelas } from "../util/janelas";
 import { Download } from "../download";
 import { gravaArquivo } from "../estencil/arquivo";
 import { inedito } from "../estencil/arquivo";
@@ -28,7 +34,6 @@ import type { Estencil } from "../estencil/estencil";
 import type { Formulario } from "../estencil/estencil";
 import type { Impedimento } from "../estencil/estencil";
 import type { Pdf } from "../pdf/pdf";
-import { Importacao } from "./importacao";
 
 interface Instrucao {
   readonly sql: string;
@@ -44,6 +49,7 @@ interface Instrucao {
  * O teste pode também mandar o banco recusar o arquivo de um nome dado.
  */
 class BancoFalso implements ElectronApi {
+  readonly banco = "verto_test";
   readonly confirmadas: (readonly Instrucao[])[] = [];
   private readonly abertas = new Map<TxId, Instrucao[]>();
   private ultima = 0;
@@ -176,18 +182,28 @@ beforeEach(() => {
     providers: [
       { provide: Download, useValue: download },
       { provide: ESTENCEIS, useFactory: () => [new EstencilFalso()] },
+      provideRouter(rotas),
+      { provide: Janelas, useClass: JanelasFalsas },
+      provideLocationMocks(),
     ],
   });
 });
 
-function monta() {
-  const fixture = TestBed.createComponent(Importacao);
-  fixture.detectChanges();
-  const tela = page.elementLocator(fixture.nativeElement);
-  // a janela de escolha de arquivo é do sistema: o arquivo escolhido chega pelo campo escondido que ela preenche
-  const campo = tela.element().querySelector("input[type=file]");
-  if (!(campo instanceof HTMLInputElement)) throw new Error("a importação não mostra o campo de arquivo");
-  return { tela, seletor: page.elementLocator(campo) };
+/**
+ * Monta o app na janela inicial. A importação abre com os arquivos escolhidos ali, como o usuário faz, na mesma
+ * janela: as janelas falsas são uma só. Ao fim do lote, a janela da importação fecha, e a inicial volta.
+ */
+async function monta() {
+  const harness = await RouterTestingHarness.create("/");
+  const tela = page.elementLocator(harness.fixture.nativeElement);
+  // a janela de escolha de arquivo é do sistema: o arquivo escolhido chega pelo campo escondido que ela preenche.
+  // A janela inicial nasce de novo ao fim de cada lote, e o campo com ela.
+  const seletor = () => {
+    const campo = tela.element().querySelector("input[type=file]");
+    if (!(campo instanceof HTMLInputElement)) throw new Error("a janela inicial não mostra o campo de arquivo");
+    return page.elementLocator(campo);
+  };
+  return { harness, tela, seletor, janelas: TestBed.inject(Janelas) as JanelasFalsas };
 }
 
 const NOTA = new File(["só texto"], "nota.txt", { type: "text/plain" });
@@ -234,11 +250,18 @@ function textos(elementos: Locator): string[] {
       .join(" "));
 }
 
+// o arrasto vem de outro programa (o gerenciador de arquivos), fora do alcance do navegador: é a fronteira simulada
+function arrasta(tipo: "dragenter" | "drop", ...arquivos: File[]): void {
+  const dataTransfer = new DataTransfer();
+  for (const arquivo of arquivos) dataTransfer.items.add(arquivo);
+  document.body.dispatchEvent(new DragEvent(tipo, { bubbles: true, cancelable: true, dataTransfer }));
+}
+
 /** Importa o arquivo sozinho, antes do lote do teste. */
-async function importaAntes(tela: Locator, seletor: Locator, arquivo: File): Promise<void> {
-  await userEvent.upload(seletor, arquivo);
+async function importaAntes(tela: Locator, seletor: () => Locator, arquivo: File): Promise<void> {
+  await userEvent.upload(seletor(), arquivo);
   await tela.getByRole("button", { name: "Importar" }).click();
-  await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+  await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
 }
 
 /** Escolhe no menu do selo o que fazer com o arquivo. */
@@ -248,15 +271,83 @@ async function escolhe(tela: Locator, acao: string): Promise<void> {
 }
 
 describe("Importacao", () => {
-  it("grava o arquivo não reconhecido com a observação do usuário", async () => {
-    const { tela, seletor } = monta();
+  it("abre a importação numa janela nova", async () => {
+    const { tela, seletor, janelas } = await monta();
 
-    await userEvent.upload(seletor, NOTA);
+    await userEvent.upload(seletor(), NOTA);
+
+    await expect.element(tela.getByText("nota.txt")).toBeVisible();
+    expect(janelas.abertas).toEqual([expect.stringMatching(/^\/importacao\?entrega=.+$/)]);
+  });
+
+  it("mostra no título da janela o progresso do lote", async () => {
+    const { tela, seletor } = await monta();
+
+    await userEvent.upload(seletor(), [JANEIRO, FEVEREIRO]);
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+    await expect.poll(() => document.title).toBe("Importação: 1 de 2");
+    await tela.getByRole("button", { name: "Importar" }).click();
+
+    await expect.poll(() => document.title).toBe("Importação: 2 de 2");
+  });
+
+  it("põe no fim da fila os arquivos soltos na janela durante o lote", async () => {
+    const { tela, seletor } = await monta();
+    await userEvent.upload(seletor(), JANEIRO);
+    await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
+
+    arrasta("dragenter", FEVEREIRO, MARCO);
+    await expect.element(tela.getByRole("status").getByText("Entram depois do 1º")).toBeVisible();
+    arrasta("drop", FEVEREIRO, MARCO);
+
+    await expect.element(tela.getByText("1 de 3")).toBeVisible();
+    await tela.getByRole("button", { name: "Importar" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Importar" }).click();
+    await expect.element(tela.getByText("marco.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Importar" }).click();
+    await expect.element(tela.getByRole("dialog", { name: "Fim do lote" })).toBeVisible();
+    expect(nomesGravados()).toEqual(["janeiro.txt", "fevereiro.txt", "marco.txt"]);
+  });
+
+  it("fecha a janela ao confirmar o lote de um arquivo só", async () => {
+    const { tela, seletor, janelas } = await monta();
+
+    await importaAntes(tela, seletor, NOTA);
+
+    expect(janelas.fechadas).toBe(1);
+  });
+
+  it("fecha a janela no OK do resumo", async () => {
+    const { tela, seletor, janelas } = await monta();
+    await userEvent.upload(seletor(), [JANEIRO, FEVEREIRO]);
+    await tela.getByRole("button", { name: "Pular" }).click();
+    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
+    await tela.getByRole("button", { name: "Pular" }).click();
+    expect(janelas.fechadas).toBe(0);
+
+    await tela.getByRole("button", { name: "OK" }).click();
+
+    expect(janelas.fechadas).toBe(1);
+  });
+
+  it("volta à janela inicial quando abre sem entrega", async () => {
+    const { harness, tela } = await monta();
+
+    await harness.navigateByUrl("/importacao");
+
+    await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
+  });
+
+  it("grava o arquivo não reconhecido com a observação do usuário", async () => {
+    const { tela, seletor } = await monta();
+
+    await userEvent.upload(seletor(), NOTA);
     await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
     await tela.getByRole("textbox", { name: "Observação" }).fill("conferir o saldo");
     await tela.getByRole("button", { name: "Importar" }).click();
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
     expect(banco.confirmadas).toHaveLength(1);
     expect(banco.confirmadas[0]).toContainEqual({
       sql: "INSERT INTO estencil_zero (arquivo_id, observacao) VALUES ($1, $2)",
@@ -265,35 +356,35 @@ describe("Importacao", () => {
   });
 
   it("não deixa gravar de novo o arquivo já importado, e diz quando foi importado", async () => {
-    const { tela, seletor } = monta();
-    await userEvent.upload(seletor, NOTA);
+    const { tela, seletor } = await monta();
+    await userEvent.upload(seletor(), NOTA);
     await tela.getByRole("button", { name: "Importar" }).click();
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
 
-    await userEvent.upload(seletor, new File([NOTA], "copia da nota.txt", { type: "text/plain" }));
+    await userEvent.upload(seletor(), new File([NOTA], "copia da nota.txt", { type: "text/plain" }));
 
     await expect.element(tela.getByText(/^Arquivo já importado em .+,\ncomo arquivo não reconhecido\.$/)).toBeVisible();
     await expect.element(tela.getByRole("button", { name: "Importar" })).toBeDisabled();
     await tela.getByRole("button", { name: "Cancelar" }).click();
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
     expect(banco.confirmadas).toHaveLength(1);
   });
 
-  it("volta à área de soltar sem gravar nada quando o usuário cancela", async () => {
-    const { tela, seletor } = monta();
+  it("volta à janela inicial sem gravar nada quando o usuário cancela", async () => {
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, NOTA);
+    await userEvent.upload(seletor(), NOTA);
     await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
     await tela.getByRole("button", { name: "Cancelar" }).click();
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
     expect(banco.confirmadas).toHaveLength(0);
   });
 
   it("apresenta os arquivos recebidos juntos um por vez, na ordem em que chegaram", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
+    await userEvent.upload(seletor(), [JANEIRO, FEVEREIRO]);
     await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
     await tela.getByRole("textbox", { name: "Observação" }).fill("primeiro");
     await tela.getByRole("button", { name: "Importar" }).click();
@@ -301,7 +392,7 @@ describe("Importacao", () => {
     await tela.getByRole("textbox", { name: "Observação" }).fill("segundo");
     await tela.getByRole("button", { name: "Importar" }).click();
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("dialog", { name: "Fim do lote" })).toBeVisible();
     expect(nomesGravados()).toEqual(["janeiro.txt", "fevereiro.txt"]);
     const observacoes = banco.confirmadas.flat()
       .filter(({ sql }) => sql.startsWith("INSERT INTO estencil_zero "))
@@ -310,22 +401,22 @@ describe("Importacao", () => {
   });
 
   it("pula o arquivo quando o usuário pede, e segue com o próximo", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
+    await userEvent.upload(seletor(), [JANEIRO, FEVEREIRO]);
     await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
     await tela.getByRole("button", { name: "Pular" }).click();
     await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
     await tela.getByRole("button", { name: "Importar" }).click();
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("dialog", { name: "Fim do lote" })).toBeVisible();
     expect(nomesGravados()).toEqual(["fevereiro.txt"]);
   });
 
   it("interrompe o processo: os arquivos já gravados ficam, e o arquivo da tela e os seguintes ficam de fora", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO, MARCO]);
+    await userEvent.upload(seletor(), [JANEIRO, FEVEREIRO, MARCO]);
     await expect.element(tela.getByText("janeiro.txt")).toBeVisible();
     await tela.getByRole("button", { name: "Importar" }).click();
     await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
@@ -342,11 +433,11 @@ describe("Importacao", () => {
   });
 
   it("abre o próximo arquivo de cada estêncil com o último complemento salvo para aquele estêncil", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
     const nota = tela.getByRole("textbox", { name: "Nota" });
     const observacao = tela.getByRole("textbox", { name: "Observação" });
 
-    await userEvent.upload(seletor, [FATURA_JANEIRO, JANEIRO, FATURA_FEVEREIRO, FEVEREIRO]);
+    await userEvent.upload(seletor(), [FATURA_JANEIRO, JANEIRO, FATURA_FEVEREIRO, FEVEREIRO]);
     await expect.element(tela.getByText("janeiro.falso")).toBeVisible();
     await nota.fill("da fatura");
     await tela.getByRole("button", { name: "Importar" }).click();
@@ -362,22 +453,22 @@ describe("Importacao", () => {
   });
 
   it("abre o primeiro arquivo do lote seguinte com o complemento inicial do estêncil", async () => {
-    const { tela, seletor } = monta();
-    await userEvent.upload(seletor, FATURA_JANEIRO);
+    const { tela, seletor } = await monta();
+    await userEvent.upload(seletor(), FATURA_JANEIRO);
     await tela.getByRole("textbox", { name: "Nota" }).fill("da fatura");
     await tela.getByRole("button", { name: "Importar" }).click();
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
 
-    await userEvent.upload(seletor, FATURA_FEVEREIRO);
+    await userEvent.upload(seletor(), FATURA_FEVEREIRO);
 
     await expect.element(tela.getByText("fevereiro.falso")).toBeVisible();
     await expect.element(tela.getByRole("textbox", { name: "Nota" })).toHaveValue("");
   });
 
   it("salva sem tela os próximos arquivos do estêncil no automático, e para no estêncil novo", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, [FATURA_JANEIRO, FATURA_FEVEREIRO, FATURA_MARCO, JANEIRO]);
+    await userEvent.upload(seletor(), [FATURA_JANEIRO, FATURA_FEVEREIRO, FATURA_MARCO, JANEIRO]);
     await tela.getByRole("textbox", { name: "Nota" }).fill("da fatura");
     await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
     await tela.getByRole("button", { name: "Importar" }).click();
@@ -388,8 +479,8 @@ describe("Importacao", () => {
   });
 
   it("mostra o progresso do automático, e deixa o usuário parar o lote", async () => {
-    const { tela, seletor } = monta();
-    await userEvent.upload(seletor, [FATURA_JANEIRO, FATURA_FEVEREIRO, FATURA_MARCO]);
+    const { tela, seletor } = await monta();
+    await userEvent.upload(seletor(), [FATURA_JANEIRO, FATURA_FEVEREIRO, FATURA_MARCO]);
     await expect.element(tela.getByText("janeiro.falso")).toBeVisible();
     banco.permite(1);
     await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
@@ -407,26 +498,26 @@ describe("Importacao", () => {
   });
 
   it("para no arquivo já importado, mesmo com o estêncil no automático", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
     await importaAntes(tela, seletor, FATURA_FEVEREIRO);
 
-    await userEvent.upload(seletor, [FATURA_JANEIRO, COPIA_DE_FEVEREIRO, FATURA_MARCO]);
+    await userEvent.upload(seletor(), [FATURA_JANEIRO, COPIA_DE_FEVEREIRO, FATURA_MARCO]);
     await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
     await tela.getByRole("button", { name: "Importar" }).click();
     await expect.element(tela.getByText("copia de fevereiro.falso")).toBeVisible();
     await expect.element(tela.getByText(/^Arquivo já importado em /)).toBeVisible();
     await tela.getByRole("button", { name: "Pular" }).click();
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("dialog", { name: "Fim do lote" })).toBeVisible();
     expect(nomesGravados()).toEqual(["fevereiro.falso", "janeiro.falso", "marco.falso"]);
   });
 
   it("pula sem tela os próximos arquivos já importados quando o usuário pede", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
     await importaAntes(tela, seletor, FATURA_FEVEREIRO);
     await importaAntes(tela, seletor, FATURA_MARCO);
 
-    await userEvent.upload(seletor, [COPIA_DE_FEVEREIRO, COPIA_DE_MARCO, JANEIRO]);
+    await userEvent.upload(seletor(), [COPIA_DE_FEVEREIRO, COPIA_DE_MARCO, JANEIRO]);
     await expect.element(tela.getByText("copia de fevereiro.falso")).toBeVisible();
     await tela.getByRole("checkbox", { name: "Pular todos os duplicados" }).click();
     await tela.getByRole("button", { name: "Pular" }).click();
@@ -435,11 +526,11 @@ describe("Importacao", () => {
   });
 
   it("para em cada arquivo já importado quando o usuário não pede pular todos", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
     await importaAntes(tela, seletor, FATURA_FEVEREIRO);
     await importaAntes(tela, seletor, FATURA_MARCO);
 
-    await userEvent.upload(seletor, [COPIA_DE_FEVEREIRO, COPIA_DE_MARCO, JANEIRO]);
+    await userEvent.upload(seletor(), [COPIA_DE_FEVEREIRO, COPIA_DE_MARCO, JANEIRO]);
     await expect.element(tela.getByText("copia de fevereiro.falso")).toBeVisible();
     await tela.getByRole("button", { name: "Pular" }).click();
 
@@ -447,9 +538,9 @@ describe("Importacao", () => {
   });
 
   it("no automático, abre a tela do arquivo que o estêncil recusa, e tira o estêncil do automático", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, [FATURA_JANEIRO, FATURA_ILEGIVEL, FATURA_MARCO]);
+    await userEvent.upload(seletor(), [FATURA_JANEIRO, FATURA_ILEGIVEL, FATURA_MARCO]);
     await expect.element(tela.getByText("janeiro.falso")).toBeVisible();
     await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
     await tela.getByRole("button", { name: "Importar" }).click();
@@ -462,10 +553,10 @@ describe("Importacao", () => {
   });
 
   it("no automático, abre a tela do arquivo que o banco recusa, com o erro, e tira o estêncil do automático", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
     banco.recusado = "fevereiro.falso";
 
-    await userEvent.upload(seletor, [FATURA_JANEIRO, FATURA_FEVEREIRO, FATURA_MARCO]);
+    await userEvent.upload(seletor(), [FATURA_JANEIRO, FATURA_FEVEREIRO, FATURA_MARCO]);
     await expect.element(tela.getByText("janeiro.falso")).toBeVisible();
     await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
     await tela.getByRole("button", { name: "Importar" }).click();
@@ -478,10 +569,10 @@ describe("Importacao", () => {
   });
 
   it("mostra o resumo no fim do lote, com o destino de cada arquivo, na ordem do lote", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
     await importaAntes(tela, seletor, FATURA_FEVEREIRO);
 
-    await userEvent.upload(seletor, [FATURA_JANEIRO, COPIA_DE_FEVEREIRO, FATURA_CORROMPIDA, FATURA_MARCO, JANEIRO]);
+    await userEvent.upload(seletor(), [FATURA_JANEIRO, COPIA_DE_FEVEREIRO, FATURA_CORROMPIDA, FATURA_MARCO, JANEIRO]);
     await tela.getByRole("checkbox", { name: "Aplicar aos próximos falsos" }).click();
     await tela.getByRole("button", { name: "Importar" }).click();
     await expect.element(tela.getByText("copia de fevereiro.falso")).toBeVisible();
@@ -502,9 +593,9 @@ describe("Importacao", () => {
   });
 
   it("conta no resumo os arquivos importados e os ofuscados, cada um com o seu destino", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, [FATURA_JANEIRO, await emBranco("fevereiro.pdf"), FATURA_MARCO]);
+    await userEvent.upload(seletor(), [FATURA_JANEIRO, await emBranco("fevereiro.pdf"), FATURA_MARCO]);
     await tela.getByRole("button", { name: "Importar" }).click();
     await expect.element(tela.getByText("fevereiro.pdf")).toBeVisible();
     await escolhe(tela, "Ofuscar");
@@ -522,9 +613,9 @@ describe("Importacao", () => {
     ]);
   });
 
-  it("fecha o resumo com o OK, e a área de soltar recebe o próximo lote", async () => {
-    const { tela, seletor } = monta();
-    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
+  it("fecha o resumo com o OK, e a janela inicial recebe o próximo lote", async () => {
+    const { tela, seletor } = await monta();
+    await userEvent.upload(seletor(), [JANEIRO, FEVEREIRO]);
     await tela.getByRole("button", { name: "Pular" }).click();
     await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
     await tela.getByRole("button", { name: "Pular" }).click();
@@ -532,27 +623,12 @@ describe("Importacao", () => {
     await tela.getByRole("button", { name: "OK" }).click();
 
     expect(tela.getByRole("dialog").query()).toBeNull();
-    await userEvent.upload(seletor, MARCO);
+    await userEvent.upload(seletor(), MARCO);
     await expect.element(tela.getByText("marco.txt")).toBeVisible();
   });
 
-  it("fecha o resumo quando o usuário arrasta o próximo lote por cima dele", async () => {
-    const { tela, seletor } = monta();
-    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
-    await tela.getByRole("button", { name: "Pular" }).click();
-    await expect.element(tela.getByText("fevereiro.txt")).toBeVisible();
-    await tela.getByRole("button", { name: "Pular" }).click();
-    const resumo = tela.getByRole("dialog", { name: "Fim do lote" });
-    await expect.element(resumo).toBeVisible();
-
-    // o arrasto vem de outro programa, fora do alcance do navegador: é a fronteira simulada
-    resumo.element().dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true }));
-
-    await expect.element(resumo).not.toBeInTheDocument();
-  });
-
   it("não mostra resumo quando o usuário solta um arquivo só", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
     await importaAntes(tela, seletor, NOTA);
 
@@ -560,9 +636,9 @@ describe("Importacao", () => {
   });
 
   it("mostra a posição do arquivo no lote", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, [JANEIRO, FEVEREIRO]);
+    await userEvent.upload(seletor(), [JANEIRO, FEVEREIRO]);
     await expect.element(tela.getByText("1 de 2")).toBeVisible();
     await tela.getByRole("button", { name: "Importar" }).click();
 
@@ -570,18 +646,18 @@ describe("Importacao", () => {
   });
 
   it("não mostra posição quando o usuário solta um arquivo só", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, NOTA);
+    await userEvent.upload(seletor(), NOTA);
     await expect.element(tela.getByText("nota.txt")).toBeVisible();
 
     expect(tela.getByText("1 de 1").query()).toBeNull();
   });
 
   it("segue com os próximos arquivos do lote na ação que o usuário deixou", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, [await emBranco("janeiro.pdf"), await emBranco("fevereiro.pdf")]);
+    await userEvent.upload(seletor(), [await emBranco("janeiro.pdf"), await emBranco("fevereiro.pdf")]);
     await expect.element(tela.getByText("janeiro.pdf")).toBeVisible();
     await escolhe(tela, "Ofuscar");
     await expect.element(tela.getByRole("checkbox", { name: "Aplicar aos próximos arquivos", exact: true })).toBeVisible();
@@ -590,7 +666,7 @@ describe("Importacao", () => {
     await expect.element(tela.getByText("Ofuscação")).toBeVisible();
     await tela.getByRole("button", { name: "Ofuscar" }).click();
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("dialog", { name: "Fim do lote" })).toBeVisible();
     expect(download.baixados.map(({ nome }) => nome)).toEqual([
       expect.stringMatching(/^ofuscado-.+\.pdf$/),
       expect.stringMatching(/^ofuscado-.+\.pdf$/),
@@ -599,9 +675,9 @@ describe("Importacao", () => {
   });
 
   it("guarda a whitelist ao confirmar, e não ao cancelar", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
     const ofusca = async () => {
-      await userEvent.upload(seletor, await emBranco());
+      await userEvent.upload(seletor(), await emBranco());
       await escolhe(tela, "Ofuscar");
       return tela.getByRole("textbox", { name: "Palavras preservadas" });
     };
@@ -615,9 +691,9 @@ describe("Importacao", () => {
   });
 
   it("não deixa confirmar a ofuscação com a whitelist escrita errado, e diz por quê", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, await emBranco());
+    await userEvent.upload(seletor(), await emBranco());
     await escolhe(tela, "Ofuscar");
     await tela.getByRole("textbox", { name: "Palavras preservadas" }).fill("/(abc/");
 
@@ -626,9 +702,9 @@ describe("Importacao", () => {
   });
 
   it("ofusca o arquivo quando o usuário escolhe Ofuscar na confirmação, sem gravar nada", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, await emBranco());
+    await userEvent.upload(seletor(), await emBranco());
     await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
     await escolhe(tela, "Ofuscar");
     await expect.element(tela.getByText("Ofuscação")).toBeVisible();
@@ -636,7 +712,7 @@ describe("Importacao", () => {
     await expect.element(tela.getByRole("textbox", { name: "Palavras preservadas" })).toBeVisible();
     await tela.getByRole("button", { name: "Ofuscar" }).click();
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
     expect(banco.confirmadas).toHaveLength(0);
     expect(download.baixados).toHaveLength(1);
     expect(download.baixados[0]?.dados.type).toBe("application/pdf");
@@ -644,21 +720,21 @@ describe("Importacao", () => {
   });
 
   it("começa cada lote em Importar", async () => {
-    const { tela, seletor } = monta();
-    await userEvent.upload(seletor, await emBranco());
+    const { tela, seletor } = await monta();
+    await userEvent.upload(seletor(), await emBranco());
     await escolhe(tela, "Ofuscar");
     await tela.getByRole("button", { name: "Ofuscar" }).click();
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
 
-    await userEvent.upload(seletor, await emBranco());
+    await userEvent.upload(seletor(), await emBranco());
 
     await expect.element(tela.getByText("Não reconhecido")).toBeVisible();
   });
 
   it("guarda o complemento editado quando o usuário vai a Ofuscar e volta a Importar", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
 
-    await userEvent.upload(seletor, FATURA_JANEIRO);
+    await userEvent.upload(seletor(), FATURA_JANEIRO);
     await tela.getByRole("textbox", { name: "Nota" }).fill("da fatura");
     await escolhe(tela, "Ofuscar");
     await tela.getByRole("textbox", { name: "Palavras preservadas" }).fill("Saldo");
@@ -670,16 +746,16 @@ describe("Importacao", () => {
   });
 
   it("deixa ofuscar o arquivo já importado", async () => {
-    const { tela, seletor } = monta();
+    const { tela, seletor } = await monta();
     const pdf = await emBranco();
     await importaAntes(tela, seletor, pdf);
 
-    await userEvent.upload(seletor, new File([pdf], "copia.pdf", { type: "application/pdf" }));
+    await userEvent.upload(seletor(), new File([pdf], "copia.pdf", { type: "application/pdf" }));
     await expect.element(tela.getByRole("button", { name: "Importar" })).toBeDisabled();
     await escolhe(tela, "Ofuscar");
     await tela.getByRole("button", { name: "Ofuscar" }).click();
 
-    await expect.element(tela.getByText("Arraste arquivos aqui")).toBeVisible();
+    await expect.element(tela.getByRole("button", { name: "Importar…" })).toBeVisible();
     expect(download.baixados).toHaveLength(1);
   });
 });
