@@ -113,13 +113,20 @@ import { Arrasto } from "../util/arrasto";
       background-color: color-mix(in srgb, var(--color-veu) 22%, transparent);
       backdrop-filter: blur(6px);
       pointer-events: none;
-      animation: aparece .35s ease-out;
+      // parado em cima, o véu vai ficando opaco: o que está atrás some, e sobra só o cartão
+      animation: aparece .35s ease-out, opaco 2.5s ease-in-out 1.4s forwards;
     }
 
     @keyframes aparece {
       from {
         background-color: transparent;
         backdrop-filter: blur(0);
+      }
+    }
+
+    @keyframes opaco {
+      to {
+        background-color: color-mix(in srgb, var(--color-veu) 18%, white 79%);
       }
     }
 
