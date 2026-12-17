@@ -8,8 +8,9 @@ type IpcHandler<T> = T extends (...args: infer A) => Promise<infer R> | infer R
   ? (event: IpcMainInvokeEvent, ...args: A) => Promise<R> | R
   : never;
 
+// Só os métodos atravessam o IPC; os valores (o banco) o preload já entrega prontos.
 type IpcHandlers<T> = {
-  [K in keyof T]: IpcHandler<T[K]>;
+  [K in keyof T as T[K] extends (...args: never[]) => unknown ? K : never]: IpcHandler<T[K]>;
 };
 
 export function registerIpcHandlers(postgres: Postgres): void {

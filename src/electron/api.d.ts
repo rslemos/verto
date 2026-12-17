@@ -34,6 +34,8 @@ export type DbBeginResult = DbOutcome<{ tx: TxId }>;
 export type DbEndResult = DbOutcome<object>;
 
 export interface ElectronApi {
+  /** O banco aberto, o mesmo em todas as janelas (VERTO_DB). */
+  readonly banco: string;
   "db:query"(sql: string, params: readonly DbValue[], tx: TxId | null): Promise<DbResult>;
   "db:begin"(): Promise<DbBeginResult>;
   "db:end"(tx: TxId, action: "commit" | "rollback"): Promise<DbEndResult>;
