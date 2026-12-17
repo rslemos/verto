@@ -2,21 +2,17 @@ import { Component } from "@angular/core";
 import { ElementRef } from "@angular/core";
 import { output } from "@angular/core";
 import { viewChild } from "@angular/core";
-import { Arrasto } from "../util/arrasto";
 
 @Component({
-  imports: [Arrasto],
   selector: "app-drop-zone",
   host: {
     "role": "button",
     "tabindex": "0",
-    "[class.dragging]": "arrasto().arrastando()",
     "(click)": "openPicker()",
     "(keydown.enter)": "openPicker()",
     "(keydown.space)": "$event.preventDefault(); openPicker()",
   },
   template: `
-    <ng-container appArrasto (soltou)="emit($event)"/>
     <input #fileInput type="file" multiple hidden
       (click)="$event.stopPropagation()"
       (change)="onFileSelected()">
@@ -29,7 +25,7 @@ import { Arrasto } from "../util/arrasto";
       <line x1="8" y1="17" x2="13" y2="17"/>
     </svg>
 
-    <span class="primary-text">{{ arrasto().arrastando() ? "Despeje os arquivos aqui" : "Arraste arquivos aqui" }}</span>
+    <span class="primary-text">Arraste arquivos aqui</span>
     <span class="secondary-text">ou clique para selecionar</span>
   `,
   styles: [`
@@ -78,29 +74,15 @@ import { Arrasto } from "../util/arrasto";
       background-color: color-mix(in srgb, var(--accent) 6%, transparent);
     }
 
-    :host(.dragging) {
-      --accent: color-mix(in srgb, var(--base), black 15%);
-
-      border-color: var(--accent);
-      background-color: color-mix(in srgb, var(--base) 14%, transparent);
-    }
-
     :host(:hover) .icon,
-    :host(:focus-visible) .icon,
-    :host(.dragging) .icon {
+    :host(:focus-visible) .icon {
       color: var(--base);
       opacity: 1;
     }
 
     :host(:hover) .primary-text,
-    :host(:focus-visible) .primary-text,
-    :host(.dragging) .primary-text {
+    :host(:focus-visible) .primary-text {
       color: var(--base);
-    }
-
-    /* visibility, e não display: o texto continua ocupando espaço e o ícone não se desloca */
-    :host(.dragging) .secondary-text {
-      visibility: hidden;
     }
   `],
 })
@@ -108,8 +90,6 @@ export class DropZone {
   readonly filesSelected = output<readonly File[]>();
 
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>("fileInput");
-
-  protected readonly arrasto = viewChild.required(Arrasto);
 
   protected openPicker(): void {
     this.fileInput().nativeElement.click();
@@ -123,7 +103,7 @@ export class DropZone {
     this.emit(files);
   }
 
-  protected emit(files: readonly File[]): void {
+  private emit(files: readonly File[]): void {
     if (files.length > 0) this.filesSelected.emit(files);
   }
 }

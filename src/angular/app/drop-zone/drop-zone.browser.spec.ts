@@ -3,7 +3,6 @@ import { TestBed } from "@angular/core/testing";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import type { Locator } from "vitest/browser";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
 import { DropZone } from "./drop-zone";
@@ -33,38 +32,12 @@ function monta() {
 const ARQUIVO = new File(["%PDF-1.7"], "extrato.pdf", { type: "application/pdf" });
 const OUTRO = new File(["%PDF-1.7"], "fatura.pdf", { type: "application/pdf" });
 
-// o arrasto vem de outro programa (o gerenciador de arquivos), fora do alcance do navegador: é a fronteira simulada
-function arrasta(zona: Locator, tipo: "dragenter" | "dragleave" | "drop", ...arquivos: File[]): void {
-  const dataTransfer = new DataTransfer();
-  for (const arquivo of arquivos) dataTransfer.items.add(arquivo);
-  zona.element().dispatchEvent(new DragEvent(tipo, { bubbles: true, cancelable: true, dataTransfer }));
-}
-
 describe("DropZone", () => {
   it("convida a arrastar arquivos ou clicar", async () => {
     const { zona } = monta();
 
     await expect.element(zona.getByText("Arraste arquivos aqui")).toBeVisible();
     await expect.element(zona.getByText("ou clique para selecionar")).toBeVisible();
-  });
-
-  it("entrega de uma vez os arquivos soltos juntos sobre ela, na ordem em que chegaram", async () => {
-    const { hospedeiro, zona } = monta();
-
-    arrasta(zona, "dragenter", ARQUIVO, OUTRO);
-    arrasta(zona, "drop", ARQUIVO, OUTRO);
-
-    expect(hospedeiro.recebidos.map(entrega => entrega.map(f => f.name))).toEqual([["extrato.pdf", "fatura.pdf"]]);
-  });
-
-  it("avisa que está pronta para receber enquanto o arquivo passa por cima, e desavisa quando ele sai", async () => {
-    const { zona } = monta();
-
-    arrasta(zona, "dragenter", ARQUIVO);
-    await expect.element(zona.getByText("Despeje os arquivos aqui")).toBeVisible();
-
-    arrasta(zona, "dragleave", ARQUIVO);
-    await expect.element(zona.getByText("Arraste arquivos aqui")).toBeVisible();
   });
 
   it("entrega de uma vez os arquivos escolhidos juntos no seletor", async () => {

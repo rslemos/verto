@@ -40,6 +40,8 @@ html {
   --color-text:           #2d2d2d;
   --color-text-secondary: #77767b;
   --color-text-muted:     #9a9996;
+  // o azul do véu do arrasto: mais escuro que o primary, para o véu translúcido não lavar a tela
+  --color-veu:            #1a5fb4;
 }
 
 // o menu não encosta no botão que o abriu
