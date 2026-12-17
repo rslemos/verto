@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import * as path from "node:path";
 import { connectPostgres } from "./postgres";
 import { registerIpcHandlers } from "./ipc";
+import { posiciona } from "./posicoes";
 
 // Sem padrão de propósito: abrir na produção tem que ser uma escolha explícita, nunca um esquecimento.
 const database = process.env["VERTO_DB"];
@@ -59,7 +60,8 @@ app.on("browser-window-created", (_event, win) => {
     overrideBrowserWindowOptions: opcoes(),
   }));
   // Os casos de uso abrem maximizados: o usuário trabalha neles com a tela toda.
-  win.webContents.on("did-create-window", (filha) => filha.maximize());
+  win.webContents.on("did-create-window", (filha, { url }) =>
+    posiciona(filha, new URL(url).pathname, () => filha.maximize()));
 });
 
 let inicial: BrowserWindow | undefined;
@@ -72,6 +74,7 @@ function abreInicial(): void {
   }
   // A inicial só tem os botões dos casos de uso: pequena, no meio da tela.
   const win = new BrowserWindow({ ...opcoes(), width: 800, height: 560, center: true });
+  posiciona(win, "/", () => undefined);
   win.on("closed", () => (inicial = undefined));
   win.loadURL("http://localhost:4200");
   inicial = win;
