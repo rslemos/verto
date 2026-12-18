@@ -34,6 +34,8 @@ function somaDoCampo(
   const alvo = exemplos.map(e => e.campos.get(campo));
   // campo ausente em algum exemplo: falta o valor para comparar
   if (!alvo.every(valor => valor !== undefined)) return undefined;
+  // campo zerado em todo exemplo: qualquer conjunto de verbas que se anulam daria zero, sem explicar o campo
+  if (alvo.every(valor => valor === 0n)) return undefined;
   return treinaCampo(verbas, alvo);
 }
 
