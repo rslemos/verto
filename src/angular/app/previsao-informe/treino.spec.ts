@@ -77,6 +77,12 @@ describe("treina", () => {
     expect(treina(EXEMPLOS).get("isentos.molestiaGrave")).toBeUndefined();
   });
 
+  it("não dá soma ao campo zerado em todo exemplo", () => {
+    const exemplos = EXEMPLOS.map(e => ({ ...e, campos: new Map([...e.campos, ["isentos.jurosDeMora", 0n]]) }));
+
+    expect(treina(exemplos).get("isentos.jurosDeMora")).toBeUndefined();
+  });
+
   it("não treina nada sem exemplo", () => {
     expect([...treina([]).values()].every(soma => soma === undefined)).toBe(true);
   });
