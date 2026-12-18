@@ -27,6 +27,10 @@ describe("leValor", () => {
     expect(leValor("0,07")).toBe(7n);
   });
 
+  it("lê o valor grande sem o ponto de milhar", () => {
+    expect(leValor("2299750,00")).toBe(229975000n);
+  });
+
   it("lê o valor negativo com o sinal antes", () => {
     expect(leValor("-65,15")).toBe(-6515n);
   });
