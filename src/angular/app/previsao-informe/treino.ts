@@ -34,6 +34,8 @@ function somaDoCampo(
   const alvo = exemplos.map(e => e.campos.get(campo));
   // campo não lido em algum exemplo: não há com o que comparar a soma
   if (!alvo.every(valor => valor !== undefined)) return undefined;
+  // campo zerado em todo exemplo: qualquer conjunto de verbas que se anula daria zero, e nenhum explica nada
+  if (alvo.every(valor => valor === 0n)) return undefined;
   return treinaCampo(verbas, alvo);
 }
 
