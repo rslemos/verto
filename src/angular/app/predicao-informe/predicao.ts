@@ -58,6 +58,8 @@ function aprende(verbas: readonly Verba[], explicar: readonly SomasDoAno[], camp
   });
   // campo não lido em algum ano: não há com o que comparar a soma
   if (!alvo.every((valor): valor is bigint => valor !== undefined)) return undefined;
+  // campo zerado em todo ano: qualquer conjunto de verbas que se anula daria zero, e nenhum explica nada
+  if (alvo.every(valor => valor === 0n)) return undefined;
   return aprendeFormula(verbas, alvo);
 }
 

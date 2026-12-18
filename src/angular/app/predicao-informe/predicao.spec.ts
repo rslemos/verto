@@ -10,11 +10,16 @@ const SOMAS: SomasDoAno[] = [
   { ano: 2026, verbas: new Map([["Q001", 130000n], ["Q130", 12000n], ["Q900", -30000n]]), campos: undefined },
   {
     ano: 2025, verbas: new Map([["Q001", 120000n], ["Q900", -27000n]]),
-    campos: new Map([["tributaveis.totalDosRendimentos", 120000n], ["tributaveis.impostoRetido", 27000n], ["exclusivos.decimoTerceiro", 0n]]),
+    campos: new Map([
+      ["tributaveis.totalDosRendimentos", 120000n], ["tributaveis.impostoRetido", 27000n], ["exclusivos.decimoTerceiro", 0n],
+    ]),
   },
   {
     ano: 2024, verbas: new Map([["Q001", 110000n], ["Q130", 10000n], ["Q900", -25000n]]),
-    campos: new Map([["tributaveis.totalDosRendimentos", 110000n], ["tributaveis.impostoRetido", 25000n], ["exclusivos.decimoTerceiro", 10000n]]),
+    campos: new Map([
+      ["tributaveis.totalDosRendimentos", 110000n], ["tributaveis.impostoRetido", 25000n],
+      ["exclusivos.decimoTerceiro", 10000n],
+    ]),
   },
 ];
 
@@ -58,6 +63,12 @@ describe("prediz", () => {
 
   it("não dá fórmula ao campo que algum ano em Explicar não leu", () => {
     expect(prediz(SOMAS, PAPEIS).find(c => c.campo === "isentos.molestiaGrave")?.formula).toBeUndefined();
+  });
+
+  it("não dá fórmula ao campo zerado em todo ano em Explicar", () => {
+    const somas = SOMAS.map(s => ({ ...s, campos: new Map([...s.campos ?? [], ["isentos.jurosDeMora", 0n]]) }));
+
+    expect(prediz(somas, PAPEIS).find(c => c.campo === "isentos.jurosDeMora")?.formula).toBeUndefined();
   });
 
   it("não aprende nada sem ano em Explicar", () => {
