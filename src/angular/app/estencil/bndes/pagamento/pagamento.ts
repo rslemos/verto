@@ -6,6 +6,7 @@ import { gravaArquivo } from "../../arquivo";
 import { inedito } from "../../arquivo";
 import { abaixoDoRotulo } from "../../caixa";
 import type { Caixa } from "../../caixa";
+import { foraDoRotulo } from "../../caixa";
 import { linhasDaTabela } from "../../caixa";
 import type { Rotulo } from "../../caixa";
 import { fracaoDeRotulos } from "../../caixa";
@@ -148,7 +149,8 @@ const PREVISOES: { readonly [C in keyof Previsoes]: Rotulo } = {
   pagamentoLiquido: { texto: "Pagamento Líquido", caixa: [445, 560, 552, 595] },
 };
 
-// o pdf2xlsx.py lia INSS e FGTS com o rótulo à esquerda, mas nas amostras todos estão com o rótulo em cima
+// o valor fica embaixo do rótulo; com a base pequena (ex.: 0,00), o SAP põe o valor ao lado, na mesma linha (o
+// pdf2xlsx.py já lia assim o INSS e o FGTS)
 const BASES: { readonly [C in keyof Bases]: Rotulo } = {
   ir: { texto: "Base IR", caixa: [43, 605, 145, 643] },
   inss: { texto: "Base INSS", caixa: [145, 605, 247, 643] },
@@ -194,7 +196,7 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
       rubricas: paginas.flatMap(textosDaPagina => linhasDaTabela(textosDaPagina, RUBRICAS)),
       totais: mapeia(TOTAIS, caixa => semRotulo(textos, caixa)),
       previsoes: mapeia(PREVISOES, rotulo => abaixoDoRotulo(textos, rotulo)),
-      bases: mapeia(BASES, rotulo => abaixoDoRotulo(textos, rotulo)),
+      bases: mapeia(BASES, rotulo => foraDoRotulo(textos, rotulo)),
     };
     const importado = await documento.jaImportado();
     return { estencilId: "pagamento-bndes", confianca, resumo: resumo(fisico), fisico, ...(importado && { importado }) };

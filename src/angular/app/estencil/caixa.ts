@@ -35,6 +35,14 @@ export function abaixoDoRotulo(textos: readonly Texto[], rotulo: Rotulo): Texto 
   return junta(resto.filter(t => t.y >= primeiro.y + primeiro.altura / 2));
 }
 
+/**
+ * O valor de um campo com o rótulo em cima ou ao lado: os textos da caixa menos o rótulo, juntos num só. O rótulo
+ * precisa estar escrito como o esperado.
+ */
+export function foraDoRotulo(textos: readonly Texto[], rotulo: Rotulo): Texto | undefined {
+  return junta(naCaixa(textos, rotulo.caixa).filter(t => ![rotulo.texto].flat().includes(t.texto)));
+}
+
 /** O valor de um campo sem rótulo: todos os textos da caixa, juntos num só. */
 export function semRotulo(textos: readonly Texto[], caixa: Caixa): Texto | undefined {
   return junta(naCaixa(textos, caixa));
