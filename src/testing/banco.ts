@@ -6,6 +6,7 @@ import { inject } from "vitest";
 import { onTestFailed } from "vitest";
 import { onTestFinished } from "vitest";
 import type { DbRow } from "../electron/api";
+import { abrePglite } from "../electron/pglite";
 import { connectPostgres } from "../electron/postgres";
 import type { Postgres } from "../electron/postgres";
 
@@ -113,7 +114,10 @@ const JANELA = 1;
  * Devolve uma função de consulta direta ao banco, para o teste conferir o que foi gravado.
  */
 export async function bancoNaJanela(): Promise<(sql: string) => Promise<DbRow[]>> {
-  const postgres = await postgresDeTeste();
+  // Com VERTO_TESTE_PGLITE, o banco do teste é um PGlite só na memória: roda sem servidor nenhum.
+  const postgres = process.env["VERTO_TESTE_PGLITE"]
+    ? await abrePglite({ diretorioSql: DIRETORIO_SQL })
+    : await postgresDeTeste();
   window.api = {
     banco: "verto_test",
     "db:query": (sql, params, tx) => postgres.query(JANELA, sql, params, tx),

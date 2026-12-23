@@ -27,7 +27,8 @@
     "db:dev:reset": "dropdb --if-exists --force verto_dev && createdb verto_dev && cat db/[0-9]*_up.sql | psql -X -q -v ON_ERROR_STOP=1 -d verto_dev",
     "test:unit": "ng test --watch=false --exclude \"**/*.browser.spec.ts\" --exclude \"**/*.db.spec.ts\" --exclude \"../electron/**/*.db.spec.ts\"",
     "test:db": "ng test --watch=false --include \"**/*.db.spec.ts\" --include \"../electron/**/*.db.spec.ts\"",
-    "test:browser": "ng test --watch=false --configuration browser"
+    "test:browser": "ng test --watch=false --configuration browser",
+    "test:pglite": "cross-env VERTO_TESTE_PGLITE=1 ng test --watch=false --exclude \"**/*.browser.spec.ts\" --exclude \"../electron/postgres.db.spec.ts\" && npm run test:browser"
   },
   "private": true,
   "packageManager": "npm@12.2.0",
