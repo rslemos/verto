@@ -14,13 +14,32 @@ import { posiciona } from "./posicoes";
 // Sem padrão de propósito: abrir na produção tem que ser uma escolha explícita, nunca um esquecimento.
 const database = process.env["VERTO_DB"];
 if (!database) {
-  dialog.showErrorBox("verto", "Nenhum banco escolhido: defina VERTO_DB com o nome do banco (ou use npm run prd).");
+  dialog.showErrorBox("verto",
+    "Nenhum banco escolhido: defina VERTO_DB com o nome do banco no PostgreSQL ou com pglite:<diretório> (ou use npm run prd).");
   process.exit(1);
 }
 
+const PGLITE = "pglite:";
+
+/** Onde ficam os bancos do PGlite sem caminho absoluto: a pasta de dados do usuário em cada sistema. */
+function pastaDosBancos(): string {
+  if (process.platform === "win32") return path.join(process.env["LOCALAPPDATA"] ?? app.getPath("appData"), "verto");
+  return path.join(process.env["XDG_DATA_HOME"] ?? path.join(app.getPath("home"), ".local", "share"), "verto");
+}
+
+/** `pglite:` sozinho é a produção; `pglite:verto_dev` fica na pasta dos bancos; `pglite:/x/y` fica em /x/y. */
+function diretorioDoPglite(valor: string): string | undefined {
+  if (!valor.startsWith(PGLITE)) return undefined;
+  return path.resolve(pastaDosBancos(), valor.slice(PGLITE.length) || "verto");
+}
+
+const diretorio = diretorioDoPglite(database);
+
 // Cada banco tem o seu diretório de dados: dev e prd abrem juntos sem disputar o mesmo
 // localStorage, e o banco de uma janela nunca se confunde com o da outra.
-app.setPath("userData", path.join(app.getPath("appData"), "verto", database));
+// No PGlite o diretório de dados é o do próprio banco: ele não se tranca contra outro processo,
+// então a trava de instância única tem que morar junto dele.
+app.setPath("userData", diretorio ?? path.join(app.getPath("appData"), "verto", database));
 
 // A trava mora no diretório de dados: uma instância por banco.
 if (!app.requestSingleInstanceLock()) {
@@ -28,12 +47,12 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
-// Com VERTO_MOTOR=pglite, o banco é um Postgres embutido, guardado inteiro num diretório dentro do de dados.
+// Com pglite: no VERTO_DB, o banco é um Postgres embutido, guardado inteiro num diretório.
 // Sem servidor nenhum para instalar: é o caminho no Windows.
 async function abreBanco(nome: string): Promise<Postgres> {
-  if (process.env["VERTO_MOTOR"] === "pglite") {
+  if (diretorio !== undefined) {
     const pglite = await abrePglite({
-      dataDir: path.join(app.getPath("userData"), "pglite"),
+      dataDir: path.join(diretorio, "pglite"),
       diretorioSql: path.join(app.getAppPath(), "db"),
     });
     // O Electron não espera promessa no quit: segura a saída até o banco fechar.
