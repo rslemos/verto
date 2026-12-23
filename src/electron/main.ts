@@ -35,6 +35,10 @@ function diretorioDoPglite(valor: string): string | undefined {
 
 const diretorio = diretorioDoPglite(database);
 
+// As janelas chamam a produção de "verto", no servidor ou no PGlite: lá ela não diz o banco.
+const PRODUCAO = "verto";
+const banco = diretorio === diretorioDoPglite(PGLITE) ? PRODUCAO : database;
+
 // Cada banco tem o seu diretório de dados: dev e prd abrem juntos sem disputar o mesmo
 // localStorage, e o banco de uma janela nunca se confunde com o da outra.
 // No PGlite o diretório de dados é o do próprio banco: ele não se tranca contra outro processo,
@@ -74,7 +78,7 @@ function opcoes(): BrowserWindowConstructorOptions {
   return {
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      additionalArguments: [`--verto-banco=${database}`],
+      additionalArguments: [`--verto-banco=${banco}`],
     },
   };
 }
