@@ -1,6 +1,9 @@
 import { inject } from "@angular/core";
 import { Database } from "../../../../database";
+import type { Queryable } from "../../../../database";
+import type { CampoDoInforme } from "../../../../informe-rendimentos-irpf/campo";
 import type { Texto } from "../../../../pdf/pdf";
+import { decimal } from "../../../../util/dinheiro";
 import { mapeia } from "../../../../util/objeto";
 import { gravaArquivo } from "../../../arquivo";
 import { inedito } from "../../../arquivo";
@@ -16,6 +19,7 @@ import type { Estencil } from "../../../estencil";
 import type { Impedimento } from "../../../estencil";
 import { resumo } from "../../../resumo";
 import type { Resumo } from "../../../resumo";
+import { leValor } from "../../leitura";
 
 /** O cabeçalho do informe, como lido: cada texto inteiro, com o rótulo junto do ano. */
 export interface Cabecalho {
@@ -375,6 +379,60 @@ export class EstencilInformeRendimentosBndesIn2060
         "INSERT INTO arquivo_informe_rendimentos_bndes_in2060 (arquivo_id, json_extraido) VALUES ($1, $2)",
         [id, JSON.stringify(extraido)],
       );
+      await gravaLiquido(tx, extraido.resumo);
     });
+  }
+}
+
+/** Os itens dos quadros 3 a 5, cada um no campo do informe sem leiaute. */
+function campos(
+  { tributaveis: t, isentos: i, exclusivos: e }: Resumo<Fisico>,
+): readonly (readonly [CampoDoInforme, string | null])[] {
+  return [
+    ["tributaveis.totalDosRendimentos", t.totalDosRendimentos],
+    ["tributaveis.previdenciaOficial", t.previdenciaOficial],
+    ["tributaveis.previdenciaComplementar", t.previdenciaComplementar],
+    ["tributaveis.pensaoAlimenticia", t.pensaoAlimenticia],
+    ["tributaveis.impostoRetido", t.impostoRetido],
+    // o 4.1 deste leiaute é "exceto a parcela isenta do 13º", que virou o 4.2
+    ["isentos.aposentadoria65AnosSemDecimoTerceiro", i.aposentadoria65Anos],
+    ["isentos.decimoTerceiroDaAposentadoria65Anos", i.decimoTerceiroDaAposentadoria65Anos],
+    ["isentos.diariasEAjudasDeCusto", i.diariasEAjudasDeCusto],
+    ["isentos.molestiaGrave", i.molestiaGrave],
+    ["isentos.lucrosEDividendos", i.lucrosEDividendos],
+    ["isentos.microempresa", i.microempresa],
+    ["isentos.indenizacoes", i.indenizacoes],
+    ["isentos.jurosDeMora", i.jurosDeMora],
+    ["isentos.outros", i.outros],
+    ["exclusivos.decimoTerceiro", e.decimoTerceiro],
+    ["exclusivos.impostoRetidoSobreODecimoTerceiro", e.impostoRetidoSobreODecimoTerceiro],
+    ["exclusivos.outros", e.outros],
+  ];
+}
+
+/**
+ * Grava o informe líquido: o ano-calendário, o CNPJ da fonte pagadora e os itens dos quadros 3 a 5, cada um no campo
+ * do informe sem leiaute. Item não lido não vira registro. O quadro 6 fica só no extraído.
+ */
+async function gravaLiquido(tx: Queryable, resumo: Resumo<Fisico>): Promise<void> {
+  const ano = resumo.cabecalho.anoCalendario?.match(/^Ano-Calendário de (\d{4})$/)?.[1];
+  if (ano === undefined) throw new Error(`Ano-calendário ilegível: ${String(resumo.cabecalho.anoCalendario)}`);
+  const cnpj = resumo.fontePagadora.cnpj;
+  if (cnpj === null) throw new Error("Informe sem o CNPJ da fonte pagadora");
+  // non-ANSI: RETURNING (SQLite 3.35+, MariaDB 10.5+)
+  const [linha] = await tx.query(
+    "INSERT INTO informe_rendimentos_irpf (ano_calendario, cnpj) VALUES ($1, $2) RETURNING id",
+    [Number(ano), cnpj],
+  );
+  const id = linha?.["id"];
+  if (typeof id !== "number")
+    throw new Error(`INSERT em informe_rendimentos_irpf não devolveu id numérico: ${String(id)}`);
+
+  for (const [campo, texto] of campos(resumo)) {
+    if (texto === null) continue;
+    await tx.execute(
+      "INSERT INTO informe_rendimentos_irpf_campo (informe_id, campo, valor) VALUES ($1, $2, $3)",
+      [id, campo, decimal(leValor(texto))],
+    );
   }
 }

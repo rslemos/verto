@@ -28,4 +28,24 @@ describe("EstencilInformeRendimentosBndesIn2060", () => {
     expect(JSON.parse(String(linha?.["json_extraido"]))).toEqual(JSON.parse(JSON.stringify(INFORME)));
   });
 
+  it("grava o informe líquido: o ano-calendário e o CNPJ da fonte pagadora", async () => {
+    await informe.salva(documentoDeTeste("x", "informe.pdf"), INFORME, {});
+
+    expect(await consulta("SELECT ano_calendario, cnpj FROM informe_rendimentos_irpf")).toEqual([
+      { ano_calendario: 2026, cnpj: "00.000.000/0001-00" },
+    ]);
+  });
+
+  it("grava um registro por item dos quadros 3 a 5, no campo do informe sem leiaute", async () => {
+    await informe.salva(documentoDeTeste("x", "informe.pdf"), INFORME, {});
+
+    const campos = await consulta(
+      "SELECT campo, CAST(valor AS VARCHAR(20)) AS valor FROM informe_rendimentos_irpf_campo ORDER BY campo",
+    );
+    expect(campos).toHaveLength(5 + 9 + 3);
+    expect(campos).toContainEqual({ campo: "tributaveis.totalDosRendimentos", valor: "120000.00" });
+    expect(campos).toContainEqual({ campo: "isentos.outros", valor: "1200.00" });
+    expect(campos).toContainEqual({ campo: "isentos.aposentadoria65AnosSemDecimoTerceiro", valor: "0.00" });
+    expect(campos).toContainEqual({ campo: "exclusivos.impostoRetidoSobreODecimoTerceiro", valor: "2500.00" });
+  });
 });
