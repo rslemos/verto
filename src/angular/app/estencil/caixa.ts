@@ -48,6 +48,20 @@ export function semRotulo(textos: readonly Texto[], caixa: Caixa): Texto | undef
   return junta(naCaixa(textos, caixa));
 }
 
+/**
+ * O pedaço do texto entre dois caracteres, do `inicio` até antes do `fim`. O PDF não dá a largura de cada letra: a
+ * caixa do pedaço é estimada pela proporção de caracteres.
+ */
+export function recorta(texto: Texto, inicio: number, fim: number): Texto {
+  const porCaractere = texto.largura / texto.texto.length;
+  return {
+    ...texto,
+    texto: texto.texto.slice(inicio, fim),
+    x: texto.x + inicio * porCaractere,
+    largura: (fim - inicio) * porCaractere,
+  };
+}
+
 function junta(textos: readonly Texto[]): Texto | undefined {
   const [primeiro, ...resto] = [...textos].sort((a, b) => a.y - b.y || a.x - b.x);
   if (!primeiro) return undefined;

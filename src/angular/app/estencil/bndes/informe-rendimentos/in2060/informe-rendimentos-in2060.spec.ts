@@ -46,6 +46,20 @@ describe("EstencilInformeRendimentosBndesIn2060", () => {
     expect(beneficiario?.natureza).toBeTruthy();
   });
 
+  it.skipIf(informes.length === 0).each(informes)("extrai os valores dos quadros 3 a 5 da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido).toBeDefined();
+    const { tributaveis, isentos, exclusivos } = extraido?.resumo ?? {};
+    const { descricaoDosOutros, ...valoresIsentos } = isentos ?? {};
+    const valores = [tributaveis ?? {}, valoresIsentos, exclusivos ?? {}].flatMap(quadro => Object.entries(quadro));
+    expect(valores).toHaveLength(5 + 9 + 3);
+    // a ofuscação troca os dígitos, mas não o formato
+    for (const [campo, valor] of valores) expect(valor, campo).toMatch(/^\d{1,3}(\.\d{3})*,\d\d$/);
+    // só a descrição: sem o rótulo do item e sem os colchetes
+    expect(descricaoDosOutros).toMatch(/^[^[]/);
+    expect(descricaoDosOutros).not.toMatch(/Outros|especificar|\]$/);
+  });
+
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {
     expect(await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`))).toBeUndefined();
   });

@@ -7,6 +7,7 @@ import { inedito } from "../../../arquivo";
 import { abaixoDoRotulo } from "../../../caixa";
 import type { Caixa } from "../../../caixa";
 import { fracaoDeRotulos } from "../../../caixa";
+import { recorta } from "../../../caixa";
 import type { Rotulo } from "../../../caixa";
 import { semRotulo } from "../../../caixa";
 import type { Documento } from "../../../documento";
@@ -37,11 +38,45 @@ export interface Beneficiario {
   readonly natureza: Texto | undefined;
 }
 
+/** Quadro 3: rendimentos tributáveis, deduções e imposto retido na fonte. */
+export interface Tributaveis {
+  readonly totalDosRendimentos: Texto | undefined;
+  readonly previdenciaOficial: Texto | undefined;
+  readonly previdenciaComplementar: Texto | undefined;
+  readonly pensaoAlimenticia: Texto | undefined;
+  readonly impostoRetido: Texto | undefined;
+}
+
+/** Quadro 4: rendimentos isentos e não tributáveis. */
+export interface Isentos {
+  readonly aposentadoria65Anos: Texto | undefined;
+  readonly decimoTerceiroDaAposentadoria65Anos: Texto | undefined;
+  readonly diariasEAjudasDeCusto: Texto | undefined;
+  readonly molestiaGrave: Texto | undefined;
+  readonly lucrosEDividendos: Texto | undefined;
+  readonly microempresa: Texto | undefined;
+  readonly indenizacoes: Texto | undefined;
+  readonly jurosDeMora: Texto | undefined;
+  /** A descrição do item 9 dada pela fonte pagadora, sem o rótulo: "Aux. Creche". */
+  readonly descricaoDosOutros: Texto | undefined;
+  readonly outros: Texto | undefined;
+}
+
+/** Quadro 5: rendimentos sujeitos à tributação exclusiva. */
+export interface Exclusivos {
+  readonly decimoTerceiro: Texto | undefined;
+  readonly impostoRetidoSobreODecimoTerceiro: Texto | undefined;
+  readonly outros: Texto | undefined;
+}
+
 /** O informe de rendimentos como lido: cada valor com o texto e onde ele está no PDF. */
 export interface Fisico {
   readonly cabecalho: Cabecalho;
   readonly fontePagadora: FontePagadora;
   readonly beneficiario: Beneficiario;
+  readonly tributaveis: Tributaveis;
+  readonly isentos: Isentos;
+  readonly exclusivos: Exclusivos;
 }
 
 export interface DadosExtraidosInformeRendimentosBndesIn2060 extends DadosExtraidos {
@@ -51,6 +86,14 @@ export interface DadosExtraidosInformeRendimentosBndesIn2060 extends DadosExtrai
 }
 
 // o PDF parece saído do Excel: página maior que a A4 (804 × 1138), em 2 páginas; as caixas são da amostra
+
+/** Um item dos quadros 3 a 5: uma linha, com o rótulo à esquerda e o valor, sem rótulo, alinhado à direita. */
+interface Item {
+  /** O começo do rótulo, como no PDF; `undefined` se o rótulo traz dado. */
+  readonly rotulo: string | undefined;
+  readonly topo: number;
+  readonly base: number;
+}
 
 /** Os textos fixos fora dos campos: o título do comprovante e os títulos dos quadros 1 a 6. */
 const TITULOS: readonly Rotulo[] = [
@@ -84,19 +127,117 @@ const BENEFICIARIO: { readonly [C in keyof Beneficiario]: Rotulo } = {
   natureza: { texto: "Natureza do Rendimento", caixa: [78, 273, 760, 304] },
 };
 
+/** Quadros 3 a 5: a faixa horizontal dos rótulos dos itens. */
+const ROTULO_X: readonly [number, number] = [78, 600];
+
+/** Quadros 3 a 5: a faixa horizontal dos valores dos itens. */
+const VALOR_X: readonly [number, number] = [600, 760];
+
+const TRIBUTAVEIS: { readonly [C in keyof Tributaveis]: Item } = {
+  totalDosRendimentos: { rotulo: "1. Total de Rendimentos (inclusive férias)", topo: 325, base: 341 },
+  previdenciaOficial: { rotulo: "2. Contribuição Previdenciária Oficial", topo: 342, base: 358 },
+  previdenciaComplementar: {
+    rotulo: "3. Contribuição a entidades de previdência complementar, pública ou privada, e a fundos de aposentadoria programada",
+    topo: 360, base: 389,
+  },
+  pensaoAlimenticia: { rotulo: "4. Pensão alimentícia", topo: 390, base: 406 },
+  impostoRetido: { rotulo: "5. Imposto sobre a renda retido na fonte (IRRF)", topo: 407, base: 425 },
+};
+
+const ISENTOS: { readonly [C in Exclude<keyof Isentos, "descricaoDosOutros">]: Item } = {
+  aposentadoria65Anos: {
+    rotulo: "1. Parcela isenta dos proventos de aposentadoria, reserva remunerada, reforma e pensão (65 anos ou mais), exceto a",
+    topo: 450, base: 476,
+  },
+  decimoTerceiroDaAposentadoria65Anos: {
+    rotulo: "2. Parcela isenta do 13º salário de aposentadoria, reserva remunerada, reforma e pensão (65 anos ou mais)",
+    topo: 478, base: 494,
+  },
+  diariasEAjudasDeCusto: { rotulo: "3. Diárias e Ajudas de Custo", topo: 494, base: 510 },
+  molestiaGrave: {
+    rotulo: "4. Pensão e proventos de aposentadoria ou reforma por moléstia grave; proventos de aposentadoria ou reforma por acidente em",
+    topo: 512, base: 538,
+  },
+  lucrosEDividendos: {
+    rotulo: "5. Lucros e dividendos, apurados a partir de 1996, pagos por pessoa jurídica (lucro real, presumido ou arbitrado)",
+    topo: 540, base: 558,
+  },
+  microempresa: {
+    rotulo: "6. Valores pagos ao titular ou sócio de microempresa ou empresa de pequeno porte, exceto pró-labore, aluguéis ou serviços",
+    topo: 560, base: 586,
+  },
+  indenizacoes: {
+    rotulo: "7. Indenizações por rescisão de contrato de trabalho, inclusive a título de PDV, e por acidente de trabalho",
+    topo: 588, base: 610,
+  },
+  jurosDeMora: {
+    rotulo: "8. Juros de mora recebidos, devidos pelo atraso no pagamento de remuneração por exercício de emprego, cargo ou função",
+    topo: 612, base: 634,
+  },
+  outros: { rotulo: undefined, topo: 636, base: 656 },
+};
+
+/**
+ * Quadro 4, item 9: a faixa horizontal da descrição dada pela fonte pagadora. A descrição vem no mesmo texto do
+ * rótulo: "9. Outros: [Aux. Creche]".
+ */
+const DESCRICAO_DOS_OUTROS_X: readonly [number, number] = [78, 600];
+
+const EXCLUSIVOS: { readonly [C in keyof Exclusivos]: Item } = {
+  decimoTerceiro: { rotulo: "1. 13° (décimo terceiro) salário", topo: 682, base: 700 },
+  impostoRetidoSobreODecimoTerceiro: {
+    rotulo: "2. Imposto sobre a renda retido na fonte sobre 13º (décimo terceiro) salário",
+    topo: 702, base: 722,
+  },
+  outros: { rotulo: "3. Outros", topo: 724, base: 742 },
+};
+
+function valor({ topo, base }: Item): Caixa {
+  return [VALOR_X[0], topo, VALOR_X[1], base];
+}
+
+function rotulosDosItens(itens: { readonly [campo: string]: Item }): Rotulo[] {
+  const [x0, x1] = ROTULO_X;
+  return Object.values(itens).flatMap(({ rotulo, topo, base }) =>
+    rotulo === undefined ? [] : [{ texto: rotulo, caixa: [x0, topo, x1, base] }]);
+}
+
 /** Os textos fixos: os títulos e os rótulos dos campos. */
 const ROTULOS: readonly Rotulo[] = [
   ...TITULOS,
   ...Object.values(FONTE_PAGADORA),
   ...Object.values(BENEFICIARIO),
+  ...rotulosDosItens(TRIBUTAVEIS),
+  ...rotulosDosItens(ISENTOS),
+  ...rotulosDosItens(EXCLUSIVOS),
 ];
+
+// a descrição do item 9 do quadro 4 pode vir junto do rótulo, e entre colchetes: "9. Outros: [Aux. Creche]"
+const ANTES_DA_DESCRICAO = /^(9\. Outros:\s*)?\[?/;
+const DEPOIS_DA_DESCRICAO = /\]?$/;
+
+/** Só a descrição dada pela fonte pagadora, sem o rótulo e sem os colchetes. */
+function descricaoDosOutros(texto: Texto | undefined): Texto | undefined {
+  if (texto === undefined) return undefined;
+  const inicio = texto.texto.match(ANTES_DA_DESCRICAO)?.[0].length ?? 0;
+  const fim = texto.texto.length - (texto.texto.match(DEPOIS_DA_DESCRICAO)?.[0].length ?? 0);
+  return inicio < fim ? recorta(texto, inicio, fim) : undefined;
+}
 
 /** O físico lido no lugar dos campos, na página 1. */
 function extrai(primeira: readonly Texto[]): Fisico {
+  const { outros } = ISENTOS;
+  const [x0, x1] = DESCRICAO_DOS_OUTROS_X;
   return {
     cabecalho: mapeia(CABECALHO, caixa => semRotulo(primeira, caixa)),
     fontePagadora: mapeia(FONTE_PAGADORA, rotulo => abaixoDoRotulo(primeira, rotulo)),
     beneficiario: mapeia(BENEFICIARIO, rotulo => abaixoDoRotulo(primeira, rotulo)),
+    tributaveis: mapeia(TRIBUTAVEIS, item => semRotulo(primeira, valor(item))),
+    isentos: {
+      ...mapeia(ISENTOS, item => semRotulo(primeira, valor(item))),
+      descricaoDosOutros: descricaoDosOutros(semRotulo(primeira, [x0, outros.topo, x1, outros.base])),
+    },
+    exclusivos: mapeia(EXCLUSIVOS, item => semRotulo(primeira, valor(item))),
   };
 }
 
