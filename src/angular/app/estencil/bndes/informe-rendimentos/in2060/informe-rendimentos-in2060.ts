@@ -84,6 +84,12 @@ export interface Processo {
   readonly isentosMolestiaGrave: Texto | undefined;
 }
 
+/** Quadro 8: o responsável pelas informações. */
+export interface Responsavel {
+  readonly nome: Texto | undefined;
+  readonly data: Texto | undefined;
+}
+
 /** O informe de rendimentos como lido: cada valor com o texto e onde ele está no PDF. */
 export interface Fisico {
   readonly cabecalho: Cabecalho;
@@ -93,6 +99,9 @@ export interface Fisico {
   readonly isentos: Isentos;
   readonly exclusivos: Exclusivos;
   readonly processos: readonly Processo[];
+  /** Quadro 7: texto livre, uma linha por item. */
+  readonly informacoesComplementares: readonly Texto[];
+  readonly responsavel: Responsavel;
 }
 
 export interface DadosExtraidosInformeRendimentosBndesIn2060 extends DadosExtraidos {
@@ -220,6 +229,12 @@ const CAIXAS_DO_PROCESSO: { readonly [C in Exclude<keyof Processo, "numero">]: C
   isentosMolestiaGrave: [600, 117, 760, 140],
 };
 
+/** Quadro 8: os campos com o rótulo em cima, medidos a partir do título do quadro. */
+const CAIXAS_DO_RESPONSAVEL: { readonly [C in keyof Responsavel]: Rotulo } = {
+  nome: { texto: "Nome", caixa: [78, 15, 420, 45] },
+  data: { texto: "Data", caixa: [420, 15, 560, 45] },
+};
+
 function valor({ topo, base }: Item): Caixa {
   return [VALOR_X[0], topo, VALOR_X[1], base];
 }
@@ -255,6 +270,23 @@ function processos(textos: readonly Texto[]): Processo[] {
     }));
 }
 
+// os quadros 7 e 8 vêm depois do quadro 6, e por isso não têm lugar fixo: cada um é medido a partir do seu título
+const COMPLEMENTARES = "7. INFORMAÇÕES COMPLEMENTARES";
+const RESPONSAVEL = "8. RESPONSÁVEL PELAS INFORMAÇÕES";
+
+/** Os textos de uma página abaixo de um título: até o fim da página, ou até o próximo título nela. */
+function abaixoDoTitulo(textos: readonly Texto[], titulo: Texto, proximo: Texto | undefined): Texto[] {
+  const fim = proximo?.pagina === titulo.pagina ? proximo.y : Infinity;
+  return textos.filter(t => t.pagina === titulo.pagina && t.y > titulo.y && t.y < fim);
+}
+
+function responsavel(textos: readonly Texto[], titulo: Texto | undefined): Responsavel {
+  const daPagina = textos.filter(t => t.pagina === titulo?.pagina);
+  return mapeia(CAIXAS_DO_RESPONSAVEL, ({ texto, caixa: [x0, topo, x1, base] }) => titulo === undefined
+    ? undefined
+    : abaixoDoRotulo(daPagina, { texto, caixa: [x0, titulo.y + topo, x1, titulo.y + base] }));
+}
+
 // a descrição do item 9 do quadro 4 pode vir junto do rótulo, e entre colchetes: "9. Outros: [Aux. Creche]"
 const ANTES_DA_DESCRICAO = /^(9\. Outros:\s*)?\[?/;
 const DEPOIS_DA_DESCRICAO = /\]?$/;
@@ -271,6 +303,8 @@ function descricaoDosOutros(texto: Texto | undefined): Texto | undefined {
 function extrai(primeira: readonly Texto[], todos: readonly Texto[]): Fisico {
   const { outros } = ISENTOS;
   const [x0, x1] = DESCRICAO_DOS_OUTROS_X;
+  const complementares = todos.find(t => t.texto === COMPLEMENTARES);
+  const doResponsavel = todos.find(t => t.texto === RESPONSAVEL);
   return {
     cabecalho: mapeia(CABECALHO, caixa => semRotulo(primeira, caixa)),
     fontePagadora: mapeia(FONTE_PAGADORA, rotulo => abaixoDoRotulo(primeira, rotulo)),
@@ -282,6 +316,9 @@ function extrai(primeira: readonly Texto[], todos: readonly Texto[]): Fisico {
     },
     exclusivos: mapeia(EXCLUSIVOS, item => semRotulo(primeira, valor(item))),
     processos: processos(todos),
+    informacoesComplementares:
+      complementares === undefined ? [] : abaixoDoTitulo(todos, complementares, doResponsavel),
+    responsavel: responsavel(todos, doResponsavel),
   };
 }
 

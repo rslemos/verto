@@ -72,6 +72,16 @@ describe("EstencilInformeRendimentosBndesIn2060", () => {
     });
   });
 
+  it.skipIf(informes.length === 0).each(informes)("extrai os quadros 7 e 8 da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    expect(extraido?.resumo.informacoesComplementares.length).toBeGreaterThan(0);
+    // o rodapé da página, embaixo do quadro 8, não é informação complementar
+    expect(extraido?.resumo.informacoesComplementares.join(" ")).not.toMatch(/RESPONSÁVEL|Instrução Normativa/);
+    expect(extraido?.resumo.responsavel.nome).toBeTruthy();
+    // a ofuscação troca os dígitos, mas não o formato
+    expect(extraido?.resumo.responsavel.data).toMatch(/^\d\d\.\d\d\.\d{4}$/);
+  });
+
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {
     expect(await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`))).toBeUndefined();
   });

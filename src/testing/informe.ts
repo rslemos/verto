@@ -29,6 +29,8 @@ const FISICO: Fisico = {
     previdenciaOficial: texto("0,00"), pensaoAlimenticia: texto("0,00"), impostoRetido: texto("500,00"),
     isentosMolestiaGrave: texto("0,00"),
   }],
+  informacoesComplementares: [texto("Plano de saúde inventado: R$ 1.000,00")],
+  responsavel: { nome: texto("Beltrano de Tal"), data: texto("20.02.2027") },
 };
 
 /** Um informe de rendimentos inventado, como o estêncil do informe do BNDES o extrairia. */
