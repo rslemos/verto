@@ -18,6 +18,10 @@ import type { Estencil } from "../../estencil";
 import type { Impedimento } from "../../estencil";
 import { resumo } from "../../resumo";
 import type { Resumo } from "../../resumo";
+import { leData } from "../leitura";
+import { gravaLiquido } from "../../../pagamento-bndes/pagamento";
+import type { PagamentoLiquido } from "../../../pagamento-bndes/pagamento";
+import type { TipoDoPagamento } from "../../../pagamento-bndes/pagamento";
 import type { TipoDePagamento } from "./tipo-pagamento";
 
 /** Cada campo do cabeçalho, como lido: o texto e onde ele está no PDF. */
@@ -217,6 +221,28 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
         "INSERT INTO arquivo_pagamento_bndes (arquivo_id, tipo, json_extraido) VALUES ($1, $2, $3)",
         [id, tipo ?? null, JSON.stringify(extraido)],
       );
+      await gravaLiquido(tx, liquido(extraido, tipo));
     });
+  }
+}
+
+function liquido({ resumo }: DadosExtraidosPagamentoBndes, tipo: TipoDePagamento | undefined): PagamentoLiquido {
+  return {
+    tipo: tipo === undefined ? undefined : tipoDoPagamento(tipo),
+    dataCredito: leData(resumo.cabecalho.dataPagamento),
+    competencia: leData(resumo.cabecalho.competencia),
+  };
+}
+
+/** O complemento dado pelo usuário, traduzido na classificação do pagamento líquido. */
+function tipoDoPagamento(tipo: TipoDePagamento): TipoDoPagamento {
+  switch (tipo) {
+    case "mensal": return "mensal";
+    case "adiantamento": return "adiantamento";
+    case "13-1a-parcela": return "decimo-terceiro";
+    case "13": return "decimo-terceiro";
+    case "13-diferenca": return "decimo-terceiro";
+    case "plr": return "plr";
+    case "gratificacao": return "outros";
   }
 }

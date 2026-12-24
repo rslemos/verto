@@ -29,10 +29,30 @@ describe("EstencilPagamentoBndes", () => {
     expect(JSON.parse(String(linha?.["json_extraido"]))).toEqual(JSON.parse(JSON.stringify(CONTRACHEQUE)));
   });
 
+  it("grava o pagamento líquido: o tipo, a data do crédito e a competência", async () => {
+    await pagamento.salva(documentoDeTeste("x", "contracheque.pdf"), CONTRACHEQUE, { tipo: "mensal" });
+
+    expect(await consulta(
+      "SELECT tipo, CAST(data_credito AS VARCHAR(10)) AS data_credito, CAST(competencia AS VARCHAR(10)) AS competencia"
+      + " FROM pagamento_bndes",
+    )).toEqual([{ tipo: "mensal", data_credito: "2026-03-20", competencia: "2026-03-01" }]);
+  });
+
+  it("classifica no líquido as parcelas do 13º como décimo terceiro, e a gratificação como outros", async () => {
+    await pagamento.salva(documentoDeTeste("a", "a.pdf"), CONTRACHEQUE, { tipo: "13-1a-parcela" });
+    await pagamento.salva(documentoDeTeste("b", "b.pdf"), CONTRACHEQUE, { tipo: "13-diferenca" });
+    await pagamento.salva(documentoDeTeste("c", "c.pdf"), CONTRACHEQUE, { tipo: "gratificacao" });
+
+    expect(await consulta("SELECT tipo FROM pagamento_bndes ORDER BY id")).toEqual([
+      { tipo: "decimo-terceiro" }, { tipo: "decimo-terceiro" }, { tipo: "outros" },
+    ]);
+  });
+
   it("grava o tipo como nulo quando o usuário não escolhe um tipo", async () => {
     await pagamento.salva(documentoDeTeste("x", "contracheque.pdf"), CONTRACHEQUE, { tipo: undefined });
 
     expect(await consulta("SELECT tipo FROM arquivo_pagamento_bndes")).toEqual([{ tipo: null }]);
+    expect(await consulta("SELECT tipo FROM pagamento_bndes")).toEqual([{ tipo: null }]);
   });
 
   it("recusa um tipo de pagamento que não existe", async () => {
