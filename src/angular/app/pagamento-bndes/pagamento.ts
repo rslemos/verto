@@ -1,4 +1,5 @@
 import type { Queryable } from "../database";
+import { decimal } from "../util/dinheiro";
 
 /**
  * A classificação do pagamento, que não depende do PDF de onde ele veio.
@@ -69,11 +70,4 @@ export async function gravaLiquido(tx: Queryable, pagamento: PagamentoLiquido): 
       [id, nome, decimal(valor)],
     );
   }
-}
-
-/** Centavos (ou centésimos) como o banco recebe um DECIMAL: "-1234.56". */
-function decimal(centesimos: bigint): string {
-  const sinal = centesimos < 0n ? "-" : "";
-  const absoluto = centesimos < 0n ? -centesimos : centesimos;
-  return `${sinal}${absoluto / 100n}.${String(absoluto % 100n).padStart(2, "0")}`;
 }

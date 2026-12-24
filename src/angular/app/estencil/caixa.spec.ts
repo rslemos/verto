@@ -6,6 +6,7 @@ import { abaixoDoRotulo } from "./caixa";
 import { foraDoRotulo } from "./caixa";
 import { fracaoDeRotulos } from "./caixa";
 import { linhasDaTabela } from "./caixa";
+import { recorta } from "./caixa";
 import { rotulosDaTabela } from "./caixa";
 import { semRotulo } from "./caixa";
 import type { TabelaFixa } from "./caixa";
@@ -92,6 +93,13 @@ describe("semRotulo", () => {
 
   it("não dá valor de uma caixa vazia", () => {
     expect(semRotulo([texto("1.234,56", 5, 105)], [0, 0, 100, 20])).toBeUndefined();
+  });
+});
+
+describe("recorta", () => {
+  it("dá o pedaço do texto com a caixa proporcional aos caracteres", () => {
+    const inteiro: Texto = { texto: "Outros: [X]", pagina: 2, x: 100, y: 50, largura: 110, altura: 10 };
+    expect(recorta(inteiro, 9, 10)).toEqual({ texto: "X", pagina: 2, x: 190, y: 50, largura: 10, altura: 10 });
   });
 });
 
