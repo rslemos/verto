@@ -6,6 +6,7 @@ import { gravaArquivo } from "../../arquivo";
 import { inedito } from "../../arquivo";
 import { abaixoDoRotulo } from "../../caixa";
 import type { Caixa } from "../../caixa";
+import { foraDoRotulo } from "../../caixa";
 import { linhasDaTabela } from "../../caixa";
 import type { Rotulo } from "../../caixa";
 import { fracaoDeRotulos } from "../../caixa";
@@ -18,6 +19,12 @@ import type { Estencil } from "../../estencil";
 import type { Impedimento } from "../../estencil";
 import { resumo } from "../../resumo";
 import type { Resumo } from "../../resumo";
+import { leData } from "../leitura";
+import { gravaLiquido } from "../../../pagamento-bndes/pagamento";
+import type { PagamentoLiquido } from "../../../pagamento-bndes/pagamento";
+import type { TipoDoPagamento } from "../../../pagamento-bndes/pagamento";
+import { leTotais } from "../liquido";
+import { rubricaLiquida } from "../liquido";
 import type { TipoDePagamento } from "./tipo-pagamento";
 
 /** Cada campo do cabeçalho, como lido: o texto e onde ele está no PDF. */
@@ -142,7 +149,8 @@ const PREVISOES: { readonly [C in keyof Previsoes]: Rotulo } = {
   pagamentoLiquido: { texto: "Pagamento Líquido", caixa: [445, 560, 552, 595] },
 };
 
-// o pdf2xlsx.py lia INSS e FGTS com o rótulo à esquerda, mas nas amostras todos estão com o rótulo em cima
+// o valor fica embaixo do rótulo; com a base pequena (ex.: 0,00), o SAP põe o valor ao lado, na mesma linha (o
+// pdf2xlsx.py já lia assim o INSS e o FGTS)
 const BASES: { readonly [C in keyof Bases]: Rotulo } = {
   ir: { texto: "Base IR", caixa: [43, 605, 145, 643] },
   inss: { texto: "Base INSS", caixa: [145, 605, 247, 643] },
@@ -188,7 +196,7 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
       rubricas: paginas.flatMap(textosDaPagina => linhasDaTabela(textosDaPagina, RUBRICAS)),
       totais: mapeia(TOTAIS, caixa => semRotulo(textos, caixa)),
       previsoes: mapeia(PREVISOES, rotulo => abaixoDoRotulo(textos, rotulo)),
-      bases: mapeia(BASES, rotulo => abaixoDoRotulo(textos, rotulo)),
+      bases: mapeia(BASES, rotulo => foraDoRotulo(textos, rotulo)),
     };
     const importado = await documento.jaImportado();
     return { estencilId: "pagamento-bndes", confianca, resumo: resumo(fisico), fisico, ...(importado && { importado }) };
@@ -214,9 +222,45 @@ export class EstencilPagamentoBndes implements Estencil<DadosExtraidosPagamentoB
     await this.db.transaction(async tx => {
       const id = await gravaArquivo(tx, documento, extraido.estencilId);
       await tx.execute(
-        "INSERT INTO estencil_pagamento_bndes (arquivo_id, tipo, json_extraido) VALUES ($1, $2, $3)",
+        "INSERT INTO arquivo_pagamento_bndes (arquivo_id, tipo, json_extraido) VALUES ($1, $2, $3)",
         [id, tipo ?? null, JSON.stringify(extraido)],
       );
+      await gravaLiquido(tx, liquido(extraido, tipo));
     });
+  }
+}
+
+function liquido({ resumo }: DadosExtraidosPagamentoBndes, tipo: TipoDePagamento | undefined): PagamentoLiquido {
+  return {
+    tipo: tipo === undefined ? undefined : tipoDoPagamento(tipo),
+    dataCredito: leData(resumo.cabecalho.dataPagamento),
+    competencia: leData(resumo.cabecalho.competencia),
+    rubricas: resumo.rubricas.flatMap((rubrica, indice) => rubricaLiquida(rubrica, indice + 1) ?? []),
+    totais: leTotais({
+      "proventos": resumo.totais.proventos,
+      "descontos": resumo.totais.descontos,
+      "liquido": resumo.previsoes.pagamentoLiquido,
+      "proximo-adiantamento": resumo.previsoes.proximoAdiantamento,
+      "remuneracao-contratual": resumo.previsoes.remuneracaoContratual,
+      "fgts-a-depositar": resumo.previsoes.fgtsADepositar,
+      "base-ir": resumo.bases.ir,
+      "base-inss": resumo.bases.inss,
+      "base-fgts": resumo.bases.fgts,
+      "base-associacoes": resumo.bases.associacoes,
+      "base-fapes": resumo.bases.fapes,
+    }),
+  };
+}
+
+/** O complemento dado pelo usuário, traduzido na classificação do pagamento líquido. */
+function tipoDoPagamento(tipo: TipoDePagamento): TipoDoPagamento {
+  switch (tipo) {
+    case "mensal": return "mensal";
+    case "adiantamento": return "adiantamento";
+    case "13-1a-parcela": return "decimo-terceiro";
+    case "13": return "decimo-terceiro";
+    case "13-diferenca": return "decimo-terceiro";
+    case "plr": return "plr";
+    case "gratificacao": return "outros";
   }
 }

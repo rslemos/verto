@@ -7,6 +7,7 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { nuncaImportado } from "../../../../../testing/documento";
 import { DocumentoAberto } from "../../documento";
+import { leValor } from "../leitura";
 import { EstencilPagamentoBndes } from "./pagamento";
 
 // amostras locais, fora do repositório até a ofuscação ser segura: amostras/pagamento-bndes/ tem contracheques,
@@ -79,6 +80,17 @@ describe("EstencilPagamentoBndes", () => {
     extraido?.fisico.rubricas.forEach((rubrica, i) => {
       expect(extraido.resumo.rubricas[i]?.proventos).toBe(rubrica.proventos?.texto ?? null);
     });
+  });
+
+  it.skipIf(contracheques.length === 0).each(contracheques)("lê todos os valores da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    if (!extraido) throw new Error(`a amostra ${amostra} não foi reconhecida`);
+    const { rubricas, totais, previsoes, bases } = extraido.resumo;
+    const valores = [
+      ...rubricas.flatMap(({ quantidade, proventos, descontos }) => [quantidade, proventos, descontos]),
+      ...Object.values(totais), ...Object.values(previsoes), ...Object.values(bases),
+    ];
+    for (const valor of valores) if (valor !== null) expect(() => leValor(valor)).not.toThrow();
   });
 
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {

@@ -3,6 +3,7 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import type { Texto } from "../pdf/pdf";
 import { abaixoDoRotulo } from "./caixa";
+import { foraDoRotulo } from "./caixa";
 import { fracaoDeRotulos } from "./caixa";
 import { linhasDaTabela } from "./caixa";
 import { rotulosDaTabela } from "./caixa";
@@ -65,6 +66,22 @@ describe("abaixoDoRotulo", () => {
 
   it("não dá valor de uma caixa vazia", () => {
     expect(abaixoDoRotulo([texto("Fulano", 5, 115)], NOME)).toBeUndefined();
+  });
+});
+
+describe("foraDoRotulo", () => {
+  const BASE = { texto: "Base FGTS", caixa: [0, 0, 200, 30] } as const;
+
+  it("dá o valor abaixo do rótulo", () => {
+    expect(foraDoRotulo([texto("Base FGTS", 5, 2), texto("1.234,56", 5, 15)], BASE)?.texto).toBe("1.234,56");
+  });
+
+  it("dá o valor ao lado do rótulo, na mesma linha", () => {
+    expect(foraDoRotulo([texto("Base FGTS", 5, 2), texto("0,00", 120, 2)], BASE)?.texto).toBe("0,00");
+  });
+
+  it("não dá valor quando só há o rótulo", () => {
+    expect(foraDoRotulo([texto("Base FGTS", 5, 2)], BASE)).toBeUndefined();
   });
 });
 
