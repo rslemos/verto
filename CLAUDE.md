@@ -26,6 +26,14 @@ Tipagem forte é inegociável:
 - `undefined` e `null` sempre tratados explicitamente — operador `?.`, guards, ou erro deliberado.
 - Prefira tipos que tornem estados inválidos irrepresentáveis.
 
+### Dinheiro
+
+Valor em dinheiro é `bigint` em centavos, nunca `number`. O texto do PDF ("1.234,56") vira `bigint`, e o `bigint` vira o texto do `DECIMAL` ("1234.56"), sem passar por ponto flutuante. No banco, `DECIMAL(12, 2)`.
+
+- Por quê: a conta com ponto flutuante não é exata (`0.1 + 0.2 !== 0.3`), e a aplicação soma milhares de valores para comparar ao centavo com um documento. Com inteiros, a soma é exata.
+- Basta, por ora: dinheiro tem sempre 2 casas, e as contas são somas e subtrações. Multiplicar por taxa ou dividir com arredondamento pede outra solução.
+- Descartados: `decimal.js` e `big.js` (dependência cedo demais); o decimal nativo do JavaScript (proposta do TC39 parada no estágio 1, sem previsão).
+
 ## Arquitetura de PDF (stencils)
 
 PDFs são processados por **stencils** — reconhecedores específicos por instituição/tipo de documento. A arquitetura é em camadas:

@@ -48,6 +48,17 @@ describe("EstencilPagamentoBndes", () => {
     ]);
   });
 
+  it("grava as rubricas líquidas, com o desconto negativo", async () => {
+    await pagamento.salva(documentoDeTeste("x", "contracheque.pdf"), CONTRACHEQUE, { tipo: "mensal" });
+
+    expect(await consulta(
+      "SELECT linha, codigo, descricao, CAST(valor AS VARCHAR(20)) AS valor FROM pagamento_bndes_rubrica ORDER BY linha",
+    )).toEqual([
+      { linha: 1, codigo: "Q001", descricao: "Salário", valor: "1000.00" },
+      { linha: 2, codigo: "Q900", descricao: "Imposto de renda", valor: "-100.00" },
+    ]);
+  });
+
   it("grava o tipo como nulo quando o usuário não escolhe um tipo", async () => {
     await pagamento.salva(documentoDeTeste("x", "contracheque.pdf"), CONTRACHEQUE, { tipo: undefined });
 
