@@ -1,5 +1,6 @@
 import { InjectionToken } from "@angular/core";
 import { EstencilFeriasBndes } from "./bndes/ferias/ferias";
+import { EstencilInformeRendimentosBndesIn1682 } from "./bndes/informe-rendimentos/in1682/informe-rendimentos-in1682";
 import { EstencilInformeRendimentosBndesIn2060 } from "./bndes/informe-rendimentos/in2060/informe-rendimentos-in2060";
 import { EstencilPagamentoBndes } from "./bndes/pagamento/pagamento";
 import type { Estencil } from "./estencil";
@@ -11,5 +12,6 @@ export const ESTENCEIS = new InjectionToken<readonly Estencil[]>("ESTENCEIS", {
     new EstencilPagamentoBndes(),
     new EstencilFeriasBndes(),
     new EstencilInformeRendimentosBndesIn2060(),
+    new EstencilInformeRendimentosBndesIn1682(),
   ],
 });

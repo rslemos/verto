@@ -1,4 +1,6 @@
 import type { DadosExtraidosInformeRendimentosBndesIn2060 } from "../angular/app/estencil/bndes/informe-rendimentos/in2060/informe-rendimentos-in2060";
+import type { DadosExtraidosInformeRendimentosBndesIn1682 } from "../angular/app/estencil/bndes/informe-rendimentos/in1682/informe-rendimentos-in1682";
+import type { Fisico as FisicoIn1682 } from "../angular/app/estencil/bndes/informe-rendimentos/in1682/informe-rendimentos-in1682";
 import type { Fisico } from "../angular/app/estencil/bndes/informe-rendimentos/in2060/informe-rendimentos-in2060";
 import { resumo } from "../angular/app/estencil/resumo";
 import type { Texto } from "../angular/app/pdf/pdf";
@@ -33,10 +35,22 @@ const FISICO: Fisico = {
   responsavel: { nome: texto("Beltrano de Tal"), data: texto("20.02.2027") },
 };
 
-/** Um informe de rendimentos inventado, como o estêncil do informe do BNDES o extrairia. */
-export const INFORME: DadosExtraidosInformeRendimentosBndesIn2060 = {
+/** Um informe de rendimentos inventado, como o estêncil do leiaute da IN 2.060/2021 o extrairia. */
+export const INFORME_IN2060: DadosExtraidosInformeRendimentosBndesIn2060 = {
   estencilId: "informe-rendimentos-bndes-in2060",
   confianca: 1,
   resumo: resumo(FISICO),
   fisico: FISICO,
+};
+
+// inventado: o mesmo informe, no leiaute antigo, sem os itens do quadro 4 que o leiaute antigo não tem
+const { decimoTerceiroDaAposentadoria65Anos, jurosDeMora, ...ISENTOS_IN1682 } = FISICO.isentos;
+const FISICO_IN1682: FisicoIn1682 = { ...FISICO, isentos: ISENTOS_IN1682 };
+
+/** Um informe de rendimentos inventado, como o estêncil do leiaute da IN 1.682/2016 o extrairia. */
+export const INFORME_IN1682: DadosExtraidosInformeRendimentosBndesIn1682 = {
+  estencilId: "informe-rendimentos-bndes-in1682",
+  confianca: 1,
+  resumo: resumo(FISICO_IN1682),
+  fisico: FISICO_IN1682,
 };

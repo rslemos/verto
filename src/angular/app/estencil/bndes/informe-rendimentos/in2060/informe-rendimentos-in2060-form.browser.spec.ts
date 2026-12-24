@@ -5,7 +5,7 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { documentoDeTeste } from "../../../../../../testing/documento";
-import { INFORME } from "../../../../../../testing/informe";
+import { INFORME_IN2060 } from "../../../../../../testing/informe";
 import { pdfDeTeste } from "../../../../../../testing/pdf";
 import { Confirmation } from "../../../../confirmation/confirmation";
 import { SemCaixa } from "../../../../confirmation/sem-caixa";
@@ -27,7 +27,7 @@ import { EstencilInformeRendimentosBndesIn2060Form } from "./informe-rendimentos
 })
 class Hospedeiro {
   readonly documento = documentoDeTeste("%PDF-1.7", "informe.pdf", "application/pdf");
-  extraido: DadosExtraidosInformeRendimentosBndesIn2060 = INFORME;
+  extraido: DadosExtraidosInformeRendimentosBndesIn2060 = INFORME_IN2060;
   complemento: ComplementoInformeRendimentosBndesIn2060 = {};
   pdf: Pdf | undefined;
 }
