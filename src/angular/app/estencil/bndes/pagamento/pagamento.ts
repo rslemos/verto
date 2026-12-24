@@ -19,12 +19,11 @@ import type { Impedimento } from "../../estencil";
 import { resumo } from "../../resumo";
 import type { Resumo } from "../../resumo";
 import { leData } from "../leitura";
-import { leValor } from "../leitura";
 import { gravaLiquido } from "../../../pagamento-bndes/pagamento";
 import type { PagamentoLiquido } from "../../../pagamento-bndes/pagamento";
 import type { TipoDoPagamento } from "../../../pagamento-bndes/pagamento";
-import type { RubricaLiquida } from "../../../pagamento-bndes/pagamento";
 import { leTotais } from "../liquido";
+import { rubricaLiquida } from "../liquido";
 import type { TipoDePagamento } from "./tipo-pagamento";
 
 /** Cada campo do cabeçalho, como lido: o texto e onde ele está no PDF. */
@@ -248,20 +247,6 @@ function liquido({ resumo }: DadosExtraidosPagamentoBndes, tipo: TipoDePagamento
       "base-associacoes": resumo.bases.associacoes,
       "base-fapes": resumo.bases.fapes,
     }),
-  };
-}
-
-/** A rubrica com o valor com sinal; `undefined` se a linha não tem provento nem desconto. */
-function rubricaLiquida(rubrica: Resumo<Rubrica>, linha: number): RubricaLiquida | undefined {
-  if (rubrica.proventos === null && rubrica.descontos === null) return undefined;
-  if (rubrica.codigo === null) throw new Error(`Rubrica sem código na linha ${linha}`);
-  return {
-    linha,
-    codigo: rubrica.codigo,
-    descricao: rubrica.descricao ?? undefined,
-    quantidade: rubrica.quantidade === null ? undefined : leValor(rubrica.quantidade),
-    valor: (rubrica.proventos === null ? 0n : leValor(rubrica.proventos))
-      - (rubrica.descontos === null ? 0n : leValor(rubrica.descontos)),
   };
 }
 

@@ -3,8 +3,9 @@ import type { Queryable } from "../database";
 /**
  * A classificação do pagamento, que não depende do PDF de onde ele veio.
  * Cada estêncil traduz o que sabe para um destes; `undefined` quando o estêncil não sabe.
+ * Férias é mais um tipo de pagamento: o comprovante só é documento separado por causa do SAP.
  */
-export type TipoDoPagamento = "mensal" | "adiantamento" | "decimo-terceiro" | "plr" | "outros";
+export type TipoDoPagamento = "mensal" | "adiantamento" | "decimo-terceiro" | "plr" | "ferias" | "outros";
 
 /**
  * Um pagamento do BNDES, com os valores já interpretados.

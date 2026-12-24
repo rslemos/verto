@@ -18,6 +18,11 @@ import type { Estencil } from "../../estencil";
 import type { Impedimento } from "../../estencil";
 import { resumo } from "../../resumo";
 import type { Resumo } from "../../resumo";
+import { leData } from "../leitura";
+import { gravaLiquido } from "../../../pagamento-bndes/pagamento";
+import type { PagamentoLiquido } from "../../../pagamento-bndes/pagamento";
+import { leTotais } from "../liquido";
+import { rubricaLiquida } from "../liquido";
 
 /** Cada campo do cabeçalho do comprovante, como lido: o texto e onde ele está no PDF. */
 export interface Cabecalho {
@@ -215,6 +220,21 @@ export class EstencilFeriasBndes implements Estencil<DadosExtraidosFeriasBndes, 
         "INSERT INTO arquivo_ferias_bndes (arquivo_id, json_extraido) VALUES ($1, $2)",
         [id, JSON.stringify(extraido)],
       );
+      await gravaLiquido(tx, liquido(extraido));
     });
   }
+}
+
+function liquido({ resumo }: DadosExtraidosFeriasBndes): PagamentoLiquido {
+  return {
+    tipo: "ferias",
+    dataCredito: leData(resumo.cabecalho.dataCredito),
+    competencia: undefined,
+    rubricas: resumo.rubricas.flatMap((rubrica, indice) => rubricaLiquida(rubrica, indice + 1) ?? []),
+    totais: leTotais({
+      "proventos": resumo.totais.proventos,
+      "descontos": resumo.totais.descontos,
+      "liquido": resumo.valorLiquido,
+    }),
+  };
 }
