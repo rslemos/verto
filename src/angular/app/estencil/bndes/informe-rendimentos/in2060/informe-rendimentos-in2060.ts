@@ -69,6 +69,21 @@ export interface Exclusivos {
   readonly outros: Texto | undefined;
 }
 
+/** Quadro 6: um processo de rendimentos recebidos acumuladamente. */
+export interface Processo {
+  /** "6.1 Número do processo: " e o número, como escrito. */
+  readonly numero: Texto;
+  readonly meses: Texto | undefined;
+  /** "Natureza do rendimento: " e a natureza, como escrita. */
+  readonly natureza: Texto | undefined;
+  readonly totalTributavel: Texto | undefined;
+  readonly exclusao: Texto | undefined;
+  readonly previdenciaOficial: Texto | undefined;
+  readonly pensaoAlimenticia: Texto | undefined;
+  readonly impostoRetido: Texto | undefined;
+  readonly isentosMolestiaGrave: Texto | undefined;
+}
+
 /** O informe de rendimentos como lido: cada valor com o texto e onde ele está no PDF. */
 export interface Fisico {
   readonly cabecalho: Cabecalho;
@@ -77,6 +92,7 @@ export interface Fisico {
   readonly tributaveis: Tributaveis;
   readonly isentos: Isentos;
   readonly exclusivos: Exclusivos;
+  readonly processos: readonly Processo[];
 }
 
 export interface DadosExtraidosInformeRendimentosBndesIn2060 extends DadosExtraidos {
@@ -192,6 +208,18 @@ const EXCLUSIVOS: { readonly [C in keyof Exclusivos]: Item } = {
   outros: { rotulo: "3. Outros", topo: 724, base: 742 },
 };
 
+/** Quadro 6: as caixas de um bloco, medidas a partir da linha do número do processo. */
+const CAIXAS_DO_PROCESSO: { readonly [C in Exclude<keyof Processo, "numero">]: Caixa } = {
+  meses: [690, -3, 760, 12],
+  natureza: [78, 12, 600, 27],
+  totalTributavel: [600, 27, 760, 45],
+  exclusao: [600, 45, 760, 63],
+  previdenciaOficial: [600, 63, 760, 81],
+  pensaoAlimenticia: [600, 81, 760, 99],
+  impostoRetido: [600, 99, 760, 117],
+  isentosMolestiaGrave: [600, 117, 760, 140],
+};
+
 function valor({ topo, base }: Item): Caixa {
   return [VALOR_X[0], topo, VALOR_X[1], base];
 }
@@ -212,6 +240,21 @@ const ROTULOS: readonly Rotulo[] = [
   ...rotulosDosItens(EXCLUSIVOS),
 ];
 
+// o quadro 6 tem um bloco por processo, e a quantidade varia: as caixas de cada bloco são medidas a partir da linha
+// do número do processo
+const PROCESSO = /^6\.\d+ Número do processo:/;
+
+function processos(textos: readonly Texto[]): Processo[] {
+  return textos
+    .filter(t => PROCESSO.test(t.texto))
+    .sort((a, b) => a.pagina - b.pagina || a.y - b.y)
+    .map(numero => ({
+      numero,
+      ...mapeia(CAIXAS_DO_PROCESSO, ([x0, topo, x1, base]) =>
+        semRotulo(textos.filter(t => t.pagina === numero.pagina), [x0, numero.y + topo, x1, numero.y + base])),
+    }));
+}
+
 // a descrição do item 9 do quadro 4 pode vir junto do rótulo, e entre colchetes: "9. Outros: [Aux. Creche]"
 const ANTES_DA_DESCRICAO = /^(9\. Outros:\s*)?\[?/;
 const DEPOIS_DA_DESCRICAO = /\]?$/;
@@ -224,8 +267,8 @@ function descricaoDosOutros(texto: Texto | undefined): Texto | undefined {
   return inicio < fim ? recorta(texto, inicio, fim) : undefined;
 }
 
-/** O físico lido no lugar dos campos, na página 1. */
-function extrai(primeira: readonly Texto[]): Fisico {
+/** O físico lido no lugar dos campos: `primeira` são os textos da página 1, e `todos` os do PDF todo. */
+function extrai(primeira: readonly Texto[], todos: readonly Texto[]): Fisico {
   const { outros } = ISENTOS;
   const [x0, x1] = DESCRICAO_DOS_OUTROS_X;
   return {
@@ -238,6 +281,7 @@ function extrai(primeira: readonly Texto[]): Fisico {
       descricaoDosOutros: descricaoDosOutros(semRotulo(primeira, [x0, outros.topo, x1, outros.base])),
     },
     exclusivos: mapeia(EXCLUSIVOS, item => semRotulo(primeira, valor(item))),
+    processos: processos(todos),
   };
 }
 
@@ -261,7 +305,9 @@ export class EstencilInformeRendimentosBndesIn2060
     const primeira = await pdf.textos(1);
     const confianca = fracaoDeRotulos(primeira, ROTULOS);
     if (confianca < CONFIANCA_MINIMA) return undefined;
-    const fisico = extrai(primeira);
+    const todos = [...primeira];
+    for (let pagina = 2; pagina <= pdf.paginas; pagina++) todos.push(...await pdf.textos(pagina));
+    const fisico = extrai(primeira, todos);
     const importado = await documento.jaImportado();
     return {
       estencilId: "informe-rendimentos-bndes-in2060", confianca, resumo: resumo(fisico), fisico,

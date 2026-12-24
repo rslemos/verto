@@ -60,6 +60,18 @@ describe("EstencilInformeRendimentosBndesIn2060", () => {
     expect(descricaoDosOutros).not.toMatch(/Outros|especificar|\]$/);
   });
 
+  it.skipIf(informes.length === 0).each(informes)("extrai os processos do quadro 6 da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    extraido?.resumo.processos.forEach((processo, i) => {
+      expect(processo.numero).toMatch(new RegExp(`^6\\.${i + 1} Número do processo: \\d+$`));
+      expect(processo.meses).toMatch(/^\d+(,\d+)?$/);
+      expect(processo.natureza).toMatch(/^Natureza do rendimento: /);
+      const { numero, meses, natureza, ...valores } = processo;
+      expect(Object.keys(valores)).toHaveLength(6);
+      for (const [campo, valor] of Object.entries(valores)) expect(valor, campo).toMatch(/^\d{1,3}(\.\d{3})*,\d\d$/);
+    });
+  });
+
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {
     expect(await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`))).toBeUndefined();
   });

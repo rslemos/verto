@@ -23,6 +23,12 @@ const FISICO: Fisico = {
     descricaoDosOutros: texto("Auxílio inventado"), outros: texto("1.200,00"),
   },
   exclusivos: { decimoTerceiro: texto("10.000,00"), impostoRetidoSobreODecimoTerceiro: texto("2.500,00"), outros: texto("8.000,00") },
+  processos: [{
+    numero: texto("6.1 Número do processo: 0000000-00.2020.0.00.0000"), meses: texto("12"),
+    natureza: texto("Natureza do rendimento: inventada"), totalTributavel: texto("5.000,00"), exclusao: texto("0,00"),
+    previdenciaOficial: texto("0,00"), pensaoAlimenticia: texto("0,00"), impostoRetido: texto("500,00"),
+    isentosMolestiaGrave: texto("0,00"),
+  }],
 };
 
 /** Um informe de rendimentos inventado, como o estêncil do informe do BNDES o extrairia. */
