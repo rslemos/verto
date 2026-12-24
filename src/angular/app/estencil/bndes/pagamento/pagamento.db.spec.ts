@@ -59,6 +59,23 @@ describe("EstencilPagamentoBndes", () => {
     ]);
   });
 
+  it("grava os totais líquidos lidos, um registro por total", async () => {
+    await pagamento.salva(documentoDeTeste("x", "contracheque.pdf"), CONTRACHEQUE, { tipo: "mensal" });
+
+    expect(await consulta(
+      "SELECT nome, CAST(valor AS VARCHAR(20)) AS valor FROM pagamento_bndes_total ORDER BY nome",
+    )).toEqual([
+      { nome: "base-fgts", valor: "1000.00" },
+      { nome: "base-inss", valor: "1000.00" },
+      { nome: "base-ir", valor: "1000.00" },
+      { nome: "descontos", valor: "100.00" },
+      { nome: "fgts-a-depositar", valor: "80.00" },
+      { nome: "liquido", valor: "900.00" },
+      { nome: "proventos", valor: "1000.00" },
+      { nome: "remuneracao-contratual", valor: "1000.00" },
+    ]);
+  });
+
   it("grava o tipo como nulo quando o usuário não escolhe um tipo", async () => {
     await pagamento.salva(documentoDeTeste("x", "contracheque.pdf"), CONTRACHEQUE, { tipo: undefined });
 

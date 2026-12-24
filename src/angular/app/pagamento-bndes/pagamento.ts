@@ -17,6 +17,8 @@ export interface PagamentoLiquido {
   /** A competência, como o contracheque a escreve: "2026-03-01". Só o contracheque tem competência. */
   readonly competencia: string | undefined;
   readonly rubricas: readonly RubricaLiquida[];
+  /** Em centavos. Total não lido fica de fora. */
+  readonly totais: TotaisLiquidos;
 }
 
 /** Uma linha da tabela de rubricas, com o valor já com sinal. */
@@ -30,6 +32,14 @@ export interface RubricaLiquida {
   /** Em centavos: o provento menos o desconto. */
   readonly valor: bigint;
 }
+
+/** Os nomes dos totais, iguais para todos os estênceis: o mesmo total tem o mesmo nome em todo pagamento. */
+export type NomeDoTotal =
+  | "proventos" | "descontos" | "liquido"
+  | "proximo-adiantamento" | "remuneracao-contratual" | "fgts-a-depositar"
+  | "base-ir" | "base-inss" | "base-fgts" | "base-associacoes" | "base-fapes";
+
+export type TotaisLiquidos = { readonly [N in NomeDoTotal]?: bigint };
 
 /** Grava o pagamento líquido, dentro da transação de quem salva o arquivo. */
 export async function gravaLiquido(tx: Queryable, pagamento: PagamentoLiquido): Promise<void> {
@@ -50,6 +60,12 @@ export async function gravaLiquido(tx: Queryable, pagamento: PagamentoLiquido): 
         id, rubrica.linha, rubrica.codigo, rubrica.descricao ?? null,
         rubrica.quantidade === undefined ? null : decimal(rubrica.quantidade), decimal(rubrica.valor),
       ],
+    );
+  }
+  for (const [nome, valor] of Object.entries(pagamento.totais)) {
+    await tx.execute(
+      "INSERT INTO pagamento_bndes_total (pagamento_id, nome, valor) VALUES ($1, $2, $3)",
+      [id, nome, decimal(valor)],
     );
   }
 }

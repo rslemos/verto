@@ -24,6 +24,7 @@ import { gravaLiquido } from "../../../pagamento-bndes/pagamento";
 import type { PagamentoLiquido } from "../../../pagamento-bndes/pagamento";
 import type { TipoDoPagamento } from "../../../pagamento-bndes/pagamento";
 import type { RubricaLiquida } from "../../../pagamento-bndes/pagamento";
+import { leTotais } from "../liquido";
 import type { TipoDePagamento } from "./tipo-pagamento";
 
 /** Cada campo do cabeçalho, como lido: o texto e onde ele está no PDF. */
@@ -234,6 +235,19 @@ function liquido({ resumo }: DadosExtraidosPagamentoBndes, tipo: TipoDePagamento
     dataCredito: leData(resumo.cabecalho.dataPagamento),
     competencia: leData(resumo.cabecalho.competencia),
     rubricas: resumo.rubricas.flatMap((rubrica, indice) => rubricaLiquida(rubrica, indice + 1) ?? []),
+    totais: leTotais({
+      "proventos": resumo.totais.proventos,
+      "descontos": resumo.totais.descontos,
+      "liquido": resumo.previsoes.pagamentoLiquido,
+      "proximo-adiantamento": resumo.previsoes.proximoAdiantamento,
+      "remuneracao-contratual": resumo.previsoes.remuneracaoContratual,
+      "fgts-a-depositar": resumo.previsoes.fgtsADepositar,
+      "base-ir": resumo.bases.ir,
+      "base-inss": resumo.bases.inss,
+      "base-fgts": resumo.bases.fgts,
+      "base-associacoes": resumo.bases.associacoes,
+      "base-fapes": resumo.bases.fapes,
+    }),
   };
 }
 
