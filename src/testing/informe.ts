@@ -1,7 +1,8 @@
-import type { DadosExtraidosInformeRendimentosBndesIn2060 } from "../angular/app/estencil/bndes/informe-rendimentos/in2060/informe-rendimentos-in2060";
 import type { DadosExtraidosInformeRendimentosBndesIn1682 } from "../angular/app/estencil/bndes/informe-rendimentos/in1682/informe-rendimentos-in1682";
-import type { Fisico as FisicoIn1682 } from "../angular/app/estencil/bndes/informe-rendimentos/in1682/informe-rendimentos-in1682";
-import type { Fisico } from "../angular/app/estencil/bndes/informe-rendimentos/in2060/informe-rendimentos-in2060";
+import type { ItemDeIsentosIn1682 } from "../angular/app/estencil/bndes/informe-rendimentos/in1682/informe-rendimentos-in1682";
+import type { DadosExtraidosInformeRendimentosBndesIn2060 } from "../angular/app/estencil/bndes/informe-rendimentos/in2060/informe-rendimentos-in2060";
+import type { ItemDeIsentosIn2060 } from "../angular/app/estencil/bndes/informe-rendimentos/in2060/informe-rendimentos-in2060";
+import type { Fisico } from "../angular/app/estencil/bndes/informe-rendimentos/informe-rendimentos";
 import { resumo } from "../angular/app/estencil/resumo";
 import type { Texto } from "../angular/app/pdf/pdf";
 
@@ -10,7 +11,7 @@ function texto(texto: string): Texto {
 }
 
 // inventado
-const FISICO: Fisico = {
+const FISICO: Fisico<ItemDeIsentosIn2060> = {
   cabecalho: { exercicio: texto("Exercício de 2027"), anoCalendario: texto("Ano-Calendário de 2026") },
   fontePagadora: { cnpj: texto("00.000.000/0001-00"), nome: texto("Empresa Inventada S.A.") },
   beneficiario: { cpf: texto("000.000.000-00"), nome: texto("Fulano de Tal"), natureza: texto("Rendimento do trabalho") },
@@ -45,7 +46,7 @@ export const INFORME_IN2060: DadosExtraidosInformeRendimentosBndesIn2060 = {
 
 // inventado: o mesmo informe, no leiaute antigo, sem os itens do quadro 4 que o leiaute antigo não tem
 const { decimoTerceiroDaAposentadoria65Anos, jurosDeMora, ...ISENTOS_IN1682 } = FISICO.isentos;
-const FISICO_IN1682: FisicoIn1682 = { ...FISICO, isentos: ISENTOS_IN1682 };
+const FISICO_IN1682: Fisico<ItemDeIsentosIn1682> = { ...FISICO, isentos: ISENTOS_IN1682 };
 
 /** Um informe de rendimentos inventado, como o estêncil do leiaute da IN 1.682/2016 o extrairia. */
 export const INFORME_IN1682: DadosExtraidosInformeRendimentosBndesIn1682 = {

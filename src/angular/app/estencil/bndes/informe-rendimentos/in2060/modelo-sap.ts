@@ -1,11 +1,12 @@
-import type { Modelo } from "./modelo";
+import type { Modelo } from "../modelo";
+import type { ItemDeIsentosIn2060 } from "./informe-rendimentos-in2060";
 
 /**
  * O modelo que parece saído do SAP: A4 (595 × 842), numa página só. O quadro 6 tem sempre um bloco, e um só: sem
  * rendimento recebido acumuladamente, o bloco vem com "(especificar)" e os valores zerados, e o estêncil o descarta. As
  * caixas são da amostra.
  */
-export const MODELO_SAP: Modelo = {
+export const MODELO_SAP: Modelo<ItemDeIsentosIn2060> = {
   titulos: [
     { texto: "Comprovante de Rendimentos Pagos e de", caixa: [340, 37, 525, 50] },
     { texto: "Imposto sobre a Renda Retido na Fonte", caixa: [340, 50, 525, 60] },

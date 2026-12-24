@@ -9,7 +9,7 @@ import { INFORME_IN1682 } from "../../../../../../testing/informe";
 import { Confirmation } from "../../../../confirmation/confirmation";
 import { SemCaixa } from "../../../../confirmation/sem-caixa";
 import type { Pdf } from "../../../../pdf/pdf";
-import type { ComplementoInformeRendimentosBndesIn1682 } from "./informe-rendimentos-in1682";
+import type { ComplementoInformeRendimentosBndes } from "../informe-rendimentos";
 import type { DadosExtraidosInformeRendimentosBndesIn1682 } from "./informe-rendimentos-in1682";
 import { EstencilInformeRendimentosBndesIn1682Form } from "./informe-rendimentos-in1682-form";
 
@@ -26,7 +26,7 @@ import { EstencilInformeRendimentosBndesIn1682Form } from "./informe-rendimentos
 class Hospedeiro {
   readonly documento = documentoDeTeste("%PDF-1.7", "informe.pdf", "application/pdf");
   extraido: DadosExtraidosInformeRendimentosBndesIn1682 = INFORME_IN1682;
-  complemento: ComplementoInformeRendimentosBndesIn1682 = {};
+  complemento: ComplementoInformeRendimentosBndes = {};
   pdf: Pdf | undefined;
 }
 

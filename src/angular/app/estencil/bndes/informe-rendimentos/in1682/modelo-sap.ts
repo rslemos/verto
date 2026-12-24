@@ -1,11 +1,12 @@
-import type { Modelo } from "./modelo";
+import type { Modelo } from "../modelo";
+import type { ItemDeIsentosIn1682 } from "./informe-rendimentos-in1682";
 
 /**
  * O modelo que parece saído do SAP: A4 (595 × 842), numa página só. Duas versões do SAP escrevem alguns rótulos de
  * jeitos diferentes (ex.: "Total de Rendimentos" e "Total dos Rendimentos"): vale qualquer um. As caixas são das
  * amostras.
  */
-export const MODELO_SAP: Modelo = {
+export const MODELO_SAP: Modelo<ItemDeIsentosIn1682> = {
   titulos: [
     { texto: "Comprovante de Rendimentos Pagos e de", caixa: [340, 37, 525, 50] },
     { texto: "Imposto sobre a Renda Retido na Fonte", caixa: [340, 50, 525, 60] },

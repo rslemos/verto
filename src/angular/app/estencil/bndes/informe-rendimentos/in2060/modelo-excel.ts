@@ -1,10 +1,11 @@
-import type { Modelo } from "./modelo";
+import type { Modelo } from "../modelo";
+import type { ItemDeIsentosIn2060 } from "./informe-rendimentos-in2060";
 
 /**
  * O modelo que parece saído do Excel: página maior que a A4 (804 × 1138), em 2 páginas. O quadro 6 tem um bloco por
  * processo. As caixas são da amostra.
  */
-export const MODELO_EXCEL: Modelo = {
+export const MODELO_EXCEL: Modelo<ItemDeIsentosIn2060> = {
   titulos: [
     { texto: "Comprovante de Rendimentos Pagos e de", caixa: [440, 58, 720, 75] },
     { texto: "Imposto sobre a Renda Retido na Fonte", caixa: [440, 74, 720, 90] },
