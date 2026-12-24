@@ -10,6 +10,7 @@ import { inedito } from "../../../arquivo";
 import { abaixoDoRotulo } from "../../../caixa";
 import type { Caixa } from "../../../caixa";
 import { fracaoDeRotulos } from "../../../caixa";
+import { porLinha } from "../../../caixa";
 import { recorta } from "../../../caixa";
 import type { Rotulo } from "../../../caixa";
 import { semRotulo } from "../../../caixa";
@@ -20,6 +21,10 @@ import type { Impedimento } from "../../../estencil";
 import { resumo } from "../../../resumo";
 import type { Resumo } from "../../../resumo";
 import { leValor } from "../../leitura";
+import { MODELO_EXCEL } from "./modelo-excel";
+import { MODELO_SAP } from "./modelo-sap";
+import type { Item } from "./modelo";
+import type { Modelo } from "./modelo";
 
 /** O cabeçalho do informe, como lido: cada texto inteiro, com o rótulo junto do ano. */
 export interface Cabecalho {
@@ -114,162 +119,45 @@ export interface DadosExtraidosInformeRendimentosBndesIn2060 extends DadosExtrai
   readonly fisico: Fisico;
 }
 
-// o PDF parece saído do Excel: página maior que a A4 (804 × 1138), em 2 páginas; as caixas são da amostra
+// os modelos, do mais novo para o mais antigo
+const MODELOS: readonly Modelo[] = [MODELO_EXCEL, MODELO_SAP];
 
-/** Um item dos quadros 3 a 5: uma linha, com o rótulo à esquerda e o valor, sem rótulo, alinhado à direita. */
-interface Item {
-  /** O começo do rótulo, como no PDF; `undefined` se o rótulo traz dado. */
-  readonly rotulo: string | undefined;
-  readonly topo: number;
-  readonly base: number;
+function valor(modelo: Modelo, { topo, base }: Item): Caixa {
+  return [modelo.valorX[0], topo, modelo.valorX[1], base];
 }
 
-/** Os textos fixos fora dos campos: o título do comprovante e os títulos dos quadros 1 a 6. */
-const TITULOS: readonly Rotulo[] = [
-  { texto: "Comprovante de Rendimentos Pagos e de", caixa: [440, 58, 720, 75] },
-  { texto: "Imposto sobre a Renda Retido na Fonte", caixa: [440, 74, 720, 90] },
-  { texto: "1. FONTE PAGADORA PESSOA JURÍDICA OU PESSOA FÍSICA", caixa: [78, 172, 420, 188] },
-  { texto: "2. PESSOA FÍSICA BENEFICIÁRIA DOS RENDIMENTOS", caixa: [78, 224, 420, 240] },
-  { texto: "3. RENDIMENTOS TRIBUTÁVEIS, DEDUÇÕES E IMPOSTO SOBRE A RENDA RETIDO NA FONTE", caixa: [78, 305, 600, 322] },
-  { texto: "4. RENDIMENTOS ISENTOS E NÃO TRIBUTÁVEIS", caixa: [78, 428, 600, 445] },
-  { texto: "5. RENDIMENTOS SUJEITOS A TRIBUTAÇÃO EXCLUSIVA (RENDIMENTO LÍQUIDO)", caixa: [78, 660, 600, 677] },
-  {
-    texto: "6. RENDIMENTOS RECEBIDOS ACUMULADAMENTE - Art. 12-A da Lei nº 7.713, de 1988 (sujeitos a tributação exclusiva)",
-    caixa: [78, 744, 760, 760],
-  },
-];
-
-/** Sem rótulo: o ano vem junto do texto fixo, no mesmo texto do PDF. */
-const CABECALHO: { readonly [C in keyof Cabecalho]: Caixa } = {
-  exercicio: [200, 105, 350, 122],
-  anoCalendario: [480, 105, 700, 122],
-};
-
-const FONTE_PAGADORA: { readonly [C in keyof FontePagadora]: Rotulo } = {
-  cnpj: { texto: "CNPJ/CPF", caixa: [78, 190, 420, 222] },
-  nome: { texto: "Nome Empresarial/Nome Completo", caixa: [420, 190, 760, 222] },
-};
-
-const BENEFICIARIO: { readonly [C in keyof Beneficiario]: Rotulo } = {
-  cpf: { texto: "CPF", caixa: [78, 243, 420, 273] },
-  nome: { texto: "Nome completo", caixa: [420, 243, 760, 273] },
-  natureza: { texto: "Natureza do Rendimento", caixa: [78, 273, 760, 304] },
-};
-
-/** Quadros 3 a 5: a faixa horizontal dos rótulos dos itens. */
-const ROTULO_X: readonly [number, number] = [78, 600];
-
-/** Quadros 3 a 5: a faixa horizontal dos valores dos itens. */
-const VALOR_X: readonly [number, number] = [600, 760];
-
-const TRIBUTAVEIS: { readonly [C in keyof Tributaveis]: Item } = {
-  totalDosRendimentos: { rotulo: "1. Total de Rendimentos (inclusive férias)", topo: 325, base: 341 },
-  previdenciaOficial: { rotulo: "2. Contribuição Previdenciária Oficial", topo: 342, base: 358 },
-  previdenciaComplementar: {
-    rotulo: "3. Contribuição a entidades de previdência complementar, pública ou privada, e a fundos de aposentadoria programada",
-    topo: 360, base: 389,
-  },
-  pensaoAlimenticia: { rotulo: "4. Pensão alimentícia", topo: 390, base: 406 },
-  impostoRetido: { rotulo: "5. Imposto sobre a renda retido na fonte (IRRF)", topo: 407, base: 425 },
-};
-
-const ISENTOS: { readonly [C in Exclude<keyof Isentos, "descricaoDosOutros">]: Item } = {
-  aposentadoria65Anos: {
-    rotulo: "1. Parcela isenta dos proventos de aposentadoria, reserva remunerada, reforma e pensão (65 anos ou mais), exceto a",
-    topo: 450, base: 476,
-  },
-  decimoTerceiroDaAposentadoria65Anos: {
-    rotulo: "2. Parcela isenta do 13º salário de aposentadoria, reserva remunerada, reforma e pensão (65 anos ou mais)",
-    topo: 478, base: 494,
-  },
-  diariasEAjudasDeCusto: { rotulo: "3. Diárias e Ajudas de Custo", topo: 494, base: 510 },
-  molestiaGrave: {
-    rotulo: "4. Pensão e proventos de aposentadoria ou reforma por moléstia grave; proventos de aposentadoria ou reforma por acidente em",
-    topo: 512, base: 538,
-  },
-  lucrosEDividendos: {
-    rotulo: "5. Lucros e dividendos, apurados a partir de 1996, pagos por pessoa jurídica (lucro real, presumido ou arbitrado)",
-    topo: 540, base: 558,
-  },
-  microempresa: {
-    rotulo: "6. Valores pagos ao titular ou sócio de microempresa ou empresa de pequeno porte, exceto pró-labore, aluguéis ou serviços",
-    topo: 560, base: 586,
-  },
-  indenizacoes: {
-    rotulo: "7. Indenizações por rescisão de contrato de trabalho, inclusive a título de PDV, e por acidente de trabalho",
-    topo: 588, base: 610,
-  },
-  jurosDeMora: {
-    rotulo: "8. Juros de mora recebidos, devidos pelo atraso no pagamento de remuneração por exercício de emprego, cargo ou função",
-    topo: 612, base: 634,
-  },
-  outros: { rotulo: undefined, topo: 636, base: 656 },
-};
-
-/**
- * Quadro 4, item 9: a faixa horizontal da descrição dada pela fonte pagadora. A descrição vem no mesmo texto do
- * rótulo: "9. Outros: [Aux. Creche]".
- */
-const DESCRICAO_DOS_OUTROS_X: readonly [number, number] = [78, 600];
-
-const EXCLUSIVOS: { readonly [C in keyof Exclusivos]: Item } = {
-  decimoTerceiro: { rotulo: "1. 13° (décimo terceiro) salário", topo: 682, base: 700 },
-  impostoRetidoSobreODecimoTerceiro: {
-    rotulo: "2. Imposto sobre a renda retido na fonte sobre 13º (décimo terceiro) salário",
-    topo: 702, base: 722,
-  },
-  outros: { rotulo: "3. Outros", topo: 724, base: 742 },
-};
-
-/** Quadro 6: as caixas de um bloco, medidas a partir da linha do número do processo. */
-const CAIXAS_DO_PROCESSO: { readonly [C in Exclude<keyof Processo, "numero">]: Caixa } = {
-  meses: [690, -3, 760, 12],
-  natureza: [78, 12, 600, 27],
-  totalTributavel: [600, 27, 760, 45],
-  exclusao: [600, 45, 760, 63],
-  previdenciaOficial: [600, 63, 760, 81],
-  pensaoAlimenticia: [600, 81, 760, 99],
-  impostoRetido: [600, 99, 760, 117],
-  isentosMolestiaGrave: [600, 117, 760, 140],
-};
-
-/** Quadro 8: os campos com o rótulo em cima, medidos a partir do título do quadro. */
-const CAIXAS_DO_RESPONSAVEL: { readonly [C in keyof Responsavel]: Rotulo } = {
-  nome: { texto: "Nome", caixa: [78, 15, 420, 45] },
-  data: { texto: "Data", caixa: [420, 15, 560, 45] },
-};
-
-function valor({ topo, base }: Item): Caixa {
-  return [VALOR_X[0], topo, VALOR_X[1], base];
-}
-
-function rotulosDosItens(itens: { readonly [campo: string]: Item }): Rotulo[] {
-  const [x0, x1] = ROTULO_X;
+function rotulosDosItens(modelo: Modelo, itens: { readonly [campo: string]: Item }): Rotulo[] {
+  const [x0, x1] = modelo.rotuloX;
   return Object.values(itens).flatMap(({ rotulo, topo, base }) =>
     rotulo === undefined ? [] : [{ texto: rotulo, caixa: [x0, topo, x1, base] }]);
 }
 
-/** Os textos fixos: os títulos e os rótulos dos campos. */
-const ROTULOS: readonly Rotulo[] = [
-  ...TITULOS,
-  ...Object.values(FONTE_PAGADORA),
-  ...Object.values(BENEFICIARIO),
-  ...rotulosDosItens(TRIBUTAVEIS),
-  ...rotulosDosItens(ISENTOS),
-  ...rotulosDosItens(EXCLUSIVOS),
-];
+/** Os textos fixos do modelo: os títulos e os rótulos dos campos. */
+function rotulos(modelo: Modelo): Rotulo[] {
+  return [
+    ...modelo.titulos,
+    ...Object.values(modelo.fontePagadora),
+    ...Object.values(modelo.beneficiario),
+    ...rotulosDosItens(modelo, modelo.tributaveis),
+    ...rotulosDosItens(modelo, modelo.isentos),
+    ...rotulosDosItens(modelo, modelo.exclusivos),
+  ];
+}
 
 // o quadro 6 tem um bloco por processo, e a quantidade varia: as caixas de cada bloco são medidas a partir da linha
 // do número do processo
 const PROCESSO = /^6\.\d+ Número do processo:/;
+// o modelo SAP imprime o bloco mesmo sem processo, com "(especificar)" no lugar do número e os valores zerados: esse
+// bloco não é processo
+const SEM_PROCESSO = /^6\.\d+ Número do processo: \(especificar\)$/;
 
-function processos(textos: readonly Texto[]): Processo[] {
+function processos(modelo: Modelo, textos: readonly Texto[]): Processo[] {
   return textos
-    .filter(t => PROCESSO.test(t.texto))
+    .filter(t => PROCESSO.test(t.texto) && !SEM_PROCESSO.test(t.texto))
     .sort((a, b) => a.pagina - b.pagina || a.y - b.y)
     .map(numero => ({
       numero,
-      ...mapeia(CAIXAS_DO_PROCESSO, ([x0, topo, x1, base]) =>
+      ...mapeia(modelo.processo, ([x0, topo, x1, base]) =>
         semRotulo(textos.filter(t => t.pagina === numero.pagina), [x0, numero.y + topo, x1, numero.y + base])),
     }));
 }
@@ -284,9 +172,9 @@ function abaixoDoTitulo(textos: readonly Texto[], titulo: Texto, proximo: Texto 
   return textos.filter(t => t.pagina === titulo.pagina && t.y > titulo.y && t.y < fim);
 }
 
-function responsavel(textos: readonly Texto[], titulo: Texto | undefined): Responsavel {
+function responsavel(modelo: Modelo, textos: readonly Texto[], titulo: Texto | undefined): Responsavel {
   const daPagina = textos.filter(t => t.pagina === titulo?.pagina);
-  return mapeia(CAIXAS_DO_RESPONSAVEL, ({ texto, caixa: [x0, topo, x1, base] }) => titulo === undefined
+  return mapeia(modelo.responsavel, ({ texto, caixa: [x0, topo, x1, base] }) => titulo === undefined
     ? undefined
     : abaixoDoRotulo(daPagina, { texto, caixa: [x0, titulo.y + topo, x1, titulo.y + base] }));
 }
@@ -303,26 +191,26 @@ function descricaoDosOutros(texto: Texto | undefined): Texto | undefined {
   return inicio < fim ? recorta(texto, inicio, fim) : undefined;
 }
 
-/** O físico lido no lugar dos campos: `primeira` são os textos da página 1, e `todos` os do PDF todo. */
-function extrai(primeira: readonly Texto[], todos: readonly Texto[]): Fisico {
-  const { outros } = ISENTOS;
-  const [x0, x1] = DESCRICAO_DOS_OUTROS_X;
+/** O físico lido no lugar dos campos do modelo: `primeira` são os textos da página 1, e `todos` os do PDF todo. */
+function extrai(modelo: Modelo, primeira: readonly Texto[], todos: readonly Texto[]): Fisico {
+  const { outros } = modelo.isentos;
+  const [x0, x1] = modelo.descricaoDosOutrosX;
   const complementares = todos.find(t => t.texto === COMPLEMENTARES);
   const doResponsavel = todos.find(t => t.texto === RESPONSAVEL);
   return {
-    cabecalho: mapeia(CABECALHO, caixa => semRotulo(primeira, caixa)),
-    fontePagadora: mapeia(FONTE_PAGADORA, rotulo => abaixoDoRotulo(primeira, rotulo)),
-    beneficiario: mapeia(BENEFICIARIO, rotulo => abaixoDoRotulo(primeira, rotulo)),
-    tributaveis: mapeia(TRIBUTAVEIS, item => semRotulo(primeira, valor(item))),
+    cabecalho: mapeia(modelo.cabecalho, caixa => semRotulo(primeira, caixa)),
+    fontePagadora: mapeia(modelo.fontePagadora, rotulo => abaixoDoRotulo(primeira, rotulo)),
+    beneficiario: mapeia(modelo.beneficiario, rotulo => abaixoDoRotulo(primeira, rotulo)),
+    tributaveis: mapeia(modelo.tributaveis, item => semRotulo(primeira, valor(modelo, item))),
     isentos: {
-      ...mapeia(ISENTOS, item => semRotulo(primeira, valor(item))),
+      ...mapeia(modelo.isentos, item => semRotulo(primeira, valor(modelo, item))),
       descricaoDosOutros: descricaoDosOutros(semRotulo(primeira, [x0, outros.topo, x1, outros.base])),
     },
-    exclusivos: mapeia(EXCLUSIVOS, item => semRotulo(primeira, valor(item))),
-    processos: processos(todos),
+    exclusivos: mapeia(modelo.exclusivos, item => semRotulo(primeira, valor(modelo, item))),
+    processos: processos(modelo, todos),
     informacoesComplementares:
-      complementares === undefined ? [] : abaixoDoTitulo(todos, complementares, doResponsavel),
-    responsavel: responsavel(todos, doResponsavel),
+      complementares === undefined ? [] : porLinha(abaixoDoTitulo(todos, complementares, doResponsavel)),
+    responsavel: responsavel(modelo, todos, doResponsavel),
   };
 }
 
@@ -344,11 +232,13 @@ export class EstencilInformeRendimentosBndesIn2060
     const pdf = await documento.comoPdf();
     if (!pdf) return undefined;
     const primeira = await pdf.textos(1);
-    const confianca = fracaoDeRotulos(primeira, ROTULOS);
+    const [modelo, confianca] = MODELOS
+      .map(modelo => [modelo, fracaoDeRotulos(primeira, rotulos(modelo))] as const)
+      .reduce((melhor, outro) => outro[1] > melhor[1] ? outro : melhor);
     if (confianca < CONFIANCA_MINIMA) return undefined;
     const todos = [...primeira];
     for (let pagina = 2; pagina <= pdf.paginas; pagina++) todos.push(...await pdf.textos(pagina));
-    const fisico = extrai(primeira, todos);
+    const fisico = extrai(modelo, primeira, todos);
     const importado = await documento.jaImportado();
     return {
       estencilId: "informe-rendimentos-bndes-in2060", confianca, resumo: resumo(fisico), fisico,

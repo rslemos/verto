@@ -62,6 +62,7 @@ describe("EstencilInformeRendimentosBndesIn2060", () => {
 
   it.skipIf(informes.length === 0).each(informes)("extrai os processos do quadro 6 da amostra %s", async amostra => {
     const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    // o bloco vazio do modelo SAP, com "(especificar)" no lugar do número, não é processo
     extraido?.resumo.processos.forEach((processo, i) => {
       expect(processo.numero).toMatch(new RegExp(`^6\\.${i + 1} Número do processo: \\d+$`));
       expect(processo.meses).toMatch(/^\d+(,\d+)?$/);
@@ -80,6 +81,13 @@ describe("EstencilInformeRendimentosBndesIn2060", () => {
     expect(extraido?.resumo.responsavel.nome).toBeTruthy();
     // a ofuscação troca os dígitos, mas não o formato
     expect(extraido?.resumo.responsavel.data).toMatch(/^\d\d\.\d\d\.\d{4}$/);
+  });
+
+  it.skipIf(informes.length === 0).each(informes)("junta os pedaços de cada linha do quadro 7 da amostra %s", async amostra => {
+    const extraido = await tentaExtrair(await readFile(`${AMOSTRAS}/${amostra}`));
+    const linhas = extraido?.fisico.informacoesComplementares ?? [];
+    const alturas = linhas.map(linha => linha.y);
+    expect(alturas).toEqual([...new Set(alturas)]);
   });
 
   it.skipIf(outros.length === 0).each(outros)("não reconhece a amostra %s", async amostra => {

@@ -62,6 +62,19 @@ export function recorta(texto: Texto, inicio: number, fim: number): Texto {
   };
 }
 
+/** Os textos agrupados em linhas, de cima para baixo: cada linha junta num texto só. */
+export function porLinha(textos: readonly Texto[]): Texto[] {
+  const linhas: Texto[][] = [];
+  for (const t of [...textos].sort((a, b) => a.pagina - b.pagina || a.y - b.y)) {
+    const linha = linhas.at(-1);
+    const primeiro = linha?.[0];
+    // o mesmo texto da linha pode ter alturas um pouco diferentes: vale o meio da altura do primeiro
+    if (linha && primeiro && primeiro.pagina === t.pagina && t.y < primeiro.y + primeiro.altura / 2) linha.push(t);
+    else linhas.push([t]);
+  }
+  return linhas.flatMap(linha => junta(linha) ?? []);
+}
+
 function junta(textos: readonly Texto[]): Texto | undefined {
   const [primeiro, ...resto] = [...textos].sort((a, b) => a.y - b.y || a.x - b.x);
   if (!primeiro) return undefined;
