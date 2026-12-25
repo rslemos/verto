@@ -1,0 +1,89 @@
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import { Summation } from "../subset-sum/summation";
+import { Vector } from "../subset-sum/vector";
+import { treina } from "./treino";
+import { treinaCampo } from "./treino";
+import type { Exemplo } from "./treino";
+
+// as verbas pelo código, com o total de cada ano
+function verbas(totais: { readonly [codigo: string]: readonly bigint[] }): Map<string, Vector> {
+  return new Map(Object.entries(totais).map(([codigo, valores]) => [codigo, Vector.of(valores)]));
+}
+
+describe("treinaCampo", () => {
+  it("dá o campo pela soma das verbas", () => {
+    const totais = verbas({
+      Q001: [1000n, 1100n],
+      Q900: [-100n, -110n],
+    });
+
+    expect(treinaCampo(totais, Vector.of([1000n, 1100n]))).toEqual(new Summation(false, ["Q001"]));
+  });
+
+  it("dá o campo feito de descontos pela soma negativa", () => {
+    const totais = verbas({
+      Q001: [1000n, 1100n],
+      Q900: [-100n, -110n],
+      Q901: [-20n, -30n],
+    });
+
+    const soma = treinaCampo(totais, Vector.of([120n, 140n]));
+
+    expect(soma?.negative).toBe(true);
+    expect(new Set(soma?.terms)).toEqual(new Set(["Q900", "Q901"]));
+  });
+
+  it("não dá soma quando nem o campo nem o oposto dele batem", () => {
+    expect(treinaCampo(verbas({ Q001: [1000n, 1100n] }), Vector.of([500n, 1100n]))).toBeUndefined();
+  });
+});
+
+// inventado: o salário Q001 e o desconto do imposto Q900; o 13º Q130 só no segundo exemplo
+const EXEMPLOS: Exemplo[] = [
+  {
+    verbas: new Map([["Q001", 120000n], ["Q900", -27000n]]),
+    campos: new Map([
+      ["tributaveis.totalDosRendimentos", 120000n], ["tributaveis.impostoRetido", 27000n], ["exclusivos.decimoTerceiro", 0n],
+    ]),
+  },
+  {
+    verbas: new Map([["Q001", 110000n], ["Q130", 10000n], ["Q900", -25000n]]),
+    campos: new Map([
+      ["tributaveis.totalDosRendimentos", 110000n], ["tributaveis.impostoRetido", 25000n],
+      ["exclusivos.decimoTerceiro", 10000n],
+    ]),
+  },
+];
+
+describe("treina", () => {
+  it("treina a soma de cada campo nos exemplos", () => {
+    const somas = treina(EXEMPLOS);
+
+    expect(somas.get("tributaveis.totalDosRendimentos")).toEqual(new Summation(false, ["Q001"]));
+    expect(somas.get("tributaveis.impostoRetido")).toEqual(new Summation(true, ["Q900"]));
+    expect(somas.get("exclusivos.decimoTerceiro")).toEqual(new Summation(false, ["Q130"]));
+  });
+
+  it("não dá soma ao campo que nenhum conjunto de verbas explica", () => {
+    const errado = new Map([["tributaveis.totalDosRendimentos", 999n]]);
+    const exemplos = EXEMPLOS.map((e, i) => i === 1 ? { ...e, campos: errado } : e);
+
+    expect(treina(exemplos).get("tributaveis.totalDosRendimentos")).toBeUndefined();
+  });
+
+  it("não dá soma ao campo que algum exemplo não leu", () => {
+    expect(treina(EXEMPLOS).get("isentos.molestiaGrave")).toBeUndefined();
+  });
+
+  it("não dá soma ao campo zerado em todo exemplo", () => {
+    const exemplos = EXEMPLOS.map(e => ({ ...e, campos: new Map([...e.campos, ["isentos.jurosDeMora", 0n]]) }));
+
+    expect(treina(exemplos).get("isentos.jurosDeMora")).toBeUndefined();
+  });
+
+  it("não treina nada sem exemplo", () => {
+    expect([...treina([]).values()].every(soma => soma === undefined)).toBe(true);
+  });
+});
