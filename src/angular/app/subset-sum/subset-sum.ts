@@ -3,11 +3,13 @@ import { add, between, isZero, max, maxNorm, min, subtract, zero } from "./vecto
 
 /**
  * `maxTerms` é o máximo de itens de uma solução.
+ * `forbidden` são os grupos de itens que nenhuma solução pode conter inteiros.
  * `onProgress` recebe a fração já percorrida da árvore de busca, de 0 a 1. A fração só cresce, mas aos saltos, porque a
  * poda corta ramos inteiros.
  */
-export interface SubsetSumOptions {
+export interface SubsetSumOptions<T> {
   readonly maxTerms?: number;
+  readonly forbidden?: readonly (readonly T[])[];
   readonly onProgress?: (fraction: number) => void;
 }
 
@@ -21,7 +23,7 @@ const PROGRESS_DEPTH = 10;
  */
 export function* subsetSums<T>(
   items: ReadonlyMap<T, readonly bigint[]>, target: readonly bigint[],
-  { maxTerms = Infinity, onProgress }: SubsetSumOptions = {},
+  { maxTerms = Infinity, forbidden = [], onProgress }: SubsetSumOptions<T> = {},
 ): Generator<T[], void, undefined> {
   const zeros = zero(target.length);
   // os itens de maior norma primeiro: a poda acontece mais cedo
@@ -59,7 +61,11 @@ export function* subsetSums<T>(
       if (isZero(rest)) yield [...chosen];
       return;
     }
-    yield* search(i + 1, subtract(rest, next.v), [...chosen, next.item]);
+    const chosenWithNext = [...chosen, next.item];
+    // o item que completaria um grupo proibido fica de fora
+    if (!forbidden.some(group => group.every(item => chosenWithNext.includes(item)))) {
+      yield* search(i + 1, subtract(rest, next.v), chosenWithNext);
+    }
     yield* search(i + 1, rest, chosen);
   }
 
