@@ -395,7 +395,7 @@ export class Matriz {
   readonly anos = input.required<readonly AnoDaMatriz[]>();
   /** O último evento do treino de cada campo, na ordem do informe. */
   readonly aprendizados = input.required<ReadonlyMap<CampoDoInforme, EventoDoTreino>>();
-  /** Os grupos neutros dos anos, na ordem dos códigos. */
+  /** Os grupos neutros dos anos, na ordem de exibição. */
   readonly neutros = input.required<readonly GrupoNeutro[]>();
 
   /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. */

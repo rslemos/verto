@@ -73,8 +73,7 @@ export class ResultadoDaPrevisao {
   private readonly treinador = inject(Treinador);
   private readonly papeis = inject(PapeisEscolhidos).papeis;
   protected readonly anos = signal<readonly AnoDaMatriz[] | undefined>(undefined);
-  protected readonly neutros = computed(() =>
-    paresNeutros((this.anos() ?? []).flatMap(ano => ano.papel === "ignorado" ? [] : [ano.somas.verbas])));
+  protected readonly neutros = computed(() => paresNeutros(this.verbasDos("exemplo"), this.verbasDos("previsao")));
   private readonly exemplos = computed(() =>
     this.anos()?.flatMap(ano => ano.papel === "exemplo" ? [ano.somas] : []));
   protected readonly aprendizados = rxResource({
@@ -98,6 +97,10 @@ export class ResultadoDaPrevisao {
     return combineLatest(TODOS_OS_CAMPOS.map(campo => this.treinador.treina(exemplos, campo).pipe(
       map(evento => [campo, evento] as const),
     ))).pipe(map(pares => new Map(pares)));
+  }
+
+  private verbasDos(papel: "exemplo" | "previsao"): ReadonlyMap<string, bigint>[] {
+    return (this.anos() ?? []).flatMap(ano => ano.papel === papel ? [ano.somas.verbas] : []);
   }
 }
 
