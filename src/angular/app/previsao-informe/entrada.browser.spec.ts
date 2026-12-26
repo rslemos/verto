@@ -21,17 +21,23 @@ const ANOS: AnoDoAcervo[] = [
 // como o caso de uso usa a entrada: com os papéis de partida, e contando os pedidos de aprendizado
 @Component({
   imports: [Entrada],
-  template: `<app-entrada-previsao [anos]="anos()" [(papeis)]="papeis" (aprende)="pedidos = pedidos + 1"/>`,
+  template: `
+    <div style="overflow: auto" [style.height]="altura()">
+      <app-entrada-previsao [anos]="anos()" [(papeis)]="papeis" (aprende)="pedidos = pedidos + 1"/>
+    </div>
+  `,
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDoAcervo[]>(ANOS);
   readonly papeis = signal<ReadonlyMap<number, Papel>>(new Map(ANOS.map(a => [a.ano, papelInicial(a)])));
+  readonly altura = signal("auto");
   pedidos = 0;
 }
 
-function monta(anos = ANOS) {
+function monta(anos = ANOS, altura = "auto") {
   const fixture = TestBed.createComponent(Hospedeiro);
   fixture.componentInstance.anos.set(anos);
+  fixture.componentInstance.altura.set(altura);
   fixture.componentInstance.papeis.set(new Map(anos.map(a => [a.ano, papelInicial(a)])));
   fixture.detectChanges();
   return { tela: page.elementLocator(fixture.nativeElement), hospedeiro: fixture.componentInstance };
@@ -95,6 +101,13 @@ describe("Entrada", () => {
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
 
     expect(hospedeiro.pedidos).toBe(1);
+  });
+
+  it("deixa o botão à vista quando os anos não cabem na janela", async () => {
+    const { tela } = monta(ANOS, "300px");
+
+    await expect.element(linha(tela, 2022)).not.toBeInViewport();
+    await expect.element(tela.getByRole("button", { name: "Aprender e prever" })).toBeInViewport({ ratio: 1 });
   });
 
   it("não deixa aprender sem nenhum exemplo", async () => {

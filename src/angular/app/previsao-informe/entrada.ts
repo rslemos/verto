@@ -3,6 +3,7 @@ import { computed } from "@angular/core";
 import { input } from "@angular/core";
 import { model } from "@angular/core";
 import { output } from "@angular/core";
+import { MatFabButton } from "@angular/material/button";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 
 /** O papel de um ano, escolhido pelo usuário: exemplo para o treino, ano a prever, ou ignorado. */
@@ -24,6 +25,7 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
 
 /** A tela de entrada da previsão: o usuário diz o papel de cada ano. */
 @Component({
+  imports: [MatFabButton],
   selector: "app-entrada-previsao",
   template: `
     <h1>Previsão do informe de rendimentos</h1>
@@ -60,14 +62,18 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
       </ol>
     }
     <div class="acoes">
-      <button type="button" class="aprender" [disabled]="!podeAprender()" (click)="aprende.emit()">
+      <button matFab extended type="button" [disabled]="!podeAprender()" (click)="aprende.emit()">
+        <svg matButtonIcon viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
         Aprender e prever
       </button>
     </div>
   `,
   styles: [`
     :host {
-      display: block;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      min-height: 100%;
       max-width: 1100px;
       margin: 0 auto;
       padding: 32px;
@@ -193,24 +199,21 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
     }
 
     .acoes {
-      display: flex;
-      justify-content: flex-end;
-      margin-top: 20px;
+      position: sticky;
+      bottom: 32px;
+      align-self: flex-end;
+      margin-top: auto;
+      padding-top: 20px;
     }
 
-    .aprender {
-      padding: 12px 24px;
-      border: none;
-      border-radius: 8px;
-      background: var(--mat-sys-primary);
-      color: white;
-      font: var(--mat-sys-title-medium);
-      cursor: pointer;
+    button {
+      --mat-fab-container-color: var(--mat-sys-primary);
+      --mat-fab-foreground-color: var(--mat-sys-on-primary);
 
-      &:disabled {
-        background: var(--color-border);
-        color: var(--color-text-muted);
-        cursor: default;
+      svg {
+        width: 24px;
+        height: 24px;
+        fill: currentColor;
       }
     }
   `],
