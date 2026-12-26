@@ -1,6 +1,8 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
+import { signal } from "@angular/core";
+import { MatButton } from "@angular/material/button";
 import { MatTooltip } from "@angular/material/tooltip";
 import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
@@ -55,6 +57,15 @@ function celulaNeutra(ano: AnoDaMatriz, grupo: GrupoNeutro): CelulaNeutra {
   return valor === 0n ? { situacao: "zero" } : { situacao: "soma", valor };
 }
 
+/**
+ * O grupo neutro global: zera em algum exemplo, e não deixa diferença em nenhum. O ano em Previsão não conta: só os
+ * exemplos restringem o treino.
+ */
+function ehGlobal(anos: readonly AnoDaMatriz[], grupo: GrupoNeutro): boolean {
+  const situacoes = anos.filter(ano => ano.papel === "exemplo").map(ano => celulaNeutra(ano, grupo).situacao);
+  return situacoes.includes("zero") && !situacoes.includes("soma");
+}
+
 const O_QUE_E_GRUPO_NEUTRO = "Grupo neutro: duas verbas que somam zero no ano, como um provento e o seu estorno. "
   + "Não é campo do informe.";
 
@@ -65,7 +76,7 @@ function escreve({ terms }: Summation<string>): string {
 
 /** A matriz campo × ano: a soma aprendida de cada campo e o valor de cada campo em cada ano. */
 @Component({
-  imports: [Formula, MatTooltip, Reais],
+  imports: [Formula, MatButton, MatTooltip, Reais],
   selector: "app-matriz-previsao",
   template: `
     <table>
@@ -120,8 +131,15 @@ function escreve({ terms }: Summation<string>): string {
             </th>
             <td class="margem"></td>
           </tr>
-          @for (grupo of grupos(); track grupo.nome) {
-            <tr class="grupo" [class.ultimo]="$last">
+          @for (grupo of visiveis(); track grupo.nome) {
+            @if ($index === globais().length) {
+              <tr class="grupo">
+                <td class="margem"></td>
+                <th scope="colgroup" [attr.colspan]="anos().length + 2" class="titulo-parciais">Neutros só em alguns exemplos</th>
+                <td class="margem"></td>
+              </tr>
+            }
+            <tr class="grupo" [class.parcial]="!grupo.global" [class.ultimo]="$last && parciais().length === 0">
               <td class="margem"></td>
               <th scope="row" class="nome formula">{{ grupo.nome }}</th>
               <td></td>
@@ -137,6 +155,18 @@ function escreve({ terms }: Summation<string>): string {
                   }
                 </td>
               }
+              <td class="margem"></td>
+            </tr>
+          }
+          @if (parciais().length > 0) {
+            <tr class="grupo ultimo">
+              <td class="margem"></td>
+              <td [attr.colspan]="anos().length + 2" class="expansor">
+                <button matButton type="button" [class.aberto]="mostraTodos()" (click)="mostraTodos.set(!mostraTodos())">
+                  <svg matButtonIcon viewBox="0 0 24 24" aria-hidden="true"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg>
+                  {{ mostraTodos() ? "Esconder" : "Mostrar" }} os grupos neutros só em alguns exemplos ({{ parciais().length }})
+                </button>
+              </td>
               <td class="margem"></td>
             </tr>
           }
@@ -272,6 +302,15 @@ function escreve({ terms }: Summation<string>): string {
         font: var(--mat-sys-label-large);
       }
 
+      .titulo-parciais {
+        color: var(--color-text-secondary);
+        font: var(--mat-sys-label-medium);
+      }
+
+      .parcial .nome {
+        color: var(--color-text-secondary);
+      }
+
       .grupo {
         > :nth-child(2) {
           border-left: var(--moldura);
@@ -309,6 +348,22 @@ function escreve({ terms }: Summation<string>): string {
       font: italic 700 11px/16px Georgia, serif;
       cursor: help;
     }
+
+    .expansor {
+      padding: 4px;
+      white-space: nowrap;
+
+      svg {
+        width: 18px;
+        height: 18px;
+        fill: currentColor;
+        transition: transform var(--mat-sys-motion-duration-short4, 200ms);
+      }
+
+      .aberto svg {
+        transform: rotate(180deg);
+      }
+    }
   `],
 })
 export class Matriz {
@@ -323,8 +378,15 @@ export class Matriz {
   protected readonly oQueE = O_QUE_E_GRUPO_NEUTRO;
   protected readonly grupos = computed(() => this.neutros().map(grupo => ({
     nome: grupo.join(" + "),
+    global: ehGlobal(this.anos(), grupo),
     celulas: this.anos().map(ano => celulaNeutra(ano, grupo)),
   })));
+  protected readonly globais = computed(() => this.grupos().filter(grupo => grupo.global));
+  protected readonly parciais = computed(() => this.grupos().filter(grupo => !grupo.global));
+  /** O usuário pediu também os grupos que não são globais. */
+  protected readonly mostraTodos = signal(false);
+  protected readonly visiveis = computed(() =>
+    this.mostraTodos() ? [...this.globais(), ...this.parciais()] : this.globais());
   protected readonly linhas = computed(() => [...this.somas()].map(([campo, soma]) => ({
     campo,
     nome: CAMPOS[campo],
