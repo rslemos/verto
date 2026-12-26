@@ -16,8 +16,8 @@ export interface Exemplo {
 }
 
 /**
- * As somas de verbas de cada campo do informe, treinadas nos exemplos: todas as que dão o campo em todos os exemplos;
- * nenhuma no campo que nenhuma soma explica.
+ * As somas de verbas de cada campo do informe, treinadas nos exemplos: todas as que dão o campo em todos os exemplos,
+ * da melhor para a pior; nenhuma no campo que nenhuma soma explica.
  */
 export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, readonly Summation<string>[]> {
   const codigos = new Set(exemplos.flatMap(e => [...e.verbas.keys()]));
@@ -25,10 +25,11 @@ export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, readon
     codigo,
     Vector.of(exemplos.map(e => e.verbas.get(codigo) ?? 0n)),
   ]));
+  const presenca = new Map([...codigos].map(codigo => [codigo, exemplos.filter(e => e.verbas.has(codigo)).length]));
   const neutros = neutrosNosExemplos(exemplos);
   return new Map(TODOS_OS_CAMPOS.map(campo => [
     campo,
-    exemplos.length === 0 ? [] : somasDoCampo(verbas, neutros, exemplos, campo),
+    exemplos.length === 0 ? [] : somasDoCampo(verbas, neutros, exemplos, campo).sort(ranking(presenca)),
   ]));
 }
 
@@ -39,6 +40,18 @@ export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, readon
 function neutrosNosExemplos(exemplos: readonly Exemplo[]): GrupoNeutro[] {
   const soma = (par: GrupoNeutro, e: Exemplo) => par.reduce((total, codigo) => total + (e.verbas.get(codigo) ?? 0n), 0n);
   return paresNeutros(exemplos.map(e => e.verbas), []).filter(par => exemplos.every(e => soma(par, e) === 0n));
+}
+
+/**
+ * A melhor soma primeiro: a de menos verbas; no empate, a de verbas presentes em mais exemplos (mais estável); por fim,
+ * a ordem dos códigos, para o ranking não depender da ordem da busca.
+ */
+function ranking(presenca: ReadonlyMap<string, number>): (a: Summation<string>, b: Summation<string>) => number {
+  const estabilidade = (soma: Summation<string>) => soma.terms.reduce((total, codigo) => total + (presenca.get(codigo) ?? 0), 0);
+  const chave = (soma: Summation<string>) => (soma.negative ? "−" : "") + [...soma.terms].sort().join(" + ");
+  return (a, b) => a.terms.length - b.terms.length
+    || estabilidade(b) - estabilidade(a)
+    || chave(a).localeCompare(chave(b));
 }
 
 function somasDoCampo(

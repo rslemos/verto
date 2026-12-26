@@ -81,6 +81,24 @@ describe("treina", () => {
     expect(somas.get("exclusivos.decimoTerceiro")).toEqual([new Summation(false, ["Q130"])]);
   });
 
+  it("dá as somas da melhor para a pior: menos verbas, depois verbas em mais exemplos, depois os códigos", () => {
+    // A e B estão nos dois exemplos; C só no primeiro, D só no segundo; E e X empatam em tudo, menos no código
+    const exemplos: Exemplo[] = [
+      {
+        verbas: new Map([["X", 100n], ["E", 100n], ["C", 100n], ["B", 50n], ["A", 50n]]),
+        campos: new Map([["tributaveis.totalDosRendimentos", 100n]]),
+      },
+      {
+        verbas: new Map([["X", 200n], ["E", 200n], ["D", 200n], ["B", 100n], ["A", 100n]]),
+        campos: new Map([["tributaveis.totalDosRendimentos", 200n]]),
+      },
+    ];
+
+    const somas = treina(exemplos).get("tributaveis.totalDosRendimentos") ?? [];
+
+    expect(somas.map(soma => [...soma.terms].sort().join(" + "))).toEqual(["E", "X", "A + B", "C + D"]);
+  });
+
   it("não aceita soma com um par neutro inteiro em todos os exemplos", () => {
     const exemplos: Exemplo[] = [1000n, 2000n].map(salario => ({
       verbas: new Map([["Q001", salario], ["MO03", 500n], ["MZ03", -500n]]),
