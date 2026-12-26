@@ -50,7 +50,11 @@ function somasDoCampo(
   if (!alvo.every((valor): valor is bigint => valor !== undefined)) return [];
   // campo zerado em todo exemplo: qualquer conjunto de verbas que se anula daria zero, e nenhum explica nada
   if (alvo.every(valor => valor === 0n)) return [];
-  return treinaCampo(verbas, Vector.of(alvo));
+  const inicio = performance.now();
+  console.log(`${campo}: buscando em ${verbas.size} verbas e ${exemplos.length} anos`);
+  const somas = treinaCampo(verbas, Vector.of(alvo));
+  console.log(`${campo}: ${somas.length} somas em ${((performance.now() - inicio) / 1000).toFixed(1)} s`);
+  return somas;
 }
 
 /**
