@@ -318,7 +318,7 @@ export class Matriz {
   readonly anos = input.required<readonly AnoDaMatriz[]>();
   /** As somas aprendidas de cada campo, da melhor para a pior, na ordem do informe; nenhuma no campo sem soma. */
   readonly somas = input.required<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>();
-  /** Os grupos neutros dos anos, na ordem dos códigos. */
+  /** Os grupos neutros dos anos, na ordem em que aparecem. */
   readonly neutros = input.required<readonly GrupoNeutro[]>();
 
   /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. Vale até o próximo aprendizado. */
