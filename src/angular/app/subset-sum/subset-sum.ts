@@ -1,11 +1,11 @@
 import { Vector } from "./vector";
 
 /**
- * Subset sum multidimensional: o primeiro subconjunto dos itens cuja soma dos vetores dá o alvo em todas as
- * coordenadas ao mesmo tempo; `undefined` se nenhum dá.
- * Busca em profundidade com poda por limites (branch and bound), que para na primeira solução.
+ * Subset sum multidimensional: os subconjuntos dos itens cuja soma dos vetores dá o alvo em todas as coordenadas ao
+ * mesmo tempo, um de cada vez.
+ * Busca em profundidade com poda por limites (branch and bound).
  */
-export function subsetSum<T>(items: ReadonlyMap<T, Vector>, target: Vector): T[] | undefined {
+export function* subsetSums<T>(items: ReadonlyMap<T, Vector>, target: Vector): Generator<T[], void, undefined> {
   const zero = Vector.zero(target.dimension);
   // do item de maior norma para o de menor: as podas valem mais cedo
   const order = [...items]
@@ -25,16 +25,19 @@ export function subsetSum<T>(items: ReadonlyMap<T, Vector>, target: Vector): T[]
     lower.unshift(l);
   }
 
-  function search(i: number, rest: Vector, chosen: readonly T[]): T[] | undefined {
-    if (rest.isZero()) return [...chosen];
+  function* search(i: number, rest: Vector, chosen: readonly T[]): Generator<T[], void, undefined> {
+    if (!rest.between(bound(lower, i), bound(upper, i))) return;
     const next = order[i];
-    if (next === undefined) return undefined;
-    if (!rest.between(bound(lower, i), bound(upper, i))) return undefined;
-    return search(i + 1, rest.subtract(next.v), [...chosen, next.item])
-      ?? search(i + 1, rest, chosen);
+    // a solução só conta no fim da lista: antes, ainda faltaria decidir os itens que restam
+    if (next === undefined) {
+      yield [...chosen];
+      return;
+    }
+    yield* search(i + 1, rest.subtract(next.v), [...chosen, next.item]);
+    yield* search(i + 1, rest, chosen);
   }
 
-  return search(0, target, []);
+  yield* search(0, target, []);
 }
 
 function bound(bounds: readonly Vector[], i: number): Vector {

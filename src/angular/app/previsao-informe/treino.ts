@@ -1,6 +1,6 @@
 import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
-import { subsetSum } from "../subset-sum/subset-sum";
+import { subsetSums } from "../subset-sum/subset-sum";
 import { Summation } from "../subset-sum/summation";
 import { Vector } from "../subset-sum/vector";
 
@@ -46,9 +46,9 @@ function somaDoCampo(
  * Verbas: o total pago em cada ano, pelo código.
  */
 export function treinaCampo(verbas: ReadonlyMap<string, Vector>, campo: Vector): Summation<string> | undefined {
-  const positiva = subsetSum(verbas, campo);
-  if (positiva !== undefined) return new Summation(false, positiva);
-  const negativa = subsetSum(verbas, campo.negate());
-  if (negativa !== undefined) return new Summation(true, negativa);
+  const positiva = subsetSums(verbas, campo).next();
+  if (!positiva.done) return new Summation(false, positiva.value);
+  const negativa = subsetSums(verbas, campo.negate()).next();
+  if (!negativa.done) return new Summation(true, negativa.value);
   return undefined;
 }
