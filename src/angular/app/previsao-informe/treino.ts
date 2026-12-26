@@ -14,10 +14,10 @@ export interface Exemplo {
 }
 
 /**
- * A soma de verbas de cada campo do informe, treinada nos exemplos; `undefined` no campo que nenhuma soma explica.
- * Nível 1 do aprendizado: a soma é a primeira solução do subset sum.
+ * As somas de verbas de cada campo do informe, treinadas nos exemplos: todas as que dão o campo em todos os exemplos;
+ * nenhuma no campo que nenhuma soma explica.
  */
-export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, Summation<string> | undefined> {
+export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, readonly Summation<string>[]> {
   const codigos = new Set(exemplos.flatMap(e => [...e.verbas.keys()]));
   const verbas = new Map([...codigos].map(codigo => [
     codigo,
@@ -25,30 +25,29 @@ export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, Summat
   ]));
   return new Map(TODOS_OS_CAMPOS.map(campo => [
     campo,
-    exemplos.length === 0 ? undefined : somaDoCampo(verbas, exemplos, campo),
+    exemplos.length === 0 ? [] : somasDoCampo(verbas, exemplos, campo),
   ]));
 }
 
-function somaDoCampo(
+function somasDoCampo(
   verbas: ReadonlyMap<string, Vector>, exemplos: readonly Exemplo[], campo: CampoDoInforme,
-): Summation<string> | undefined {
+): readonly Summation<string>[] {
   const alvo = exemplos.map(e => e.campos.get(campo));
   // campo não lido em algum exemplo: não há com o que comparar a soma
-  if (!alvo.every((valor): valor is bigint => valor !== undefined)) return undefined;
+  if (!alvo.every((valor): valor is bigint => valor !== undefined)) return [];
   // campo zerado em todo exemplo: qualquer conjunto de verbas que se anula daria zero, e nenhum explica nada
-  if (alvo.every(valor => valor === 0n)) return undefined;
+  if (alvo.every(valor => valor === 0n)) return [];
   return treinaCampo(verbas, Vector.of(alvo));
 }
 
 /**
- * A soma de verbas que dá o campo em todos os anos: primeiro com o campo, depois com o oposto dele. O desconto entra
+ * As somas de verbas que dão o campo em todos os anos: primeiro as do campo, depois as do oposto dele. O desconto entra
  * negativo nos pagamentos, e o campo do informe é positivo: um campo feito de descontos é a soma negativa.
  * Verbas: o total pago em cada ano, pelo código.
  */
-export function treinaCampo(verbas: ReadonlyMap<string, Vector>, campo: Vector): Summation<string> | undefined {
-  const positiva = subsetSums(verbas, campo).next();
-  if (!positiva.done) return new Summation(false, positiva.value);
-  const negativa = subsetSums(verbas, campo.negate()).next();
-  if (!negativa.done) return new Summation(true, negativa.value);
-  return undefined;
+export function treinaCampo(verbas: ReadonlyMap<string, Vector>, campo: Vector): Summation<string>[] {
+  return [
+    ...[...subsetSums(verbas, campo)].map(terms => new Summation(false, terms)),
+    ...[...subsetSums(verbas, campo.negate())].map(terms => new Summation(true, terms)),
+  ];
 }

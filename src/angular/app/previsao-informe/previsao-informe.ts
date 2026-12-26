@@ -98,7 +98,9 @@ export class PrevisaoInforme {
     const somas = new Map((await this.acervo.somas(todos.filter(ano => papel(ano) !== "ignorado"))).map(s => [s.ano, s]));
     const anos = todos.map(ano => anoDaMatriz(ano, papel(ano), somas.get(ano)));
     const exemplos = anos.flatMap(ano => ano.papel === "exemplo" ? [exemplo(ano.somas)] : []);
-    this.resultado.set({ anos, somas: treina(exemplos) });
+    // a matriz mostra a primeira soma de cada campo
+    const somasAprendidas = new Map([...treina(exemplos)].map(([campo, somas]) => [campo, somas[0]]));
+    this.resultado.set({ anos, somas: somasAprendidas });
   }
 
   /** De volta à entrada, com os papéis escolhidos. */
