@@ -1,8 +1,12 @@
 import { Vector } from "./vector";
 
-/** Os limites da busca: `maxTerms`, o máximo de itens de uma solução. */
-export interface SubsetSumOptions {
+/**
+ * Os limites da busca: `maxTerms`, o máximo de itens de uma solução; `forbidden`, os grupos de itens que nenhuma
+ * solução pode conter inteiros.
+ */
+export interface SubsetSumOptions<T> {
   readonly maxTerms?: number;
+  readonly forbidden?: readonly (readonly T[])[];
 }
 
 /**
@@ -11,7 +15,7 @@ export interface SubsetSumOptions {
  * Busca em profundidade com poda por limites (branch and bound).
  */
 export function* subsetSums<T>(
-  items: ReadonlyMap<T, Vector>, target: Vector, { maxTerms = Infinity }: SubsetSumOptions = {},
+  items: ReadonlyMap<T, Vector>, target: Vector, { maxTerms = Infinity, forbidden = [] }: SubsetSumOptions<T> = {},
 ): Generator<T[], void, undefined> {
   const zero = Vector.zero(target.dimension);
   // do item de maior norma para o de menor: as podas valem mais cedo
@@ -45,7 +49,11 @@ export function* subsetSums<T>(
       if (rest.isZero()) yield [...chosen];
       return;
     }
-    yield* search(i + 1, rest.subtract(next.v), [...chosen, next.item]);
+    const chosenWithNext = [...chosen, next.item];
+    // o item que completaria um grupo proibido não entra: só segue o ramo sem ele
+    if (!forbidden.some(group => group.every(item => chosenWithNext.includes(item)))) {
+      yield* search(i + 1, rest.subtract(next.v), chosenWithNext);
+    }
     yield* search(i + 1, rest, chosen);
   }
 
