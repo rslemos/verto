@@ -34,6 +34,14 @@ describe("subsetSums", () => {
     expect(solucoes).toEqual(["c"]);
   });
 
+  it("aceita parte de um grupo proibido", () => {
+    const itens = new Map(Object.entries({ a: [1n], b: [1n], c: [1n] }));
+
+    const solucoes = [...subsetSums(itens, [2n], { forbidden: [["c", "a", "b"], ["b", "c"]] })];
+
+    expect(solucoes.map(s => [...s].sort().join(" + ")).sort()).toEqual(["a + b", "a + c"]);
+  });
+
   it("acha os itens cuja soma dá o alvo em todas as coordenadas", () => {
     const items = { a: [1000n, 1100n], b: [300n, 0n], c: [50n, 70n] };
 

@@ -34,6 +34,16 @@ export function* subsetSums<T>(
   const upper = [...positives, zeros].map((_, i) => positives.slice(i).reduce(add, zeros));
   const lower = [...negatives, zeros].map((_, i) => negatives.slice(i).reduce(add, zeros));
 
+  const position = new Map(order.map(({ item }, i) => [item, i]));
+  // de cada item, o resto dos grupos proibidos em que ele é o último: com o resto já escolhido, o item completa o grupo.
+  // Um grupo com item fora da lista (o item zero) nunca se completa
+  const completes: (readonly T[])[][] = order.map(() => []);
+  for (const group of forbidden) {
+    const positions = group.map(item => position.get(item) ?? Infinity);
+    const last = Math.max(...positions);
+    completes[last]?.push(group.filter((_, k) => positions[k] !== last));
+  }
+
   function* search(i: number, rest: readonly bigint[], chosen: readonly T[]): Generator<T[], void, undefined> {
     const floor = nonUndefined(lower[i], () => `Sem piso para o item ${i}`);
     const ceiling = nonUndefined(upper[i], () => `Sem teto para o item ${i}`);
@@ -49,10 +59,9 @@ export function* subsetSums<T>(
       if (isZero(rest)) yield [...chosen];
       return;
     }
-    const chosenWithNext = [...chosen, next.item];
     // o item que completaria um grupo proibido não entra: só segue o ramo sem ele
-    if (!forbidden.some(group => group.every(item => chosenWithNext.includes(item)))) {
-      yield* search(i + 1, subtract(rest, next.v), chosenWithNext);
+    if (!completes[i]?.some(others => others.every(item => chosen.includes(item)))) {
+      yield* search(i + 1, subtract(rest, next.v), [...chosen, next.item]);
     }
     yield* search(i + 1, rest, chosen);
   }
