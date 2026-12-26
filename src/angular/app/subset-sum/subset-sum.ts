@@ -1,6 +1,11 @@
 import { nonUndefined } from "../util/non-undefined";
 import { add, between, isZero, max, maxNorm, min, subtract, zero } from "./vector";
 
+/** Os limites da busca: `maxTerms`, o máximo de itens de uma solução. */
+export interface SubsetSumOptions {
+  readonly maxTerms?: number;
+}
+
 /**
  * Subset sum multidimensional: os subconjuntos dos itens cuja soma dos vetores dá o alvo em todas as coordenadas ao
  * mesmo tempo, um de cada vez.
@@ -8,6 +13,7 @@ import { add, between, isZero, max, maxNorm, min, subtract, zero } from "./vecto
  */
 export function* subsetSums<T>(
   items: ReadonlyMap<T, readonly bigint[]>, target: readonly bigint[],
+  { maxTerms = Infinity }: SubsetSumOptions = {},
 ): Generator<T[], void, undefined> {
   const zeros = zero(target.length);
   // do item de maior norma para o de menor: as podas valem mais cedo
@@ -17,6 +23,8 @@ export function* subsetSums<T>(
     .sort((a, b) => compare(maxNorm(b.v), maxNorm(a.v)));
 
   // do índice i em diante, o máximo e o mínimo que os itens que restam ainda conseguem somar, coordenada a coordenada
+  // com maxTerms, os limites poderiam ser mais estreitos: em cada coordenada, bastaria somar os maxTerms maiores valores,
+  // e não todos. Não compensa: o código fica bem mais obscuro, e a busca de pares neutros não fica mais rápida
   const positives = order.map(({ v }) => max(v, zeros));
   const negatives = order.map(({ v }) => min(v, zeros));
   const upper = [...positives, zeros].map((_, i) => positives.slice(i).reduce(add, zeros));
@@ -30,6 +38,11 @@ export function* subsetSums<T>(
     // no fim da lista, os limites valem zero: passar na poda é dar o alvo
     if (next === undefined) {
       yield [...chosen];
+      return;
+    }
+    // no máximo de itens, os que restam ficam de fora
+    if (chosen.length === maxTerms) {
+      if (isZero(rest)) yield [...chosen];
       return;
     }
     yield* search(i + 1, subtract(rest, next.v), [...chosen, next.item]);

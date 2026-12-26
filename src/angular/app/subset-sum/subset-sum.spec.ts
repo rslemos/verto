@@ -18,6 +18,14 @@ describe("subsetSums", () => {
     expect(solucoes.sort()).toEqual(["a + b", "c"]);
   });
 
+  it("não passa do máximo de itens", () => {
+    const itens = new Map(Object.entries({ a: [1n], b: [-1n], c: [2n], d: [-2n], e: [1n] }));
+
+    const solucoes = [...subsetSums(itens, [0n], { maxTerms: 2 })].map(s => [...s].sort().join(" + "));
+
+    expect(solucoes.sort()).toEqual(["", "a + b", "b + e", "c + d"]);
+  });
+
   it("acha os itens cuja soma dá o alvo em todas as coordenadas", () => {
     const items = { a: [1000n, 1100n], b: [300n, 0n], c: [50n, 70n] };
 
