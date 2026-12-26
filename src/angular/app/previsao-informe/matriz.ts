@@ -5,6 +5,7 @@ import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
+import { Formula } from "./formula";
 import { Reais } from "../util/reais";
 
 type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "ignorado";
@@ -46,7 +47,7 @@ function escreve({ terms }: Summation<string>): string {
 
 /** A matriz campo × ano: a soma aprendida de cada campo e o valor de cada campo em cada ano. */
 @Component({
-  imports: [Reais],
+  imports: [Formula, Reais],
   selector: "app-matriz-previsao",
   template: `
     <table>
@@ -63,7 +64,13 @@ function escreve({ terms }: Summation<string>): string {
         @for (linha of linhas(); track linha.campo) {
           <tr>
             <th scope="row" class="nome">{{ linha.nome }}</th>
-            <td class="formula" [class.ausente]="!linha.formula">{{ linha.formula ?? "sem fórmula" }}</td>
+            <td class="formula" [class.ausente]="!linha.formula">
+              @if (linha.formula; as formula) {
+                <app-formula [texto]="formula.texto" [termos]="formula.termos"/>
+              } @else {
+                sem fórmula
+              }
+            </td>
             @for (c of linha.celulas; track $index) {
               <td class="valor" [class]="c.situacao"
                 [attr.title]="c.informe === undefined ? null : 'informe: ' + (c.informe | reais)">
@@ -172,7 +179,7 @@ export class Matriz {
   protected readonly linhas = computed(() => [...this.somas()].map(([campo, soma]) => ({
     campo,
     nome: CAMPOS[campo],
-    formula: soma && escreve(soma),
+    formula: soma && { texto: escreve(soma), termos: soma.terms.length },
     celulas: this.anos().map(ano => celula(ano, campo, soma)),
   })));
 }

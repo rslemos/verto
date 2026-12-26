@@ -40,6 +40,8 @@ const SOMAS = new Map<CampoDoInforme, Summation<string> | undefined>([
   ["isentos.molestiaGrave", undefined],
 ]);
 
+const GRANDE = new Summation(false, Array.from({ length: 40 }, (_, i) => `Q${100 + i}`));
+
 @Component({
   imports: [Matriz],
   template: `<app-matriz-previsao [anos]="anos()" [somas]="somas()"/>`,
@@ -49,8 +51,9 @@ class Hospedeiro {
   readonly somas = signal<ReadonlyMap<CampoDoInforme, Summation<string> | undefined>>(SOMAS);
 }
 
-function monta(largura?: string) {
+function monta(largura?: string, somas = SOMAS) {
   const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentInstance.somas.set(somas);
   // a largura do hospedeiro, para os anos não caberem
   if (largura !== undefined) Object.assign(fixture.nativeElement.style, { display: "block", width: largura });
   fixture.detectChanges();
@@ -82,6 +85,28 @@ describe("Matriz", () => {
     await expect.element(tela.getByRole("row", {
       name: "Rendimentos tributáveis (inclusive férias) Q001 + Q130 142.000,00 previsto 130.000,00 bate",
     })).toBeVisible();
+  });
+
+  it("corta em 3 linhas a fórmula que não cabe, e a abre inteira quando o usuário pede", async () => {
+    const tela = monta("400px", new Map([["tributaveis.totalDosRendimentos", GRANDE]]));
+    const texto = tela.getByText(/^Q100 \+ Q101 /);
+    const altura = () => texto.element().clientHeight;
+    const abre = tela.getByRole("button", { name: "ver os 40 termos" });
+    await expect.element(abre).toBeVisible();
+    const cortada = altura();
+
+    await abre.click();
+    expect(altura()).toBeGreaterThan(cortada);
+
+    await tela.getByRole("button", { name: "recolher" }).click();
+    expect(altura()).toBe(cortada);
+  });
+
+  it("não oferece abrir a fórmula que cabe", async () => {
+    const tela = monta();
+    await expect.element(tela.getByText("Q001 + Q130", { exact: true })).toBeVisible();
+
+    await expect.element(tela.getByRole("button", { name: /^ver os/ })).not.toBeInTheDocument();
   });
 
   it("escreve a soma negativa sem o sinal", async () => {
