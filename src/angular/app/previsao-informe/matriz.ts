@@ -316,7 +316,7 @@ export class Matriz {
   readonly anos = input.required<readonly AnoDaMatriz[]>();
   /** A soma aprendida de cada campo, na ordem do informe; `undefined` no campo sem soma. */
   readonly somas = input.required<ReadonlyMap<CampoDoInforme, Summation<string> | undefined>>();
-  /** Os grupos neutros dos anos, na ordem dos códigos. */
+  /** Os grupos neutros dos anos, na ordem em que aparecem. */
   readonly neutros = input.required<readonly GrupoNeutro[]>();
 
   protected readonly situacoes = SITUACOES;

@@ -101,7 +101,8 @@ export class PrevisaoInforme {
     const somas = new Map((await this.acervo.somas(todos.filter(ano => papel(ano) !== "ignorado"))).map(s => [s.ano, s]));
     const anos = todos.map(ano => anoDaMatriz(ano, papel(ano), somas.get(ano)));
     const exemplos = anos.flatMap(ano => ano.papel === "exemplo" ? [exemplo(ano.somas)] : []);
-    const neutros = paresNeutros(anos.flatMap(ano => ano.papel === "ignorado" ? [] : [ano.somas.verbas]));
+    const verbasDos = (qual: Papel) => anos.flatMap(ano => ano.papel !== "ignorado" && ano.papel === qual ? [ano.somas.verbas] : []);
+    const neutros = paresNeutros(verbasDos("exemplo"), verbasDos("previsao"));
     this.resultado.set({ anos, somas: treina(exemplos), neutros });
   }
 
