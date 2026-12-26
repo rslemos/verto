@@ -86,7 +86,7 @@ function escreve({ terms }: Summation<string>): string {
       background: var(--color-surface);
       border: 1px solid var(--color-border);
       border-radius: 12px;
-      overflow: hidden;
+      overflow: auto;
     }
 
     table {

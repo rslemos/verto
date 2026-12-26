@@ -5,6 +5,7 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
@@ -48,8 +49,10 @@ class Hospedeiro {
   readonly somas = signal<ReadonlyMap<CampoDoInforme, Summation<string> | undefined>>(SOMAS);
 }
 
-function monta() {
+function monta(largura?: string) {
   const fixture = TestBed.createComponent(Hospedeiro);
+  // a largura do hospedeiro, para os anos não caberem
+  if (largura !== undefined) Object.assign(fixture.nativeElement.style, { display: "block", width: largura });
   fixture.detectChanges();
   return page.elementLocator(fixture.nativeElement);
 }
@@ -61,6 +64,16 @@ describe("Matriz", () => {
     await expect.element(tela.getByRole("columnheader", { name: "2026" })).toBeVisible();
     await expect.element(tela.getByRole("columnheader", { name: "2025" })).toBeVisible();
     await expect.element(tela.getByRole("columnheader", { name: "2024" })).toBeVisible();
+  });
+
+  it("rola na horizontal quando os anos não cabem", async () => {
+    const tela = monta("400px");
+    const ultimo = tela.getByRole("columnheader", { name: "2024" });
+    await expect.element(ultimo).not.toBeInViewport();
+
+    await userEvent.wheel(tela.getByRole("table"), { delta: { x: 2000 } });
+
+    await expect.element(ultimo).toBeInViewport();
   });
 
   it("mostra cada campo com a soma aprendida e o valor dela em cada ano", async () => {
