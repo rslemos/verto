@@ -2,6 +2,9 @@ import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
 import { linkedSignal } from "@angular/core";
+import { signal } from "@angular/core";
+import { MatButtonToggle } from "@angular/material/button-toggle";
+import { MatButtonToggleGroup } from "@angular/material/button-toggle";
 import { MatTooltip } from "@angular/material/tooltip";
 import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
@@ -57,6 +60,15 @@ function celulaNeutra(ano: AnoDaMatriz, grupo: GrupoNeutro): CelulaNeutra {
   return valor === 0n ? { situacao: "zero" } : { situacao: "soma", valor };
 }
 
+/**
+ * O grupo neutro global: zera em algum exemplo, e não deixa diferença em nenhum. O ano em Previsão não conta: só os
+ * exemplos restringem o treino.
+ */
+function ehGlobal(anos: readonly AnoDaMatriz[], grupo: GrupoNeutro): boolean {
+  const situacoes = anos.filter(ano => ano.papel === "exemplo").map(ano => celulaNeutra(ano, grupo).situacao);
+  return situacoes.includes("zero") && !situacoes.includes("soma");
+}
+
 const O_QUE_E_GRUPO_NEUTRO = "Grupo neutro: duas verbas que somam zero no ano, como um provento e o seu estorno. "
   + "Não é campo do informe.";
 
@@ -67,7 +79,7 @@ function escreve({ terms }: Summation<string>): FormulaEscrita {
 
 /** A matriz campo × ano: a soma aprendida de cada campo e o valor de cada campo em cada ano. */
 @Component({
-  imports: [Formula, MatTooltip, Reais],
+  imports: [Formula, MatButtonToggle, MatButtonToggleGroup, MatTooltip, Reais],
   selector: "app-matriz-previsao",
   template: `
     <table>
@@ -118,13 +130,21 @@ function escreve({ terms }: Summation<string>): FormulaEscrita {
           <tr>
             <td class="margem"></td>
             <th scope="colgroup" [attr.colspan]="anos().length + 2" class="titulo-neutros">
-              Grupos neutros
-              <button type="button" class="info" aria-label="O que é um grupo neutro" [matTooltip]="oQueE">i</button>
+              <div>
+                Grupos neutros
+                <button type="button" class="info" aria-label="O que é um grupo neutro" [matTooltip]="oQueE">i</button>
+                @if (parciais().length > 0) {
+                  <mat-button-toggle-group [(value)]="quais" hideSingleSelectionIndicator aria-label="Quais grupos neutros mostrar">
+                    <mat-button-toggle value="globais">Em todos os exemplos ({{ globais().length }})</mat-button-toggle>
+                    <mat-button-toggle value="todos">Todos ({{ grupos().length }})</mat-button-toggle>
+                  </mat-button-toggle-group>
+                }
+              </div>
             </th>
             <td class="margem"></td>
           </tr>
-          @for (grupo of grupos(); track grupo.nome) {
-            <tr class="grupo" [class.ultimo]="$last">
+          @for (grupo of visiveis(); track grupo.nome) {
+            <tr class="grupo" [class.parcial]="!grupo.global" [class.ultimo]="$last">
               <td class="margem"></td>
               <th scope="row" class="nome">{{ grupo.nome }}</th>
               <td></td>
@@ -268,6 +288,22 @@ function escreve({ terms }: Summation<string>): FormulaEscrita {
         border-radius: 10px 10px 0 0;
         background: var(--color-surface-header);
         font: var(--mat-sys-label-large);
+
+        > div {
+          display: flex;
+          align-items: center;
+        }
+      }
+
+      mat-button-toggle-group {
+        --mat-button-toggle-height: 28px;
+        --mat-button-toggle-label-text-size: 13px;
+
+        margin-left: auto;
+      }
+
+      .parcial .nome {
+        color: var(--color-text-secondary);
       }
 
       .grupo {
@@ -331,8 +367,15 @@ export class Matriz {
   protected readonly oQueE = O_QUE_E_GRUPO_NEUTRO;
   protected readonly grupos = computed(() => this.neutros().map(grupo => ({
     nome: grupo.join(" + "),
+    global: ehGlobal(this.anos(), grupo),
     celulas: this.anos().map(ano => celulaNeutra(ano, grupo)),
   })));
+  protected readonly globais = computed(() => this.grupos().filter(grupo => grupo.global));
+  protected readonly parciais = computed(() => this.grupos().filter(grupo => !grupo.global));
+  /** Os grupos neutros que o usuário quer ver: só os globais ou todos. */
+  protected readonly quais = signal<"globais" | "todos">("globais");
+  protected readonly visiveis = computed(() =>
+    this.quais() === "todos" ? [...this.globais(), ...this.parciais()] : this.globais());
   protected readonly linhas = computed(() => [...this.somas()].map(([campo, somas]) => {
     const escolhida = this.escolhas().get(campo) ?? 0;
     const soma = somas[escolhida];
