@@ -1,15 +1,15 @@
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
-import { subsetSum } from "./subset-sum";
+import { subsetSums } from "./subset-sum";
 
 function solucao(items: { readonly [nome: string]: readonly bigint[] }, target: readonly bigint[]): Set<string> | undefined {
   const itens = new Map(Object.entries(items));
-  const s = subsetSum(itens, target);
-  return s && new Set(s);
+  const primeira = subsetSums(itens, target).next();
+  return primeira.done ? undefined : new Set(primeira.value);
 }
 
-describe("subsetSum", () => {
+describe("subsetSums", () => {
   it("acha os itens cuja soma dá o alvo em todas as coordenadas", () => {
     const items = { a: [1000n, 1100n], b: [300n, 0n], c: [50n, 70n] };
 
