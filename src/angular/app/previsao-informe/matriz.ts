@@ -2,13 +2,12 @@ import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
 import { linkedSignal } from "@angular/core";
-import { MatOption } from "@angular/material/select";
-import { MatSelect } from "@angular/material/select";
 import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
 import { Formula } from "./formula";
+import type { FormulaEscrita } from "./formula";
 import { Reais } from "../util/reais";
 
 type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "ignorado";
@@ -44,13 +43,13 @@ function celula(ano: AnoDaMatriz, campo: CampoDoInforme, soma: Summation<string>
 }
 
 // a soma negativa sai sem o sinal: o campo do informe é positivo, e o sinal confunde mais do que ajuda
-function escreve({ terms }: Summation<string>): string {
-  return terms.length === 0 ? "nenhuma verba" : terms.join(" + ");
+function escreve({ terms }: Summation<string>): FormulaEscrita {
+  return { texto: terms.length === 0 ? "nenhuma verba" : terms.join(" + "), termos: terms.length };
 }
 
 /** A matriz campo × ano: a soma aprendida de cada campo e o valor de cada campo em cada ano. */
 @Component({
-  imports: [Formula, MatOption, MatSelect, Reais],
+  imports: [Formula, Reais],
   selector: "app-matriz-previsao",
   template: `
     <table>
@@ -67,16 +66,10 @@ function escreve({ terms }: Summation<string>): string {
         @for (linha of linhas(); track linha.campo) {
           <tr>
             <th scope="row" class="nome">{{ linha.nome }}</th>
-            <td class="formula" [class.ausente]="!linha.formula">
-              @if (linha.somas.length > 1) {
-                <mat-select [value]="linha.escolhida" (valueChange)="escolhe(linha.campo, $event)"
-                  [aria-label]="'Soma de ' + linha.nome">
-                  @for (soma of linha.somas; track $index) {
-                    <mat-option [value]="$index">{{ $index + 1 }} de {{ linha.somas.length }}: {{ soma }}</mat-option>
-                  }
-                </mat-select>
-              } @else if (linha.formula; as formula) {
-                <app-formula [texto]="formula.texto" [termos]="formula.termos"/>
+            <td [class.ausente]="linha.formulas.length === 0">
+              @if (linha.formulas.length > 0) {
+                <app-formula [formulas]="linha.formulas" [campo]="linha.nome" [escolhida]="linha.escolhida"
+                  (escolhidaChange)="escolhe(linha.campo, $event)"/>
               } @else {
                 sem fórmula
               }
@@ -136,20 +129,8 @@ function escreve({ terms }: Summation<string>): string {
       font-weight: normal;
     }
 
-    .formula {
-      font-family: monospace;
-
-      // o combo escreve a soma como o texto da coluna
-      mat-select {
-        --mat-select-trigger-text-font: monospace;
-        --mat-select-trigger-text-size: inherit;
-        --mat-select-trigger-text-line-height: inherit;
-      }
-
-      &.ausente {
-        font-family: inherit;
-        color: var(--color-text-muted);
-      }
+    .ausente {
+      color: var(--color-text-muted);
     }
 
     .valor {
@@ -205,9 +186,8 @@ export class Matriz {
     return {
       campo,
       nome: CAMPOS[campo],
-      somas: somas.map(escreve),
+      formulas: somas.map(escreve),
       escolhida,
-      formula: soma && { texto: escreve(soma), termos: soma.terms.length },
       celulas: this.anos().map(ano => celula(ano, campo, soma)),
     };
   }));

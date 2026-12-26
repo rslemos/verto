@@ -137,6 +137,29 @@ describe("Matriz", () => {
     await expect.element(tela.getByRole("row", { name: /^13º salário 130\.000,00 previsto 120\.000,00 não bate/ })).toBeVisible();
   });
 
+  it("corta em 3 linhas a fórmula no combo e nas opções, e abre só a do combo", async () => {
+    const outra = new Summation(false, [...GRANDE.terms, "Q900"]);
+    const tela = monta("400px", new Map([["tributaveis.totalDosRendimentos", [GRANDE, outra]]]));
+    const combo = tela.getByRole("combobox");
+    const altura = () => combo.element().clientHeight;
+    const abre = tela.getByRole("button", { name: "ver os 40 termos" });
+    await expect.element(abre).toBeVisible();
+    const cortada = altura();
+
+    await abre.click();
+    expect(altura()).toBeGreaterThan(cortada);
+
+    await combo.click();
+    const opcao = page.getByRole("option", { name: /^2 de 2: Q100/ });
+    await expect.element(opcao).toBeVisible();
+    expect(opcao.element().clientHeight).toBeLessThan(altura());
+
+    await opcao.click();
+    await tela.getByRole("button", { name: "recolher" }).click();
+    expect(altura()).toBe(cortada);
+    await expect.element(tela.getByRole("button", { name: "ver os 41 termos" })).toBeVisible();
+  });
+
   it("mostra o campo sem soma", async () => {
     const tela = monta();
 
