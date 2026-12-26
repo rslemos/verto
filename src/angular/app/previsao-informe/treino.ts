@@ -13,10 +13,10 @@ export interface Exemplo {
 }
 
 /**
- * A soma de verbas de cada campo do informe: a primeira que dá o campo em todos os exemplos. Campo sem soma:
- * `undefined`.
+ * As somas de verbas de cada campo do informe: todas as que dão o campo em todos os exemplos. Campo sem soma: lista
+ * vazia.
  */
-export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, Summation<string> | undefined> {
+export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, readonly Summation<string>[]> {
   const codigos = new Set(exemplos.flatMap(e => [...e.verbas.keys()]));
   const verbas = new Map([...codigos].map(codigo => [
     codigo,
@@ -24,32 +24,31 @@ export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, Summat
   ]));
   return new Map(TODOS_OS_CAMPOS.map(campo => [
     campo,
-    exemplos.length === 0 ? undefined : somaDoCampo(verbas, exemplos, campo),
+    exemplos.length === 0 ? [] : somasDoCampo(verbas, exemplos, campo),
   ]));
 }
 
-function somaDoCampo(
+function somasDoCampo(
   verbas: ReadonlyMap<string, readonly bigint[]>, exemplos: readonly Exemplo[], campo: CampoDoInforme,
-): Summation<string> | undefined {
+): Summation<string>[] {
   const alvo = exemplos.map(e => e.campos.get(campo));
   // campo ausente em algum exemplo: falta o valor para comparar
-  if (!alvo.every(valor => valor !== undefined)) return undefined;
+  if (!alvo.every(valor => valor !== undefined)) return [];
   // campo zerado em todo exemplo: qualquer conjunto de verbas que se anulam daria zero, sem explicar o campo
-  if (alvo.every(valor => valor === 0n)) return undefined;
+  if (alvo.every(valor => valor === 0n)) return [];
   return treinaCampo(verbas, alvo);
 }
 
 /**
- * A soma de verbas que dá o campo em todos os anos: a positiva ou, se não há, a negativa. Desconto é negativo nos
- * pagamentos, e o campo do informe é positivo: um campo feito de descontos pede a soma negativa.
+ * As somas de verbas que dão o campo em todos os anos: primeiro as positivas, depois as negativas. Desconto é negativo
+ * nos pagamentos, e o campo do informe é positivo: um campo feito de descontos pede a soma negativa.
  * Verbas: o total pago em cada ano, pelo código.
  */
 export function treinaCampo(
   verbas: ReadonlyMap<string, readonly bigint[]>, campo: readonly bigint[],
-): Summation<string> | undefined {
-  const positiva = subsetSums(verbas, campo).next();
-  if (!positiva.done) return { negative: false, terms: positiva.value };
-  const negativa = subsetSums(verbas, campo.map(valor => -valor)).next();
-  if (!negativa.done) return { negative: true, terms: negativa.value };
-  return undefined;
+): Summation<string>[] {
+  return [
+    ...[...subsetSums(verbas, campo)].map(terms => ({ negative: false, terms })),
+    ...[...subsetSums(verbas, campo.map(valor => -valor))].map(terms => ({ negative: true, terms })),
+  ];
 }
