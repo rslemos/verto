@@ -1,6 +1,9 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
+import { linkedSignal } from "@angular/core";
+import { MatOption } from "@angular/material/select";
+import { MatSelect } from "@angular/material/select";
 import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import type { Summation } from "../subset-sum/summation";
@@ -46,7 +49,7 @@ function escreve({ terms }: Summation<string>): string {
 
 /** A matriz campo × ano: a soma aprendida de cada campo e o valor de cada campo em cada ano. */
 @Component({
-  imports: [Reais],
+  imports: [MatOption, MatSelect, Reais],
   selector: "app-matriz-previsao",
   template: `
     <table>
@@ -63,7 +66,18 @@ function escreve({ terms }: Summation<string>): string {
         @for (linha of linhas(); track linha.campo) {
           <tr>
             <th scope="row" class="nome">{{ linha.nome }}</th>
-            <td class="formula" [class.ausente]="!linha.formula">{{ linha.formula ?? "sem fórmula" }}</td>
+            @if (linha.somas.length > 1) {
+              <td class="formula">
+                <mat-select [value]="linha.escolhida" (valueChange)="escolhe(linha.campo, $event)"
+                  [aria-label]="'Soma de ' + linha.nome">
+                  @for (soma of linha.somas; track $index) {
+                    <mat-option [value]="$index">{{ $index + 1 }} de {{ linha.somas.length }}: {{ soma }}</mat-option>
+                  }
+                </mat-select>
+              </td>
+            } @else {
+              <td class="formula" [class.ausente]="!linha.formula">{{ linha.formula ?? "sem fórmula" }}</td>
+            }
             @for (c of linha.celulas; track $index) {
               <td class="valor" [class]="c.situacao"
                 [attr.title]="c.informe === undefined ? null : 'informe: ' + (c.informe | reais)">
@@ -165,14 +179,30 @@ function escreve({ terms }: Summation<string>): string {
 export class Matriz {
   /** Os anos do acervo: uma coluna para cada, inclusive os ignorados. */
   readonly anos = input.required<readonly AnoDaMatriz[]>();
-  /** A soma aprendida de cada campo, na ordem do informe; `undefined` no campo sem soma. */
-  readonly somas = input.required<ReadonlyMap<CampoDoInforme, Summation<string> | undefined>>();
+  /** As somas aprendidas de cada campo, da melhor para a pior, na ordem do informe; nenhuma no campo sem soma. */
+  readonly somas = input.required<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>();
+
+  /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. Vale até o próximo aprendizado. */
+  private readonly escolhas = linkedSignal<ReadonlyMap<CampoDoInforme, number>>(() => {
+    this.somas();
+    return new Map();
+  });
 
   protected readonly situacoes = SITUACOES;
-  protected readonly linhas = computed(() => [...this.somas()].map(([campo, soma]) => ({
-    campo,
-    nome: CAMPOS[campo],
-    formula: soma && escreve(soma),
-    celulas: this.anos().map(ano => celula(ano, campo, soma)),
-  })));
+  protected readonly linhas = computed(() => [...this.somas()].map(([campo, somas]) => {
+    const escolhida = this.escolhas().get(campo) ?? 0;
+    const soma = somas[escolhida];
+    return {
+      campo,
+      nome: CAMPOS[campo],
+      somas: somas.map(escreve),
+      escolhida,
+      formula: soma && escreve(soma),
+      celulas: this.anos().map(ano => celula(ano, campo, soma)),
+    };
+  }));
+
+  protected escolhe(campo: CampoDoInforme, posicao: number): void {
+    this.escolhas.update(escolhas => new Map([...escolhas, [campo, posicao]]));
+  }
 }

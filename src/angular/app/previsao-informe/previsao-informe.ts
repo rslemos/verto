@@ -14,10 +14,10 @@ import type { AnoDaMatriz } from "./matriz";
 import { treina } from "./treino";
 import type { Exemplo } from "./treino";
 
-/** O resultado do aprendizado: os anos como a matriz os mostra e a soma aprendida de cada campo. */
+/** O resultado do aprendizado: os anos como a matriz os mostra e as somas aprendidas de cada campo. */
 interface Resultado {
   readonly anos: readonly AnoDaMatriz[];
-  readonly somas: ReadonlyMap<CampoDoInforme, Summation<string> | undefined>;
+  readonly somas: ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>;
 }
 
 /** O caso de uso da previsão do informe de rendimentos: a entrada e, depois do aprendizado, a matriz. */
@@ -98,9 +98,7 @@ export class PrevisaoInforme {
     const somas = new Map((await this.acervo.somas(todos.filter(ano => papel(ano) !== "ignorado"))).map(s => [s.ano, s]));
     const anos = todos.map(ano => anoDaMatriz(ano, papel(ano), somas.get(ano)));
     const exemplos = anos.flatMap(ano => ano.papel === "exemplo" ? [exemplo(ano.somas)] : []);
-    // a matriz mostra a melhor soma de cada campo
-    const somasAprendidas = new Map([...treina(exemplos)].map(([campo, somas]) => [campo, somas[0]]));
-    this.resultado.set({ anos, somas: somasAprendidas });
+    this.resultado.set({ anos, somas: treina(exemplos) });
   }
 
   /** De volta à entrada, com os papéis escolhidos. */
