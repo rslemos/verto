@@ -1,10 +1,16 @@
 import { Injectable } from "@angular/core";
+import { signal } from "@angular/core";
+import type { Signal } from "@angular/core";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { Summation } from "../subset-sum/summation";
+import { TODOS_OS_CAMPOS } from "./treino";
 import type { Exemplo } from "./treino";
 
 // a mensagem do worker copia só os dados: a soma chega sem os métodos
 type Copiada = Pick<Summation<string>, "negative" | "terms">;
+
+/** As somas aprendidas de cada campo, da melhor para a pior, na ordem do informe; `undefined` no campo em aprendizado. */
+export type SomasAprendidas = ReadonlyMap<CampoDoInforme, readonly Summation<string>[] | undefined>;
 
 /**
  * O treino num Web Worker: a busca leva segundos, e na thread da tela a janela congelaria enquanto ela roda.
@@ -12,17 +18,14 @@ type Copiada = Pick<Summation<string>, "negative" | "terms">;
  */
 @Injectable({ providedIn: "root" })
 export class Aprendizado {
-  treina(exemplos: readonly Exemplo[]): Promise<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>> {
+  /** Começa o treino, e já devolve as somas: todo campo em aprendizado, até o treino terminar. */
+  treina(exemplos: readonly Exemplo[]): Signal<SomasAprendidas> {
+    const aprendidas = signal<SomasAprendidas>(new Map(TODOS_OS_CAMPOS.map(campo => [campo, undefined])));
     const worker = new Worker(new URL("./treino.worker", import.meta.url), { type: "module" });
-    return new Promise((resolve, reject) => {
-      worker.addEventListener("message", ({ data }: MessageEvent<ReadonlyMap<CampoDoInforme, readonly Copiada[]>>) => {
-        resolve(new Map([...data].map(([campo, somas]) => [campo, somas.map(s => new Summation(s.negative, s.terms))])));
-      });
-      worker.addEventListener("error", ({ message }) => {
-        worker.terminate();
-        reject(new Error(message));
-      });
-      worker.postMessage(exemplos);
+    worker.addEventListener("message", ({ data }: MessageEvent<ReadonlyMap<CampoDoInforme, readonly Copiada[]>>) => {
+      aprendidas.set(new Map([...data].map(([campo, somas]) => [campo, somas.map(s => new Summation(s.negative, s.terms))])));
     });
+    worker.postMessage(exemplos);
+    return aprendidas.asReadonly();
   }
 }

@@ -1,13 +1,13 @@
 import { Component } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
+import type { Signal } from "@angular/core";
 import { nonUndefined } from "../util/non-undefined";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
-import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
-import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
 import { Aprendizado } from "./aprendizado";
+import type { SomasAprendidas } from "./aprendizado";
 import { Entrada } from "./entrada";
 import { papelInicial } from "./entrada";
 import type { Papel } from "./entrada";
@@ -17,14 +17,17 @@ import type { GrupoNeutro } from "./neutros";
 import type { AnoDaMatriz } from "./matriz";
 import type { Exemplo } from "./treino";
 
-/** O resultado do aprendizado: os anos como a matriz os mostra, as somas aprendidas de cada campo e os grupos neutros. */
+/**
+ * O resultado do aprendizado: os anos como a matriz os mostra, as somas de cada campo, que chegam enquanto a busca roda, e
+ * os grupos neutros.
+ */
 interface Resultado {
   readonly anos: readonly AnoDaMatriz[];
-  readonly somas: ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>;
+  readonly somas: Signal<SomasAprendidas>;
   readonly neutros: readonly GrupoNeutro[];
 }
 
-/** O caso de uso da previsão do informe de rendimentos: a entrada e, depois do aprendizado, a matriz. */
+/** O caso de uso da previsão do informe de rendimentos: a entrada e, assim que o aprendizado começa, a matriz. */
 @Component({
   imports: [Entrada, Matriz],
   selector: "app-previsao-informe",
@@ -35,7 +38,7 @@ interface Resultado {
           <h1>Previsão do informe de rendimentos</h1>
           <button type="button" class="voltar" (click)="volta()">Voltar à escolha dos anos</button>
         </header>
-        <app-matriz-previsao [anos]="resultado.anos" [somas]="resultado.somas" [neutros]="resultado.neutros"/>
+        <app-matriz-previsao [anos]="resultado.anos" [somas]="resultado.somas()" [neutros]="resultado.neutros"/>
       </div>
     } @else if (anos(); as anos) {
       <app-entrada-previsao [anos]="anos" [(papeis)]="papeis" (aprende)="aprende()"/>
@@ -83,7 +86,7 @@ export class PrevisaoInforme {
   private readonly aprendizado = inject(Aprendizado);
   protected readonly anos = signal<readonly AnoDoAcervo[] | undefined>(undefined);
   protected readonly papeis = signal<ReadonlyMap<number, Papel>>(new Map());
-  /** A matriz, depois do aprendizado; antes dele, a entrada. */
+  /** A matriz, desde o começo do aprendizado; antes dele, a entrada. */
   protected readonly resultado = signal<Resultado | undefined>(undefined);
 
   constructor() {
@@ -105,7 +108,7 @@ export class PrevisaoInforme {
     const exemplos = anos.flatMap(ano => ano.papel === "exemplo" ? [exemplo(ano.somas)] : []);
     const verbasDos = (qual: Papel) => anos.flatMap(ano => ano.papel !== "ignorado" && ano.papel === qual ? [ano.somas.verbas] : []);
     const neutros = paresNeutros(verbasDos("exemplo"), verbasDos("previsao"));
-    this.resultado.set({ anos, somas: await this.aprendizado.treina(exemplos), neutros });
+    this.resultado.set({ anos, somas: this.aprendizado.treina(exemplos), neutros });
   }
 
   /** De volta à entrada, com os papéis escolhidos. */

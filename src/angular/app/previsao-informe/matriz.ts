@@ -5,23 +5,26 @@ import { linkedSignal } from "@angular/core";
 import { signal } from "@angular/core";
 import { MatButtonToggle } from "@angular/material/button-toggle";
 import { MatButtonToggleGroup } from "@angular/material/button-toggle";
+import { MatProgressSpinner } from "@angular/material/progress-spinner";
 import { MatTooltip } from "@angular/material/tooltip";
 import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
+import type { SomasAprendidas } from "./aprendizado";
 import { Formula } from "./formula";
 import type { FormulaEscrita } from "./formula";
 import type { GrupoNeutro } from "./neutros";
 import { Reais } from "../util/reais";
 
-type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "ignorado";
+type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "aprendendo" | "ignorado";
 
 const SITUACOES: { readonly [S in Situacao]: string } = {
   "bate": "bate",
   "nao-bate": "não bate",
   "previsto": "previsto",
   "sem-formula": "sem fórmula",
+  "aprendendo": "aprendendo",
   "ignorado": "ignorado",
 };
 
@@ -37,12 +40,12 @@ interface Celula {
   readonly informe: bigint | undefined;
 }
 
-function celula(ano: AnoDaMatriz, campo: CampoDoInforme, soma: Summation<string> | undefined): Celula {
+function celula(ano: AnoDaMatriz, campo: CampoDoInforme, soma: Summation<string> | undefined, aprendendo: boolean): Celula {
   if (ano.papel === "ignorado") return { valor: undefined, situacao: "ignorado", informe: undefined };
   const { verbas, campos } = ano.somas;
   const informe = campos?.get(campo);
   const valor = soma?.evaluate(codigo => verbas.get(codigo) ?? 0n);
-  if (valor === undefined) return { valor, situacao: "sem-formula", informe };
+  if (valor === undefined) return { valor, situacao: aprendendo ? "aprendendo" : "sem-formula", informe };
   if (ano.papel === "previsao") return { valor, situacao: "previsto", informe };
   return { valor, situacao: valor === informe ? "bate" : "nao-bate", informe };
 }
@@ -79,7 +82,7 @@ function escreve({ terms }: Summation<string>): FormulaEscrita {
 
 /** A matriz campo × ano: a soma aprendida de cada campo e o valor de cada campo em cada ano. */
 @Component({
-  imports: [Formula, MatButtonToggle, MatButtonToggleGroup, MatTooltip, Reais],
+  imports: [Formula, MatButtonToggle, MatButtonToggleGroup, MatProgressSpinner, MatTooltip, Reais],
   selector: "app-matriz-previsao",
   template: `
     <table>
@@ -100,7 +103,9 @@ function escreve({ terms }: Summation<string>): FormulaEscrita {
             <td class="margem"></td>
             <th scope="row" class="nome">{{ linha.nome }}</th>
             <td [class.ausente]="linha.formulas.length === 0">
-              @if (linha.formulas.length > 0) {
+              @if (linha.aprendendo) {
+                <mat-spinner diameter="18" [aria-label]="'Aprendendo ' + linha.nome"/>
+              } @else if (linha.formulas.length > 0) {
                 <app-formula [formulas]="linha.formulas" [campo]="linha.nome" [escolhida]="linha.escolhida"
                   (escolhidaChange)="escolhe(linha.campo, $event)"/>
               } @else {
@@ -352,8 +357,8 @@ function escreve({ terms }: Summation<string>): FormulaEscrita {
 export class Matriz {
   /** Os anos do acervo: uma coluna para cada, inclusive os ignorados. */
   readonly anos = input.required<readonly AnoDaMatriz[]>();
-  /** As somas aprendidas de cada campo, da melhor para a pior, na ordem do informe; nenhuma no campo sem soma. */
-  readonly somas = input.required<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>();
+  /** As somas aprendidas de cada campo, na ordem do informe; nenhuma no campo sem soma. */
+  readonly somas = input.required<SomasAprendidas>();
   /** Os grupos neutros dos anos, na ordem em que aparecem. */
   readonly neutros = input.required<readonly GrupoNeutro[]>();
 
@@ -377,14 +382,16 @@ export class Matriz {
   protected readonly visiveis = computed(() =>
     this.quais() === "todos" ? [...this.globais(), ...this.parciais()] : this.globais());
   protected readonly linhas = computed(() => [...this.somas()].map(([campo, somas]) => {
+    const aprendendo = somas === undefined;
     const escolhida = this.escolhas().get(campo) ?? 0;
-    const soma = somas[escolhida];
+    const soma = somas?.[escolhida];
     return {
       campo,
       nome: CAMPOS[campo],
-      formulas: somas.map(escreve),
+      aprendendo,
+      formulas: (somas ?? []).map(escreve),
       escolhida,
-      celulas: this.anos().map(ano => celula(ano, campo, soma)),
+      celulas: this.anos().map(ano => celula(ano, campo, soma, aprendendo)),
     };
   }));
 

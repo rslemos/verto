@@ -6,6 +6,7 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
+import type { SomasAprendidas } from "./aprendizado";
 import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
@@ -41,7 +42,7 @@ const ANOS: AnoDaMatriz[] = [
   { ano: 2024, papel: "ignorado" },
 ];
 
-const SOMAS = new Map<CampoDoInforme, readonly Summation<string>[]>([
+const SOMAS: SomasAprendidas = new Map<CampoDoInforme, readonly Summation<string>[]>([
   ["tributaveis.totalDosRendimentos", [new Summation(false, ["Q001", "Q130"])]],
   ["tributaveis.impostoRetido", [new Summation(true, ["Q900", "Q901"])]],
   ["exclusivos.decimoTerceiro", [new Summation(false, ["Q130"]), new Summation(false, ["Q001"])]],
@@ -58,7 +59,7 @@ const NEUTROS = [["0Z90", "2Z90"], ["MO03", "MZ03"], ["7A01", "7B01"]];
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
-  readonly somas = signal<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>(SOMAS);
+  readonly somas = signal<SomasAprendidas>(SOMAS);
   readonly neutros = signal<readonly (readonly string[])[]>(NEUTROS);
 }
 
@@ -195,6 +196,14 @@ describe("Matriz", () => {
 
     await expect.element(tela.getByRole("button", { name: "O que é um grupo neutro" }))
       .toHaveAccessibleDescription(/^Grupo neutro: duas verbas que somam zero no ano/);
+  });
+
+  it("mostra o campo ainda em aprendizado, sem valor nos anos", async () => {
+    const tela = monta(undefined, new Map([["exclusivos.decimoTerceiro", undefined]]));
+
+    await expect.element(tela.getByRole("progressbar", { name: "Aprendendo 13º salário" })).toBeVisible();
+    await expect.element(tela.getByText("sem fórmula")).not.toBeInTheDocument();
+    await expect.element(tela.getByText("—")).not.toBeInTheDocument();
   });
 
   it("mostra o campo sem soma", async () => {

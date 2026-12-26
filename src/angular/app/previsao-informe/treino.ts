@@ -6,7 +6,7 @@ import { paresNeutros } from "./neutros";
 import type { GrupoNeutro } from "./neutros";
 
 // todo campo do informe, de todo leiaute: o campo que não aparece nos exemplos fica sem soma
-const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
+export const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
 
 /** Um ano de treino: o valor de cada verba, pelo código, e o de cada campo do informe, em centavos. */
 export interface Exemplo {
