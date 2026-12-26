@@ -11,6 +11,14 @@ function solucao(items: { readonly [nome: string]: readonly bigint[] }, target: 
 }
 
 describe("subsetSums", () => {
+  it("não passa do máximo de itens", () => {
+    const vetores = new Map(Object.entries({ a: [1n], b: [-1n], c: [2n], d: [-2n], e: [1n] }).map(([n, v]) => [n, Vector.of(v)]));
+
+    const solucoes = [...subsetSums(vetores, Vector.of([0n]), { maxTerms: 2 })].map(s => [...s].sort().join(" + "));
+
+    expect(solucoes.sort()).toEqual(["", "a + b", "b + e", "c + d"]);
+  });
+
   it("dá todas as soluções, cada uma uma vez", () => {
     const vetores = new Map(Object.entries({ a: [1n, 1n], b: [1n, 1n], c: [2n, 2n] }).map(([n, v]) => [n, Vector.of(v)]));
 

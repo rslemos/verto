@@ -10,14 +10,17 @@ import { Entrada } from "./entrada";
 import { papelInicial } from "./entrada";
 import type { Papel } from "./entrada";
 import { Matriz } from "./matriz";
+import { paresNeutros } from "./neutros";
+import type { GrupoNeutro } from "./neutros";
 import type { AnoDaMatriz } from "./matriz";
 import { treina } from "./treino";
 import type { Exemplo } from "./treino";
 
-/** O resultado do aprendizado: os anos como a matriz os mostra e as somas aprendidas de cada campo. */
+/** O resultado do aprendizado: os anos como a matriz os mostra, as somas aprendidas de cada campo e os grupos neutros. */
 interface Resultado {
   readonly anos: readonly AnoDaMatriz[];
   readonly somas: ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>;
+  readonly neutros: readonly GrupoNeutro[];
 }
 
 /** O caso de uso da previsão do informe de rendimentos: a entrada e, depois do aprendizado, a matriz. */
@@ -31,7 +34,7 @@ interface Resultado {
           <h1>Previsão do informe de rendimentos</h1>
           <button type="button" class="voltar" (click)="volta()">Voltar à escolha dos anos</button>
         </header>
-        <app-matriz-previsao [anos]="resultado.anos" [somas]="resultado.somas"/>
+        <app-matriz-previsao [anos]="resultado.anos" [somas]="resultado.somas" [neutros]="resultado.neutros"/>
       </div>
     } @else if (anos(); as anos) {
       <app-entrada-previsao [anos]="anos" [(papeis)]="papeis" (aprende)="aprende()"/>
@@ -98,7 +101,8 @@ export class PrevisaoInforme {
     const somas = new Map((await this.acervo.somas(todos.filter(ano => papel(ano) !== "ignorado"))).map(s => [s.ano, s]));
     const anos = todos.map(ano => anoDaMatriz(ano, papel(ano), somas.get(ano)));
     const exemplos = anos.flatMap(ano => ano.papel === "exemplo" ? [exemplo(ano.somas)] : []);
-    this.resultado.set({ anos, somas: treina(exemplos) });
+    const neutros = paresNeutros(anos.flatMap(ano => ano.papel === "ignorado" ? [] : [ano.somas.verbas]));
+    this.resultado.set({ anos, somas: treina(exemplos), neutros });
   }
 
   /** De volta à entrada, com os papéis escolhidos. */

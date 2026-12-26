@@ -16,7 +16,9 @@ const ANOS: AnoDaMatriz[] = [
     ano: 2026, papel: "previsao",
     somas: {
       ano: 2026,
-      verbas: new Map([["Q001", 13000000n], ["Q130", 1200000n], ["Q900", -2000000n], ["Q901", -1000000n]]),
+      verbas: new Map([
+        ["Q001", 13000000n], ["Q130", 1200000n], ["Q900", -2000000n], ["Q901", -1000000n], ["MO03", 50000n], ["MZ03", -40000n],
+      ]),
       campos: new Map([["tributaveis.impostoRetido", 3100000n]]),
     },
   },
@@ -24,7 +26,10 @@ const ANOS: AnoDaMatriz[] = [
     ano: 2025, papel: "exemplo",
     somas: {
       ano: 2025,
-      verbas: new Map([["Q001", 12000000n], ["Q130", 1000000n], ["Q900", -2000000n], ["Q901", -700000n]]),
+      verbas: new Map([
+        ["Q001", 12000000n], ["Q130", 1000000n], ["Q900", -2000000n], ["Q901", -700000n], ["MO03", 50000n], ["MZ03", -50000n],
+        ["0Z90", 1000n], ["2Z90", -1000n],
+      ]),
       campos: new Map([
         ["tributaveis.totalDosRendimentos", 13000000n], ["tributaveis.impostoRetido", 2700000n], ["isentos.molestiaGrave", 0n],
         ["exclusivos.decimoTerceiro", 1000000n],
@@ -41,13 +46,16 @@ const SOMAS = new Map<CampoDoInforme, readonly Summation<string>[]>([
   ["isentos.molestiaGrave", []],
 ]);
 
+const NEUTROS = [["0Z90", "2Z90"], ["MO03", "MZ03"]];
+
 @Component({
   imports: [Matriz],
-  template: `<app-matriz-previsao [anos]="anos()" [somas]="somas()"/>`,
+  template: `<app-matriz-previsao [anos]="anos()" [somas]="somas()" [neutros]="neutros()"/>`,
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
   readonly somas = signal<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>(SOMAS);
+  readonly neutros = signal<readonly (readonly string[])[]>(NEUTROS);
 }
 
 function monta() {
@@ -97,6 +105,21 @@ describe("Matriz", () => {
 
     await expect.element(combo).toHaveTextContent("2 de 2: Q001");
     await expect.element(tela.getByRole("row", { name: /^13º salário 130\.000,00 previsto 120\.000,00 não bate/ })).toBeVisible();
+  });
+
+  it("mostra cada grupo neutro com a soma em cada ano: zero, nenhuma verba ou o valor", async () => {
+    const tela = monta();
+
+    const grupos = tela.getByRole("rowgroup").filter({ hasText: "Grupos neutros" });
+    await expect.element(grupos.getByRole("row", { name: "MO03 + MZ03 100,00 soma zero" })).toBeVisible();
+    await expect.element(grupos.getByRole("row", { name: "0Z90 + 2Z90 — soma zero" })).toBeVisible();
+  });
+
+  it("explica o que é um grupo neutro", async () => {
+    const tela = monta();
+
+    await expect.element(tela.getByRole("button", { name: "O que é um grupo neutro" }))
+      .toHaveAccessibleDescription(/^Grupo neutro: duas verbas que somam zero no ano/);
   });
 
   it("mostra o campo sem soma", async () => {
