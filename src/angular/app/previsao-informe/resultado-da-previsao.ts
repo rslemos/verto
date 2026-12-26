@@ -14,6 +14,7 @@ import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
 import type { Papel } from "./entrada";
 import { Matriz } from "./matriz";
+import { paresNeutros } from "./neutros";
 import type { AnoDaMatriz } from "./matriz";
 import { PapeisEscolhidos } from "./papeis-escolhidos";
 import { Treinador } from "./treinador";
@@ -34,7 +35,7 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
     </header>
     @if (anos(); as anos) {
       @if (aprendizados.value(); as aprendizados) {
-        <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados"/>
+        <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados" [neutros]="neutros()"/>
       }
     }
   `,
@@ -72,6 +73,8 @@ export class ResultadoDaPrevisao {
   private readonly treinador = inject(Treinador);
   private readonly papeis = inject(PapeisEscolhidos).papeis;
   protected readonly anos = signal<readonly AnoDaMatriz[] | undefined>(undefined);
+  protected readonly neutros = computed(() =>
+    paresNeutros((this.anos() ?? []).flatMap(ano => ano.papel === "ignorado" ? [] : [ano.somas.verbas])));
   private readonly exemplos = computed(() =>
     this.anos()?.flatMap(ano => ano.papel === "exemplo" ? [ano.somas] : []));
   protected readonly aprendizados = rxResource({

@@ -2,10 +2,12 @@ import { nonUndefined } from "../util/non-undefined";
 import { add, between, isZero, max, maxNorm, min, subtract, zero } from "./vector";
 
 /**
+ * `maxTerms` é o máximo de itens de uma solução.
  * `onProgress` recebe a fração já percorrida da árvore de busca, de 0 a 1. A fração só cresce, mas aos saltos, porque a
  * poda corta ramos inteiros.
  */
 export interface SubsetSumOptions {
+  readonly maxTerms?: number;
   readonly onProgress?: (fraction: number) => void;
 }
 
@@ -19,7 +21,7 @@ const PROGRESS_DEPTH = 10;
  */
 export function* subsetSums<T>(
   items: ReadonlyMap<T, readonly bigint[]>, target: readonly bigint[],
-  { onProgress }: SubsetSumOptions = {},
+  { maxTerms = Infinity, onProgress }: SubsetSumOptions = {},
 ): Generator<T[], void, undefined> {
   const zeros = zero(target.length);
   // os itens de maior norma primeiro: a poda acontece mais cedo
@@ -28,7 +30,9 @@ export function* subsetSums<T>(
     .filter(({ v }) => !isZero(v))
     .sort((a, b) => compare(maxNorm(b.v), maxNorm(a.v)));
 
-  // o máximo e o mínimo que os itens do índice i em diante conseguem somar, em cada coordenada
+  // o máximo e o mínimo que os itens do índice i em diante conseguem somar, em cada coordenada. Com maxTerms, os
+  // limites poderiam ser mais estreitos, somando só os maxTerms maiores valores. Não compensa: o código fica bem mais
+  // obscuro, e a busca de pares neutros não fica mais rápida
   const positives = order.map(({ v }) => max(v, zeros));
   const negatives = order.map(({ v }) => min(v, zeros));
   const upper = [...positives, zeros].map((_, i) => positives.slice(i).reduce(add, zeros));
@@ -48,6 +52,11 @@ export function* subsetSums<T>(
     // no fim da lista, os dois limites são zero: quem passou pela poda soma o alvo
     if (next === undefined) {
       yield [...chosen];
+      return;
+    }
+    // a solução já tem o máximo de itens: os restantes ficam de fora
+    if (chosen.length === maxTerms) {
+      if (isZero(rest)) yield [...chosen];
       return;
     }
     yield* search(i + 1, subtract(rest, next.v), [...chosen, next.item]);
