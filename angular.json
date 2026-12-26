@@ -46,6 +46,7 @@
           "options": {
             "browser": "src/angular/main.ts",
             "tsConfig": "src/angular/tsconfig.json",
+            "webWorkerTsConfig": "src/angular/tsconfig.worker.json",
             "inlineStyleLanguage": "scss",
             "assets": [
               {

@@ -1,0 +1,11 @@
+/* O código que roda num Web Worker: sem DOM, com as APIs do worker. */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "WebWorker", "ESNext.Disposable"],
+    "types": []
+  },
+  "include": [
+    "**/*.worker.ts"
+  ]
+}

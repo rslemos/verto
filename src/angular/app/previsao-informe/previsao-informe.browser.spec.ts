@@ -7,6 +7,8 @@ import { page } from "vitest/browser";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
+import { Aprendizado } from "./aprendizado";
+import { AprendizadoSemWorker } from "../../../testing/aprendizado";
 import { PrevisaoInforme } from "./previsao-informe";
 
 // inventado: o salário Q001 e o desconto do imposto Q900
@@ -41,7 +43,12 @@ let acervo: AcervoFalso;
 
 beforeEach(() => {
   acervo = new AcervoFalso();
-  TestBed.configureTestingModule({ providers: [{ provide: AcervoDaPrevisao, useValue: acervo }] });
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: AcervoDaPrevisao, useValue: acervo },
+      { provide: Aprendizado, useClass: AprendizadoSemWorker },
+    ],
+  });
 });
 
 function monta() {

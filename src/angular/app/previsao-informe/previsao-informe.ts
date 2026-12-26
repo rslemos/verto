@@ -7,6 +7,7 @@ import type { AnoDoAcervo } from "./acervo-da-previsao";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
+import { Aprendizado } from "./aprendizado";
 import { Entrada } from "./entrada";
 import { papelInicial } from "./entrada";
 import type { Papel } from "./entrada";
@@ -14,7 +15,6 @@ import { Matriz } from "./matriz";
 import { paresNeutros } from "./neutros";
 import type { GrupoNeutro } from "./neutros";
 import type { AnoDaMatriz } from "./matriz";
-import { treina } from "./treino";
 import type { Exemplo } from "./treino";
 
 /** O resultado do aprendizado: os anos como a matriz os mostra, as somas aprendidas de cada campo e os grupos neutros. */
@@ -80,6 +80,7 @@ interface Resultado {
 })
 export class PrevisaoInforme {
   private readonly acervo = inject(AcervoDaPrevisao);
+  private readonly aprendizado = inject(Aprendizado);
   protected readonly anos = signal<readonly AnoDoAcervo[] | undefined>(undefined);
   protected readonly papeis = signal<ReadonlyMap<number, Papel>>(new Map());
   /** A matriz, depois do aprendizado; antes dele, a entrada. */
@@ -104,7 +105,7 @@ export class PrevisaoInforme {
     const exemplos = anos.flatMap(ano => ano.papel === "exemplo" ? [exemplo(ano.somas)] : []);
     const verbasDos = (qual: Papel) => anos.flatMap(ano => ano.papel !== "ignorado" && ano.papel === qual ? [ano.somas.verbas] : []);
     const neutros = paresNeutros(verbasDos("exemplo"), verbasDos("previsao"));
-    this.resultado.set({ anos, somas: treina(exemplos), neutros });
+    this.resultado.set({ anos, somas: await this.aprendizado.treina(exemplos), neutros });
   }
 
   /** De volta à entrada, com os papéis escolhidos. */
