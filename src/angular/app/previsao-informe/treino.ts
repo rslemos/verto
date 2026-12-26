@@ -15,11 +15,28 @@ export interface Exemplo {
   readonly campos: ReadonlyMap<string, bigint>;
 }
 
+/** As somas de verbas de um campo; `incompleta` quando a busca parou antes de achar todas. */
+export interface SomasDoCampo {
+  readonly somas: readonly Summation<string>[];
+  readonly incompleta: boolean;
+}
+
+const NENHUMA: SomasDoCampo = { somas: [], incompleta: false };
+
+// guarda só: na prática, um campo não deve ter tantas somas
+const TETO = 50;
+
+function emOrdem(
+  { somas, incompleta }: SomasDoCampo, ordem: (a: Summation<string>, b: Summation<string>) => number,
+): SomasDoCampo {
+  return { somas: [...somas].sort(ordem), incompleta };
+}
+
 /**
  * As somas de verbas de cada campo do informe, treinadas nos exemplos: todas as que dão o campo em todos os exemplos,
  * da melhor para a pior; nenhuma no campo que nenhuma soma explica.
  */
-export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, readonly Summation<string>[]> {
+export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, SomasDoCampo> {
   const codigos = new Set(exemplos.flatMap(e => [...e.verbas.keys()]));
   const verbas = new Map([...codigos].map(codigo => [
     codigo,
@@ -29,7 +46,7 @@ export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, readon
   const neutros = neutrosNosExemplos(exemplos);
   return new Map(TODOS_OS_CAMPOS.map(campo => [
     campo,
-    exemplos.length === 0 ? [] : somasDoCampo(verbas, neutros, exemplos, campo).sort(ranking(presenca)),
+    exemplos.length === 0 ? NENHUMA : emOrdem(somasDoCampo(verbas, neutros, exemplos, campo), ranking(presenca)),
   ]));
 }
 
@@ -56,26 +73,30 @@ function ranking(presenca: ReadonlyMap<string, number>): (a: Summation<string>, 
 
 function somasDoCampo(
   verbas: ReadonlyMap<string, Vector>, neutros: readonly GrupoNeutro[], exemplos: readonly Exemplo[], campo: CampoDoInforme,
-): Summation<string>[] {
+): SomasDoCampo {
   const alvo = exemplos.map(e => e.campos.get(campo));
   // campo não lido em algum exemplo: não há com o que comparar a soma
-  if (!alvo.every((valor): valor is bigint => valor !== undefined)) return [];
+  if (!alvo.every((valor): valor is bigint => valor !== undefined)) return NENHUMA;
   // campo zerado em todo exemplo: qualquer conjunto de verbas que se anula daria zero, e nenhum explica nada
-  if (alvo.every(valor => valor === 0n)) return [];
+  if (alvo.every(valor => valor === 0n)) return NENHUMA;
   return treinaCampo(verbas, Vector.of(alvo), neutros);
 }
 
 /**
  * As somas de verbas que dão o campo em todos os anos, sem nenhum grupo neutro inteiro: primeiro as do campo, depois as
  * do oposto dele. O desconto entra negativo nos pagamentos, e o campo do informe é positivo: um campo feito de
- * descontos é a soma negativa.
+ * descontos é a soma negativa. Acima do teto, a busca para.
  * Verbas: o total pago em cada ano, pelo código.
  */
 export function treinaCampo(
   verbas: ReadonlyMap<string, Vector>, campo: Vector, neutros: readonly GrupoNeutro[],
-): Summation<string>[] {
-  return [
-    ...[...subsetSums(verbas, campo, { forbidden: neutros })].map(terms => new Summation(false, terms)),
-    ...[...subsetSums(verbas, campo.negate(), { forbidden: neutros })].map(terms => new Summation(true, terms)),
-  ];
+): SomasDoCampo {
+  const somas: Summation<string>[] = [];
+  for (const [negative, alvo] of [[false, campo], [true, campo.negate()]] as const) {
+    for (const terms of subsetSums(verbas, alvo, { forbidden: neutros })) {
+      if (somas.length === TETO) return { somas, incompleta: true };
+      somas.push(new Summation(negative, terms));
+    }
+  }
+  return { somas, incompleta: false };
 }

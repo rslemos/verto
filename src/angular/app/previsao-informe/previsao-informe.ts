@@ -4,7 +4,6 @@ import { signal } from "@angular/core";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
-import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
 import { Entrada } from "./entrada";
 import { papelInicial } from "./entrada";
@@ -15,11 +14,12 @@ import type { GrupoNeutro } from "./neutros";
 import type { AnoDaMatriz } from "./matriz";
 import { treina } from "./treino";
 import type { Exemplo } from "./treino";
+import type { SomasDoCampo } from "./treino";
 
 /** O resultado do aprendizado: os anos como a matriz os mostra, as somas aprendidas de cada campo e os grupos neutros. */
 interface Resultado {
   readonly anos: readonly AnoDaMatriz[];
-  readonly somas: ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>;
+  readonly somas: ReadonlyMap<CampoDoInforme, SomasDoCampo>;
   readonly neutros: readonly GrupoNeutro[];
 }
 

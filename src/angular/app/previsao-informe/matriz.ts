@@ -13,6 +13,7 @@ import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
 import { Formula } from "./formula";
 import type { GrupoNeutro } from "./neutros";
+import type { SomasDoCampo } from "./treino";
 import { Reais } from "../util/reais";
 
 type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "ignorado";
@@ -111,6 +112,9 @@ function escreve({ terms }: Summation<string>): string {
                 <app-formula [texto]="formula.texto" [termos]="formula.termos"/>
               } @else {
                 sem fórmula
+              }
+              @if (linha.incompleta) {
+                <span class="incompleta">busca incompleta</span>
               }
             </td>
             @for (c of linha.celulas; track $index) {
@@ -245,6 +249,12 @@ function escreve({ terms }: Summation<string>): string {
         --mat-select-trigger-text-font: monospace;
         --mat-select-trigger-text-size: inherit;
         --mat-select-trigger-text-line-height: inherit;
+      }
+
+      .incompleta {
+        display: block;
+        font: var(--mat-sys-label-small);
+        color: #7a4b00;
       }
 
       &.ausente {
@@ -387,7 +397,7 @@ export class Matriz {
   /** Os anos do acervo: uma coluna para cada, inclusive os ignorados. */
   readonly anos = input.required<readonly AnoDaMatriz[]>();
   /** As somas aprendidas de cada campo, da melhor para a pior, na ordem do informe; nenhuma no campo sem soma. */
-  readonly somas = input.required<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>();
+  readonly somas = input.required<ReadonlyMap<CampoDoInforme, SomasDoCampo>>();
   /** Os grupos neutros dos anos, na ordem em que aparecem. */
   readonly neutros = input.required<readonly GrupoNeutro[]>();
 
@@ -410,7 +420,7 @@ export class Matriz {
   protected readonly mostraTodos = signal(false);
   protected readonly visiveis = computed(() =>
     this.mostraTodos() ? [...this.globais(), ...this.parciais()] : this.globais());
-  protected readonly linhas = computed(() => [...this.somas()].map(([campo, somas]) => {
+  protected readonly linhas = computed(() => [...this.somas()].map(([campo, { somas, incompleta }]) => {
     const escolhida = this.escolhas().get(campo) ?? 0;
     const soma = somas[escolhida];
     return {
@@ -419,6 +429,7 @@ export class Matriz {
       somas: somas.map(escreve),
       escolhida,
       formula: soma && { texto: escreve(soma), termos: soma.terms.length },
+      incompleta,
       celulas: this.anos().map(ano => celula(ano, campo, soma)),
     };
   }));
