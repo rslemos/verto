@@ -110,13 +110,14 @@ describe("Entrada", () => {
     await expect.element(tela.getByRole("button", { name: "Aprender e prever" })).toBeInViewport({ ratio: 1 });
   });
 
-  it("não deixa aprender sem nenhum exemplo", async () => {
+  it("sem nenhum exemplo, troca o botão por um aviso", async () => {
     const { tela } = monta();
 
     await ano(tela, 2025).getByRole("radio", { name: "Previsão" }).click();
     await ano(tela, 2023).getByRole("radio", { name: "Ignorado" }).click();
 
-    await expect.element(tela.getByRole("button", { name: "Aprender e prever" })).toBeDisabled();
+    await expect.element(tela.getByRole("button", { name: "Aprender e prever" })).not.toBeInTheDocument();
+    await expect.element(tela.getByText("Escolha ao menos um ano como Exemplo.")).toBeVisible();
   });
 
   it("avisa quando não há nada importado", async () => {
