@@ -19,6 +19,7 @@ const ANOS: AnoDaMatriz[] = [
       ano: 2026,
       verbas: new Map([
         ["Q001", 13000000n], ["Q130", 1200000n], ["Q900", -2000000n], ["Q901", -1000000n], ["MO03", 50000n], ["MZ03", -40000n],
+        ["7A01", 3000n], ["7B01", -3000n],
       ]),
       campos: new Map([["tributaveis.impostoRetido", 3100000n]]),
     },
@@ -29,7 +30,7 @@ const ANOS: AnoDaMatriz[] = [
       ano: 2025,
       verbas: new Map([
         ["Q001", 12000000n], ["Q130", 1000000n], ["Q900", -2000000n], ["Q901", -700000n], ["MO03", 50000n], ["MZ03", -50000n],
-        ["0Z90", 1000n], ["2Z90", -1000n],
+        ["0Z90", 1000n], ["2Z90", -1000n], ["7A01", 3000n], ["7B01", -1000n],
       ]),
       campos: new Map([
         ["tributaveis.totalDosRendimentos", 13000000n], ["tributaveis.impostoRetido", 2700000n], ["isentos.molestiaGrave", 0n],
@@ -49,7 +50,7 @@ const APRENDIZADOS = new Map<CampoDoInforme, EventoDoTreino>([
   ["isentos.molestiaGrave", { tipo: "sem-formula" }],
 ]);
 
-const NEUTROS = [["0Z90", "2Z90"], ["MO03", "MZ03"]];
+const NEUTROS = [["0Z90", "2Z90"], ["MO03", "MZ03"], ["7A01", "7B01"]];
 
 @Component({
   imports: [Matriz],
@@ -143,6 +144,19 @@ describe("Matriz", () => {
     const grupos = tela.getByRole("rowgroup").filter({ hasText: "Grupos neutros" });
     await expect.element(grupos.getByRole("row", { name: "MO03 + MZ03 100,00 soma zero" })).toBeVisible();
     await expect.element(grupos.getByRole("row", { name: "0Z90 + 2Z90 soma zero" })).toBeVisible();
+  });
+
+  it("mostra o grupo que não zera em todo exemplo só quando o usuário pede", async () => {
+    const tela = monta();
+    const parcial = tela.getByRole("row", { name: "7A01 + 7B01 soma zero 20,00" });
+    await expect.element(tela.getByRole("row", { name: /^MO03 \+ MZ03/ })).toBeVisible();
+    await expect.element(parcial).not.toBeInTheDocument();
+
+    await tela.getByRole("radio", { name: "Todos (3)" }).click();
+    await expect.element(parcial).toBeVisible();
+
+    await tela.getByRole("radio", { name: "Em todos os exemplos (2)" }).click();
+    await expect.element(parcial).not.toBeInTheDocument();
   });
 
   it("explica o que é um grupo neutro", async () => {
