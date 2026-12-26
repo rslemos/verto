@@ -13,8 +13,8 @@ export interface Exemplo {
 }
 
 /**
- * As somas de verbas de cada campo do informe: todas as que dão o campo em todos os exemplos. Campo sem soma: lista
- * vazia.
+ * As somas de verbas de cada campo do informe: todas as que dão o campo em todos os exemplos, da melhor para a pior.
+ * Campo sem soma: lista vazia.
  */
 export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, readonly Summation<string>[]> {
   const codigos = new Set(exemplos.flatMap(e => [...e.verbas.keys()]));
@@ -22,10 +22,23 @@ export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, readon
     codigo,
     exemplos.map(e => e.verbas.get(codigo) ?? 0n),
   ]));
+  const presenca = new Map([...codigos].map(codigo => [codigo, exemplos.filter(e => e.verbas.has(codigo)).length]));
   return new Map(TODOS_OS_CAMPOS.map(campo => [
     campo,
-    exemplos.length === 0 ? [] : somasDoCampo(verbas, exemplos, campo),
+    exemplos.length === 0 ? [] : somasDoCampo(verbas, exemplos, campo).sort(ranking(presenca)),
   ]));
+}
+
+/**
+ * A melhor soma primeiro. Critérios, nesta ordem: menos verbas; verbas presentes em mais exemplos, por serem mais
+ * estáveis; a ordem dos códigos, para o ranking não depender da ordem da busca.
+ */
+function ranking(presenca: ReadonlyMap<string, number>): (a: Summation<string>, b: Summation<string>) => number {
+  const estabilidade = (soma: Summation<string>) => soma.terms.reduce((total, codigo) => total + (presenca.get(codigo) ?? 0), 0);
+  const chave = (soma: Summation<string>) => (soma.negative ? "−" : "") + [...soma.terms].sort().join(" + ");
+  return (a, b) => a.terms.length - b.terms.length
+    || estabilidade(b) - estabilidade(a)
+    || chave(a).localeCompare(chave(b));
 }
 
 function somasDoCampo(
