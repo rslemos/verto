@@ -16,10 +16,10 @@ import type { AnoDaMatriz } from "./matriz";
 import { treina } from "./treino";
 import type { Exemplo } from "./treino";
 
-/** O resultado do aprendizado: os anos como a matriz os mostra, a soma aprendida de cada campo e os grupos neutros. */
+/** O resultado do aprendizado: os anos como a matriz os mostra, as somas aprendidas de cada campo e os grupos neutros. */
 interface Resultado {
   readonly anos: readonly AnoDaMatriz[];
-  readonly somas: ReadonlyMap<CampoDoInforme, Summation<string> | undefined>;
+  readonly somas: ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>;
   readonly neutros: readonly GrupoNeutro[];
 }
 
@@ -103,9 +103,7 @@ export class PrevisaoInforme {
     const exemplos = anos.flatMap(ano => ano.papel === "exemplo" ? [exemplo(ano.somas)] : []);
     const verbasDos = (qual: Papel) => anos.flatMap(ano => ano.papel !== "ignorado" && ano.papel === qual ? [ano.somas.verbas] : []);
     const neutros = paresNeutros(verbasDos("exemplo"), verbasDos("previsao"));
-    // a matriz mostra a melhor soma de cada campo
-    const somasAprendidas = new Map([...treina(exemplos)].map(([campo, somas]) => [campo, somas[0]]));
-    this.resultado.set({ anos, somas: somasAprendidas, neutros });
+    this.resultado.set({ anos, somas: treina(exemplos), neutros });
   }
 
   /** De volta à entrada, com os papéis escolhidos. */
