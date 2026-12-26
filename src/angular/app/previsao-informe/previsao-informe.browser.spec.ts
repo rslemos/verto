@@ -40,13 +40,15 @@ class AcervoFalso {
 }
 
 let acervo: AcervoFalso;
+let aprendizado: AprendizadoSemWorker;
 
 beforeEach(() => {
   acervo = new AcervoFalso();
+  aprendizado = new AprendizadoSemWorker();
   TestBed.configureTestingModule({
     providers: [
       { provide: AcervoDaPrevisao, useValue: acervo },
-      { provide: Aprendizado, useClass: AprendizadoSemWorker },
+      { provide: Aprendizado, useValue: aprendizado },
     ],
   });
 });
@@ -82,6 +84,16 @@ describe("PrevisaoInforme", () => {
 
     await expect.element(tela.getByRole("columnheader", { name: "2024" })).toBeVisible();
     expect(acervo.pedidos).toEqual([2026, 2025]);
+  });
+
+  it("abandona a busca na volta à escolha dos anos", async () => {
+    const tela = monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+    expect(aprendizado.abandonados).toBe(0);
+
+    await tela.getByRole("button", { name: "Voltar à escolha dos anos" }).click();
+
+    await expect.poll(() => aprendizado.abandonados).toBe(1);
   });
 
   it("volta à escolha dos anos com os papéis escolhidos", async () => {
