@@ -2,21 +2,23 @@ import { Vector } from "./vector";
 
 /**
  * Os limites da busca: `maxTerms`, o máximo de itens de uma solução; `forbidden`, os grupos de itens que nenhuma
- * solução pode conter inteiros.
+ * solução pode conter inteiros; `maxNodes`, o máximo de nós da árvore que a busca visita.
  */
 export interface SubsetSumOptions<T> {
   readonly maxTerms?: number;
   readonly forbidden?: readonly (readonly T[])[];
+  readonly maxNodes?: number;
 }
 
 /**
  * Subset sum multidimensional: os subconjuntos dos itens cuja soma dos vetores dá o alvo em todas as coordenadas ao
- * mesmo tempo, um de cada vez.
+ * mesmo tempo, um de cada vez. No fim, `true` se a busca foi até o fim; `false` se parou no máximo de nós.
  * Busca em profundidade com poda por limites (branch and bound).
  */
 export function* subsetSums<T>(
-  items: ReadonlyMap<T, Vector>, target: Vector, { maxTerms = Infinity, forbidden = [] }: SubsetSumOptions<T> = {},
-): Generator<T[], void, undefined> {
+  items: ReadonlyMap<T, Vector>, target: Vector,
+  { maxTerms = Infinity, forbidden = [], maxNodes = Infinity }: SubsetSumOptions<T> = {},
+): Generator<T[], boolean, undefined> {
   const zero = Vector.zero(target.dimension);
   // do item de maior norma para o de menor: as podas valem mais cedo
   const order = [...items]
@@ -36,7 +38,9 @@ export function* subsetSums<T>(
     lower.unshift(l);
   }
 
+  let nodes = 0;
   function* search(i: number, rest: Vector, chosen: readonly T[]): Generator<T[], void, undefined> {
+    if (++nodes > maxNodes) return;
     if (!rest.between(bound(lower, i), bound(upper, i))) return;
     const next = order[i];
     // a solução só conta no fim da lista: antes, ainda faltaria decidir os itens que restam
@@ -58,6 +62,7 @@ export function* subsetSums<T>(
   }
 
   yield* search(0, target, []);
+  return nodes <= maxNodes;
 }
 
 function bound(bounds: readonly Vector[], i: number): Vector {

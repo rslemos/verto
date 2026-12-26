@@ -27,6 +27,26 @@ describe("subsetSums", () => {
     expect(solucoes).toEqual(["c"]);
   });
 
+  it("para no máximo de nós, e diz que não foi até o fim", () => {
+    const vetores = new Map(Array.from({ length: 20 }, (_, i) => [`x${i}`, Vector.of([1n])]));
+    const busca = subsetSums(vetores, Vector.of([10n]), { maxNodes: 100 });
+
+    let fim = busca.next();
+    while (!fim.done) fim = busca.next();
+
+    expect(fim.value).toBe(false);
+  });
+
+  it("diz que foi até o fim, sem máximo de nós", () => {
+    const vetores = new Map(Object.entries({ a: [1n], b: [2n] }).map(([n, v]) => [n, Vector.of(v)]));
+    const busca = subsetSums(vetores, Vector.of([3n]));
+
+    let fim = busca.next();
+    while (!fim.done) fim = busca.next();
+
+    expect(fim.value).toBe(true);
+  });
+
   it("dá todas as soluções, cada uma uma vez", () => {
     const vetores = new Map(Object.entries({ a: [1n, 1n], b: [1n, 1n], c: [2n, 2n] }).map(([n, v]) => [n, Vector.of(v)]));
 

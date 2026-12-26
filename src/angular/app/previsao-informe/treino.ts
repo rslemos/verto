@@ -25,6 +25,8 @@ const NENHUMA: SomasDoCampo = { somas: [], incompleta: false };
 
 // guarda só: na prática, um campo não deve ter tantas somas
 const TETO = 50;
+// achado no dado real: com quatro exemplos, a busca completa travou a janela por minutos
+const ORCAMENTO = 500_000;
 
 function emOrdem(
   { somas, incompleta }: SomasDoCampo, ordem: (a: Summation<string>, b: Summation<string>) => number,
@@ -85,18 +87,23 @@ function somasDoCampo(
 /**
  * As somas de verbas que dão o campo em todos os anos, sem nenhum grupo neutro inteiro: primeiro as do campo, depois as
  * do oposto dele. O desconto entra negativo nos pagamentos, e o campo do informe é positivo: um campo feito de
- * descontos é a soma negativa. Acima do teto, a busca para.
+ * descontos é a soma negativa. Acima do teto, ou no orçamento de nós de cada busca, a busca para.
  * Verbas: o total pago em cada ano, pelo código.
  */
 export function treinaCampo(
   verbas: ReadonlyMap<string, Vector>, campo: Vector, neutros: readonly GrupoNeutro[],
 ): SomasDoCampo {
   const somas: Summation<string>[] = [];
+  let incompleta = false;
   for (const [negative, alvo] of [[false, campo], [true, campo.negate()]] as const) {
-    for (const terms of subsetSums(verbas, alvo, { forbidden: neutros })) {
+    const busca = subsetSums(verbas, alvo, { forbidden: neutros, maxNodes: ORCAMENTO });
+    let passo = busca.next();
+    while (!passo.done) {
       if (somas.length === TETO) return { somas, incompleta: true };
-      somas.push(new Summation(negative, terms));
+      somas.push(new Summation(negative, passo.value));
+      passo = busca.next();
     }
+    if (!passo.value) incompleta = true;
   }
-  return { somas, incompleta: false };
+  return { somas, incompleta };
 }
