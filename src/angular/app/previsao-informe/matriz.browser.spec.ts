@@ -9,6 +9,7 @@ import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { Summation } from "../subset-sum/summation";
+import type { SomasDoCampo } from "./treino";
 
 // inventado
 const ANOS: AnoDaMatriz[] = [
@@ -39,11 +40,12 @@ const ANOS: AnoDaMatriz[] = [
   { ano: 2024, papel: "ignorado" },
 ];
 
-const SOMAS = new Map<CampoDoInforme, readonly Summation<string>[]>([
-  ["tributaveis.totalDosRendimentos", [new Summation(false, ["Q001", "Q130"])]],
-  ["tributaveis.impostoRetido", [new Summation(true, ["Q900", "Q901"])]],
-  ["exclusivos.decimoTerceiro", [new Summation(false, ["Q130"]), new Summation(false, ["Q001"])]],
-  ["isentos.molestiaGrave", []],
+const SOMAS = new Map<CampoDoInforme, SomasDoCampo>([
+  ["tributaveis.totalDosRendimentos", { somas: [new Summation(false, ["Q001", "Q130"])], incompleta: false }],
+  ["tributaveis.impostoRetido", { somas: [new Summation(true, ["Q900", "Q901"])], incompleta: false }],
+  ["exclusivos.decimoTerceiro", { somas: [new Summation(false, ["Q130"]), new Summation(false, ["Q001"])], incompleta: false }],
+  ["isentos.diariasEAjudasDeCusto", { somas: [new Summation(false, ["Q130"])], incompleta: true }],
+  ["isentos.molestiaGrave", { somas: [], incompleta: false }],
 ]);
 
 const NEUTROS = [["0Z90", "2Z90"], ["MO03", "MZ03"]];
@@ -54,7 +56,7 @@ const NEUTROS = [["0Z90", "2Z90"], ["MO03", "MZ03"]];
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
-  readonly somas = signal<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>(SOMAS);
+  readonly somas = signal<ReadonlyMap<CampoDoInforme, SomasDoCampo>>(SOMAS);
   readonly neutros = signal<readonly (readonly string[])[]>(NEUTROS);
 }
 
@@ -105,6 +107,12 @@ describe("Matriz", () => {
 
     await expect.element(combo).toHaveTextContent("2 de 2: Q001");
     await expect.element(tela.getByRole("row", { name: /^13º salário 130\.000,00 previsto 120\.000,00 não bate/ })).toBeVisible();
+  });
+
+  it("avisa quando a busca das somas do campo ficou incompleta", async () => {
+    const tela = monta();
+
+    await expect.element(tela.getByRole("row", { name: /^Diárias e ajudas de custo/ }).getByText("busca incompleta")).toBeVisible();
   });
 
   it("mostra cada grupo neutro com a soma em cada ano: zero, nenhuma verba ou o valor", async () => {

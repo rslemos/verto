@@ -10,6 +10,7 @@ import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
 import type { GrupoNeutro } from "./neutros";
+import type { SomasDoCampo } from "./treino";
 import { Reais } from "../util/reais";
 
 type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "ignorado";
@@ -84,18 +85,21 @@ function escreve({ terms }: Summation<string>): string {
         @for (linha of linhas(); track linha.campo) {
           <tr>
             <th scope="row" class="nome">{{ linha.nome }}</th>
-            @if (linha.somas.length > 1) {
-              <td class="formula">
+            <td class="formula" [class.ausente]="!linha.formula">
+              @if (linha.somas.length > 1) {
                 <mat-select [value]="linha.escolhida" (valueChange)="escolhe(linha.campo, $event)"
                   [aria-label]="'Soma de ' + linha.nome">
                   @for (soma of linha.somas; track $index) {
                     <mat-option [value]="$index">{{ $index + 1 }} de {{ linha.somas.length }}: {{ soma }}</mat-option>
                   }
                 </mat-select>
-              </td>
-            } @else {
-              <td class="formula" [class.ausente]="!linha.formula">{{ linha.formula ?? "sem fórmula" }}</td>
-            }
+              } @else {
+                {{ linha.formula ?? "sem fórmula" }}
+              }
+              @if (linha.incompleta) {
+                <span class="incompleta">busca incompleta</span>
+              }
+            </td>
             @for (c of linha.celulas; track $index) {
               <td class="valor" [class]="c.situacao"
                 [attr.title]="c.informe === undefined ? null : 'informe: ' + (c.informe | reais)">
@@ -185,6 +189,12 @@ function escreve({ terms }: Summation<string>): string {
     .formula {
       font-family: monospace;
 
+      .incompleta {
+        display: block;
+        font: var(--mat-sys-label-small);
+        color: #7a4b00;
+      }
+
       &.ausente {
         font-family: inherit;
         color: var(--color-text-muted);
@@ -267,7 +277,7 @@ export class Matriz {
   /** Os anos do acervo: uma coluna para cada, inclusive os ignorados. */
   readonly anos = input.required<readonly AnoDaMatriz[]>();
   /** As somas aprendidas de cada campo, da melhor para a pior, na ordem do informe; nenhuma no campo sem soma. */
-  readonly somas = input.required<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>();
+  readonly somas = input.required<ReadonlyMap<CampoDoInforme, SomasDoCampo>>();
   /** Os grupos neutros dos anos, na ordem dos códigos. */
   readonly neutros = input.required<readonly GrupoNeutro[]>();
 
@@ -283,7 +293,7 @@ export class Matriz {
     nome: grupo.join(" + "),
     celulas: this.anos().map(ano => celulaNeutra(ano, grupo)),
   })));
-  protected readonly linhas = computed(() => [...this.somas()].map(([campo, somas]) => {
+  protected readonly linhas = computed(() => [...this.somas()].map(([campo, { somas, incompleta }]) => {
     const escolhida = this.escolhas().get(campo) ?? 0;
     const soma = somas[escolhida];
     return {
@@ -292,6 +302,7 @@ export class Matriz {
       somas: somas.map(escreve),
       escolhida,
       formula: soma && escreve(soma),
+      incompleta,
       celulas: this.anos().map(ano => celula(ano, campo, soma)),
     };
   }));
