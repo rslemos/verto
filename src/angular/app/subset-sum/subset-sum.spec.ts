@@ -19,6 +19,14 @@ describe("subsetSums", () => {
     expect(solucoes.sort()).toEqual(["", "a + b", "b + e", "c + d"]);
   });
 
+  it("não dá solução que contém um grupo proibido inteiro", () => {
+    const vetores = new Map(Object.entries({ a: [1n], b: [-1n], c: [2n] }).map(([n, v]) => [n, Vector.of(v)]));
+
+    const solucoes = [...subsetSums(vetores, Vector.of([2n]), { forbidden: [["a", "b"]] })].map(s => [...s].sort().join(" + "));
+
+    expect(solucoes).toEqual(["c"]);
+  });
+
   it("acha os itens cuja soma dá o alvo em todas as coordenadas", () => {
     const items = { a: [1000n, 1100n], b: [300n, 0n], c: [50n, 70n] };
 

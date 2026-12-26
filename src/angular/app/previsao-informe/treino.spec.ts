@@ -19,7 +19,7 @@ describe("treinaCampo", () => {
       Q900: [-100n, -110n],
     });
 
-    expect(treinaCampo(totais, Vector.of([1000n, 1100n]))).toEqual(new Summation(false, ["Q001"]));
+    expect(treinaCampo(totais, Vector.of([1000n, 1100n]), [])).toEqual(new Summation(false, ["Q001"]));
   });
 
   it("dá o campo feito de descontos pela soma negativa", () => {
@@ -29,14 +29,14 @@ describe("treinaCampo", () => {
       Q901: [-20n, -30n],
     });
 
-    const soma = treinaCampo(totais, Vector.of([120n, 140n]));
+    const soma = treinaCampo(totais, Vector.of([120n, 140n]), []);
 
     expect(soma?.negative).toBe(true);
     expect(new Set(soma?.terms)).toEqual(new Set(["Q900", "Q901"]));
   });
 
   it("não dá soma quando nem o campo nem o oposto dele batem", () => {
-    expect(treinaCampo(verbas({ Q001: [1000n, 1100n] }), Vector.of([500n, 1100n]))).toBeUndefined();
+    expect(treinaCampo(verbas({ Q001: [1000n, 1100n] }), Vector.of([500n, 1100n]), [])).toBeUndefined();
   });
 });
 
@@ -64,6 +64,26 @@ describe("treina", () => {
     expect(somas.get("tributaveis.totalDosRendimentos")).toEqual(new Summation(false, ["Q001"]));
     expect(somas.get("tributaveis.impostoRetido")).toEqual(new Summation(true, ["Q900"]));
     expect(somas.get("exclusivos.decimoTerceiro")).toEqual(new Summation(false, ["Q130"]));
+  });
+
+  it("não aceita soma com um par neutro inteiro em todos os exemplos", () => {
+    const exemplos: Exemplo[] = [1000n, 2000n].map(salario => ({
+      verbas: new Map([["Q001", salario], ["MO03", 500n], ["MZ03", -500n]]),
+      campos: new Map([["tributaveis.totalDosRendimentos", salario]]),
+    }));
+
+    expect(treina(exemplos).get("tributaveis.totalDosRendimentos")).toEqual(new Summation(false, ["Q001"]));
+  });
+
+  it("aceita o par que não zera em algum exemplo", () => {
+    const exemplos: Exemplo[] = [
+      { verbas: new Map([["Q001", 1000n], ["MO03", 500n], ["MZ03", -500n]]), campos: new Map([["tributaveis.totalDosRendimentos", 1000n]]) },
+      { verbas: new Map([["Q001", 2000n], ["MO03", 500n], ["MZ03", -400n]]), campos: new Map([["tributaveis.totalDosRendimentos", 2100n]]) },
+    ];
+
+    const soma = treina(exemplos).get("tributaveis.totalDosRendimentos");
+
+    expect([...soma?.terms ?? []].sort()).toEqual(["MO03", "MZ03", "Q001"]);
   });
 
   it("não dá soma ao campo que nenhum conjunto de verbas explica", () => {
