@@ -103,7 +103,9 @@ export class PrevisaoInforme {
     const exemplos = anos.flatMap(ano => ano.papel === "exemplo" ? [exemplo(ano.somas)] : []);
     const verbasDos = (qual: Papel) => anos.flatMap(ano => ano.papel !== "ignorado" && ano.papel === qual ? [ano.somas.verbas] : []);
     const neutros = paresNeutros(verbasDos("exemplo"), verbasDos("previsao"));
-    this.resultado.set({ anos, somas: treina(exemplos), neutros });
+    // a matriz mostra a primeira soma de cada campo
+    const somasAprendidas = new Map([...treina(exemplos)].map(([campo, somas]) => [campo, somas[0]]));
+    this.resultado.set({ anos, somas: somasAprendidas, neutros });
   }
 
   /** De volta à entrada, com os papéis escolhidos. */
