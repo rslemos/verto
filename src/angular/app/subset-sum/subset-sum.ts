@@ -40,6 +40,16 @@ export function* subsetSums<T>(
   const upper = [...positives, zeros].map((_, i) => positives.slice(i).reduce(add, zeros));
   const lower = [...negatives, zeros].map((_, i) => negatives.slice(i).reduce(add, zeros));
 
+  const position = new Map(order.map(({ item }, i) => [item, i]));
+  // para cada item, os grupos proibidos que terminam nele, sem o próprio item: se o resto do grupo já foi escolhido, o
+  // item o completaria. Um grupo com item fora da lista (os de valor zero) nunca se completa
+  const completes: (readonly T[])[][] = order.map(() => []);
+  for (const group of forbidden) {
+    const positions = group.map(item => position.get(item) ?? Infinity);
+    const last = Math.max(...positions);
+    completes[last]?.push(group.filter((_, k) => positions[k] !== last));
+  }
+
   // a fração da árvore percorrida antes de um nó. A busca tenta cada item primeiro dentro e depois fora: item de fora é
   // ramo já percorrido. O ramo do primeiro item é metade da árvore; o do segundo, um quarto; e assim por diante
   const explored = (i: number, chosen: readonly T[]) => order.slice(0, i)
@@ -61,10 +71,9 @@ export function* subsetSums<T>(
       if (isZero(rest)) yield [...chosen];
       return;
     }
-    const chosenWithNext = [...chosen, next.item];
     // o item que completaria um grupo proibido fica de fora
-    if (!forbidden.some(group => group.every(item => chosenWithNext.includes(item)))) {
-      yield* search(i + 1, subtract(rest, next.v), chosenWithNext);
+    if (!completes[i]?.some(others => others.every(item => chosen.includes(item)))) {
+      yield* search(i + 1, subtract(rest, next.v), [...chosen, next.item]);
     }
     yield* search(i + 1, rest, chosen);
   }
