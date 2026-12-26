@@ -62,10 +62,14 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
       </ol>
     }
     <div class="acoes">
-      <button matFab extended type="button" [disabled]="!podeAprender()" (click)="aprende.emit()">
-        <svg matButtonIcon viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-        Aprender e prever
-      </button>
+      @if (podeAprender()) {
+        <button matFab extended type="button" (click)="aprende.emit()">
+          <svg matButtonIcon viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          Aprender e prever
+        </button>
+      } @else if (anos().length > 0) {
+        <p class="falta">Escolha ao menos um ano como Exemplo.</p>
+      }
     </div>
   `,
   styles: [`
@@ -215,6 +219,15 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
         height: 24px;
         fill: currentColor;
       }
+    }
+
+    .falta {
+      margin: 0;
+      padding: 16px 20px;
+      box-shadow: var(--mat-sys-level3);
+      border-radius: 12px;
+      background: var(--color-surface);
+      font: var(--mat-sys-title-small);
     }
   `],
 })
