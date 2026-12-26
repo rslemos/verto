@@ -18,12 +18,13 @@ export type SomasAprendidas = ReadonlyMap<CampoDoInforme, readonly Summation<str
  */
 @Injectable({ providedIn: "root" })
 export class Aprendizado {
-  /** Começa o treino, e já devolve as somas: todo campo em aprendizado, até o treino terminar. */
+  /** Começa o treino, e já devolve as somas: todo campo em aprendizado, até chegarem as dele. */
   treina(exemplos: readonly Exemplo[]): Signal<SomasAprendidas> {
     const aprendidas = signal<SomasAprendidas>(new Map(TODOS_OS_CAMPOS.map(campo => [campo, undefined])));
     const worker = new Worker(new URL("./treino.worker", import.meta.url), { type: "module" });
-    worker.addEventListener("message", ({ data }: MessageEvent<ReadonlyMap<CampoDoInforme, readonly Copiada[]>>) => {
-      aprendidas.set(new Map([...data].map(([campo, somas]) => [campo, somas.map(s => new Summation(s.negative, s.terms))])));
+    worker.addEventListener("message", ({ data }: MessageEvent<readonly [CampoDoInforme, readonly Copiada[]]>) => {
+      const [campo, somas] = data;
+      aprendidas.update(antes => new Map([...antes, [campo, somas.map(s => new Summation(s.negative, s.terms))]]));
     });
     worker.postMessage(exemplos);
     return aprendidas.asReadonly();

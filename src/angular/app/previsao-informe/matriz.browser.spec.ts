@@ -147,6 +147,21 @@ describe("Matriz", () => {
     await expect.element(tela.getByRole("row", { name: /^13º salário 130\.000,00 previsto 120\.000,00 não bate/ })).toBeVisible();
   });
 
+  it("mantém a soma escolhida quando outro campo fica pronto", async () => {
+    const fixture = TestBed.createComponent(Hospedeiro);
+    fixture.componentInstance.somas.set(new Map([...SOMAS, ["tributaveis.impostoRetido", undefined]]));
+    fixture.detectChanges();
+    const tela = page.elementLocator(fixture.nativeElement);
+    const combo = tela.getByRole("combobox", { name: "Soma de 13º salário" });
+    await combo.click();
+    await page.getByRole("option", { name: "2 de 2: Q001" }).click();
+
+    fixture.componentInstance.somas.set(SOMAS);
+
+    await expect.element(tela.getByText("Q900 + Q901", { exact: true })).toBeVisible();
+    await expect.element(combo).toHaveTextContent("2 de 2: Q001");
+  });
+
   it("corta em 3 linhas a fórmula no combo e nas opções, e abre só a do combo", async () => {
     const outra = new Summation(false, [...GRANDE.terms, "Q900"]);
     const tela = monta("400px", new Map([["tributaveis.totalDosRendimentos", [GRANDE, outra]]]));

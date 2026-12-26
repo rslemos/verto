@@ -73,7 +73,7 @@ const EXEMPLOS: Exemplo[] = [
 
 describe("treina", () => {
   it("treina a soma de cada campo nos exemplos", () => {
-    const somas = treina(EXEMPLOS);
+    const somas = new Map(treina(EXEMPLOS));
 
     expect(somas.get("tributaveis.totalDosRendimentos")).toEqual([new Summation(false, ["Q001"])]);
     expect(somas.get("tributaveis.impostoRetido")).toEqual([new Summation(true, ["Q900"])]);
@@ -93,7 +93,7 @@ describe("treina", () => {
       },
     ];
 
-    const somas = treina(exemplos).get("tributaveis.totalDosRendimentos") ?? [];
+    const somas = new Map(treina(exemplos)).get("tributaveis.totalDosRendimentos") ?? [];
 
     expect(somas.map(soma => [...soma.terms].sort().join(" + "))).toEqual(["E", "X", "A + B", "C + D"]);
   });
@@ -104,7 +104,7 @@ describe("treina", () => {
       campos: new Map([["tributaveis.totalDosRendimentos", salario]]),
     }));
 
-    expect(treina(exemplos).get("tributaveis.totalDosRendimentos")).toEqual([new Summation(false, ["Q001"])]);
+    expect(new Map(treina(exemplos)).get("tributaveis.totalDosRendimentos")).toEqual([new Summation(false, ["Q001"])]);
   });
 
   it("aceita o par que não zera em algum exemplo", () => {
@@ -113,7 +113,7 @@ describe("treina", () => {
       { verbas: new Map([["Q001", 2000n], ["MO03", 500n], ["MZ03", -400n]]), campos: new Map([["tributaveis.totalDosRendimentos", 2100n]]) },
     ];
 
-    const somas = treina(exemplos).get("tributaveis.totalDosRendimentos") ?? [];
+    const somas = new Map(treina(exemplos)).get("tributaveis.totalDosRendimentos") ?? [];
 
     expect(somas.map(soma => [...soma.terms].sort().join(" + "))).toEqual(["MO03 + MZ03 + Q001"]);
   });
@@ -122,20 +122,20 @@ describe("treina", () => {
     const errado = new Map([["tributaveis.totalDosRendimentos", 999n]]);
     const exemplos = EXEMPLOS.map((e, i) => i === 1 ? { ...e, campos: errado } : e);
 
-    expect(treina(exemplos).get("tributaveis.totalDosRendimentos")).toEqual([]);
+    expect(new Map(treina(exemplos)).get("tributaveis.totalDosRendimentos")).toEqual([]);
   });
 
   it("não dá soma ao campo que algum exemplo não leu", () => {
-    expect(treina(EXEMPLOS).get("isentos.molestiaGrave")).toEqual([]);
+    expect(new Map(treina(EXEMPLOS)).get("isentos.molestiaGrave")).toEqual([]);
   });
 
   it("não dá soma ao campo zerado em todo exemplo", () => {
     const exemplos = EXEMPLOS.map(e => ({ ...e, campos: new Map([...e.campos, ["isentos.jurosDeMora", 0n]]) }));
 
-    expect(treina(exemplos).get("isentos.jurosDeMora")).toEqual([]);
+    expect(new Map(treina(exemplos)).get("isentos.jurosDeMora")).toEqual([]);
   });
 
   it("não treina nada sem exemplo", () => {
-    expect([...treina([]).values()].every(somas => somas.length === 0)).toBe(true);
+    expect([...new Map(treina([])).values()].every(somas => somas.length === 0)).toBe(true);
   });
 });
