@@ -1,0 +1,47 @@
+import { describe } from "vitest";
+import { expect } from "vitest";
+import { it } from "vitest";
+import { subsetSum } from "./subset-sum";
+import { Vector } from "./vector";
+
+function solucao(items: { readonly [nome: string]: readonly bigint[] }, target: readonly bigint[]): Set<string> | undefined {
+  const vetores = new Map(Object.entries(items).map(([nome, v]) => [nome, Vector.of(v)]));
+  const s = subsetSum(vetores, Vector.of(target));
+  return s && new Set(s);
+}
+
+describe("subsetSum", () => {
+  it("acha os itens cuja soma dá o alvo em todas as coordenadas", () => {
+    const items = { a: [1000n, 1100n], b: [300n, 0n], c: [50n, 70n] };
+
+    expect(solucao(items, [1050n, 1170n])).toEqual(new Set(["a", "c"]));
+  });
+
+  it("aceita item negativo", () => {
+    const items = { a: [1000n, 1100n], b: [-100n, -110n] };
+
+    expect(solucao(items, [900n, 990n])).toEqual(new Set(["a", "b"]));
+  });
+
+  it("recusa o subconjunto que dá o alvo numa coordenada só", () => {
+    const items = { a: [1000n, 1100n], b: [50n, 60n], c: [50n, 70n] };
+
+    expect(solucao(items, [1050n, 1170n])).toEqual(new Set(["a", "c"]));
+  });
+
+  it("não acha nada quando nenhum subconjunto dá o alvo", () => {
+    const items = { a: [1000n, 1100n], b: [300n, 0n] };
+
+    expect(solucao(items, [1001n, 1100n])).toBeUndefined();
+  });
+
+  it("dá o alvo zero com o subconjunto vazio", () => {
+    expect(solucao({ a: [1000n, 1100n] }, [0n, 0n])).toEqual(new Set());
+  });
+
+  it("deixa de fora o item zero", () => {
+    const items = { zero: [0n, 0n], a: [1000n, 1100n] };
+
+    expect(solucao(items, [1000n, 1100n])).toEqual(new Set(["a"]));
+  });
+});
