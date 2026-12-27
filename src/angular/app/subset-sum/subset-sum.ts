@@ -2,11 +2,13 @@ import { nonUndefined } from "../util/non-undefined";
 import { add, between, isZero, max, maxNorm, min, subtract, zero } from "./vector";
 
 /**
- * Subset sum multidimensional: o primeiro subconjunto dos itens cuja soma dos vetores dá o alvo em todas as
- * coordenadas ao mesmo tempo; `undefined` se nenhum dá.
- * Busca em profundidade com poda por limites (branch and bound), que para na primeira solução.
+ * Subset sum multidimensional: os subconjuntos dos itens cuja soma dos vetores dá o alvo em todas as coordenadas ao
+ * mesmo tempo, um de cada vez.
+ * Busca em profundidade com poda por limites (branch and bound).
  */
-export function subsetSum<T>(items: ReadonlyMap<T, readonly bigint[]>, target: readonly bigint[]): T[] | undefined {
+export function* subsetSums<T>(
+  items: ReadonlyMap<T, readonly bigint[]>, target: readonly bigint[],
+): Generator<T[], void, undefined> {
   const zeros = zero(target.length);
   // do item de maior norma para o de menor: as podas valem mais cedo
   const order = [...items]
@@ -17,21 +19,24 @@ export function subsetSum<T>(items: ReadonlyMap<T, readonly bigint[]>, target: r
   // do índice i em diante, o máximo e o mínimo que os itens que restam ainda conseguem somar, coordenada a coordenada
   const positives = order.map(({ v }) => max(v, zeros));
   const negatives = order.map(({ v }) => min(v, zeros));
-  const upper = positives.map((_, i) => positives.slice(i).reduce(add, zeros));
-  const lower = negatives.map((_, i) => negatives.slice(i).reduce(add, zeros));
+  const upper = [...positives, zeros].map((_, i) => positives.slice(i).reduce(add, zeros));
+  const lower = [...negatives, zeros].map((_, i) => negatives.slice(i).reduce(add, zeros));
 
-  function search(i: number, rest: readonly bigint[], chosen: readonly T[]): T[] | undefined {
-    if (isZero(rest)) return [...chosen];
-    const next = order[i];
-    if (next === undefined) return undefined;
+  function* search(i: number, rest: readonly bigint[], chosen: readonly T[]): Generator<T[], void, undefined> {
     const floor = nonUndefined(lower[i], () => `Sem piso para o item ${i}`);
     const ceiling = nonUndefined(upper[i], () => `Sem teto para o item ${i}`);
-    if (!between(rest, floor, ceiling)) return undefined;
-    return search(i + 1, subtract(rest, next.v), [...chosen, next.item])
-      ?? search(i + 1, rest, chosen);
+    if (!between(rest, floor, ceiling)) return;
+    const next = order[i];
+    // no fim da lista, os limites valem zero: passar na poda é dar o alvo
+    if (next === undefined) {
+      yield [...chosen];
+      return;
+    }
+    yield* search(i + 1, subtract(rest, next.v), [...chosen, next.item]);
+    yield* search(i + 1, rest, chosen);
   }
 
-  return search(0, target, []);
+  yield* search(0, target, []);
 }
 
 function compare(a: bigint, b: bigint): number {

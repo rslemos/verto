@@ -1,11 +1,13 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
+import { linkedSignal } from "@angular/core";
 import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
 import { Formula } from "./formula";
+import type { FormulaEscrita } from "./formula";
 import { Reais } from "../util/reais";
 
 type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "ignorado";
@@ -41,8 +43,8 @@ function celula(ano: AnoDaMatriz, campo: CampoDoInforme, soma: Summation<string>
 }
 
 // a soma negativa sai sem o sinal: o campo do informe é positivo, e o sinal confunde mais do que ajuda
-function escreve({ terms }: Summation<string>): string {
-  return terms.length === 0 ? "nenhuma verba" : terms.join(" + ");
+function escreve({ terms }: Summation<string>): FormulaEscrita {
+  return { texto: terms.length === 0 ? "nenhuma verba" : terms.join(" + "), termos: terms.length };
 }
 
 /** A matriz campo × ano: a soma aprendida de cada campo e o valor de cada campo em cada ano. */
@@ -64,9 +66,10 @@ function escreve({ terms }: Summation<string>): string {
         @for (linha of linhas(); track linha.campo) {
           <tr>
             <th scope="row" class="nome">{{ linha.nome }}</th>
-            <td class="formula" [class.ausente]="!linha.formula">
-              @if (linha.formula; as formula) {
-                <app-formula [texto]="formula.texto" [termos]="formula.termos"/>
+            <td [class.ausente]="linha.formulas.length === 0">
+              @if (linha.formulas.length > 0) {
+                <app-formula [formulas]="linha.formulas" [campo]="linha.nome" [escolhida]="linha.escolhida"
+                  (escolhidaChange)="escolhe(linha.campo, $event)"/>
               } @else {
                 sem fórmula
               }
@@ -126,13 +129,8 @@ function escreve({ terms }: Summation<string>): string {
       font-weight: normal;
     }
 
-    .formula {
-      font-family: monospace;
-
-      &.ausente {
-        font-family: inherit;
-        color: var(--color-text-muted);
-      }
+    .ausente {
+      color: var(--color-text-muted);
     }
 
     .valor {
@@ -172,14 +170,29 @@ function escreve({ terms }: Summation<string>): string {
 export class Matriz {
   /** Os anos do acervo: uma coluna para cada, inclusive os ignorados. */
   readonly anos = input.required<readonly AnoDaMatriz[]>();
-  /** A soma aprendida de cada campo, na ordem do informe; `undefined` no campo sem soma. */
-  readonly somas = input.required<ReadonlyMap<CampoDoInforme, Summation<string> | undefined>>();
+  /** As somas aprendidas de cada campo, da melhor para a pior, na ordem do informe; nenhuma no campo sem soma. */
+  readonly somas = input.required<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>();
+
+  /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. Vale até o próximo aprendizado. */
+  private readonly escolhas = linkedSignal<ReadonlyMap<CampoDoInforme, number>>(() => {
+    this.somas();
+    return new Map();
+  });
 
   protected readonly situacoes = SITUACOES;
-  protected readonly linhas = computed(() => [...this.somas()].map(([campo, soma]) => ({
-    campo,
-    nome: CAMPOS[campo],
-    formula: soma && { texto: escreve(soma), termos: soma.terms.length },
-    celulas: this.anos().map(ano => celula(ano, campo, soma)),
-  })));
+  protected readonly linhas = computed(() => [...this.somas()].map(([campo, somas]) => {
+    const escolhida = this.escolhas().get(campo) ?? 0;
+    const soma = somas[escolhida];
+    return {
+      campo,
+      nome: CAMPOS[campo],
+      formulas: somas.map(escreve),
+      escolhida,
+      celulas: this.anos().map(ano => celula(ano, campo, soma)),
+    };
+  }));
+
+  protected escolhe(campo: CampoDoInforme, posicao: number): void {
+    this.escolhas.update(escolhas => new Map([...escolhas, [campo, posicao]]));
+  }
 }

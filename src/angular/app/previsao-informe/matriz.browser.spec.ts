@@ -28,16 +28,18 @@ const ANOS: AnoDaMatriz[] = [
       verbas: new Map([["Q001", 12000000n], ["Q130", 1000000n], ["Q900", -2000000n], ["Q901", -700000n]]),
       campos: new Map([
         ["tributaveis.totalDosRendimentos", 13000000n], ["tributaveis.impostoRetido", 2700000n], ["isentos.molestiaGrave", 0n],
+        ["exclusivos.decimoTerceiro", 1000000n],
       ]),
     },
   },
   { ano: 2024, papel: "ignorado" },
 ];
 
-const SOMAS = new Map<CampoDoInforme, Summation<string> | undefined>([
-  ["tributaveis.totalDosRendimentos", new Summation(false, ["Q001", "Q130"])],
-  ["tributaveis.impostoRetido", new Summation(true, ["Q900", "Q901"])],
-  ["isentos.molestiaGrave", undefined],
+const SOMAS = new Map<CampoDoInforme, readonly Summation<string>[]>([
+  ["tributaveis.totalDosRendimentos", [new Summation(false, ["Q001", "Q130"])]],
+  ["tributaveis.impostoRetido", [new Summation(true, ["Q900", "Q901"])]],
+  ["exclusivos.decimoTerceiro", [new Summation(false, ["Q130"]), new Summation(false, ["Q001"])]],
+  ["isentos.molestiaGrave", []],
 ]);
 
 const GRANDE = new Summation(false, Array.from({ length: 40 }, (_, i) => `Q${100 + i}`));
@@ -48,7 +50,7 @@ const GRANDE = new Summation(false, Array.from({ length: 40 }, (_, i) => `Q${100
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
-  readonly somas = signal<ReadonlyMap<CampoDoInforme, Summation<string> | undefined>>(SOMAS);
+  readonly somas = signal<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>(SOMAS);
 }
 
 function monta(largura?: string, somas = SOMAS) {
@@ -88,7 +90,7 @@ describe("Matriz", () => {
   });
 
   it("corta em 3 linhas a fórmula que não cabe, e a abre inteira quando o usuário pede", async () => {
-    const tela = monta("400px", new Map([["tributaveis.totalDosRendimentos", GRANDE]]));
+    const tela = monta("400px", new Map([["tributaveis.totalDosRendimentos", [GRANDE]]]));
     const texto = tela.getByText(/^Q100 \+ Q101 /);
     const altura = () => texto.element().clientHeight;
     const abre = tela.getByRole("button", { name: "ver os 40 termos" });
@@ -121,6 +123,41 @@ describe("Matriz", () => {
     const celula = tela.getByTitle("informe: 31.000,00");
     await expect.element(celula.getByText("30.000,00")).toBeVisible();
     await expect.element(celula.getByText("previsto")).toBeVisible();
+  });
+
+  it("deixa escolher a soma do campo que tem mais de uma, a melhor primeiro", async () => {
+    const tela = monta();
+    const combo = tela.getByRole("combobox", { name: "Soma de 13º salário" });
+    await expect.element(combo).toHaveTextContent("1 de 2: Q130");
+
+    await combo.click();
+    await page.getByRole("option", { name: "2 de 2: Q001" }).click();
+
+    await expect.element(combo).toHaveTextContent("2 de 2: Q001");
+    await expect.element(tela.getByRole("row", { name: /^13º salário 130\.000,00 previsto 120\.000,00 não bate/ })).toBeVisible();
+  });
+
+  it("corta em 3 linhas a fórmula no combo e nas opções, e abre só a do combo", async () => {
+    const outra = new Summation(false, [...GRANDE.terms, "Q900"]);
+    const tela = monta("400px", new Map([["tributaveis.totalDosRendimentos", [GRANDE, outra]]]));
+    const combo = tela.getByRole("combobox");
+    const altura = () => combo.element().clientHeight;
+    const abre = tela.getByRole("button", { name: "ver os 40 termos" });
+    await expect.element(abre).toBeVisible();
+    const cortada = altura();
+
+    await abre.click();
+    expect(altura()).toBeGreaterThan(cortada);
+
+    await combo.click();
+    const opcao = page.getByRole("option", { name: /^2 de 2: Q100/ });
+    await expect.element(opcao).toBeVisible();
+    expect(opcao.element().clientHeight).toBeLessThan(altura());
+
+    await opcao.click();
+    await tela.getByRole("button", { name: "recolher" }).click();
+    expect(altura()).toBe(cortada);
+    await expect.element(tela.getByRole("button", { name: "ver os 41 termos" })).toBeVisible();
   });
 
   it("mostra o campo sem soma", async () => {
