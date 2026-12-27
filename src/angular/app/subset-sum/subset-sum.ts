@@ -20,11 +20,18 @@ export function* subsetSums<T>(
   { maxTerms = Infinity, forbidden = [] }: SubsetSumOptions<T> = {},
 ): Generator<T[], void, undefined> {
   const zeros = zero(target.length);
+  // com este limite, nenhuma soma de itens passa do que o number guarda sem perda: a conta é exata
+  const limit = BigInt(Number.MAX_SAFE_INTEGER) / BigInt(items.size + 1);
+  const toNumbers = (values: readonly bigint[]) => values.map(x => {
+    if (x > limit || x < -limit) throw new Error(`Valor grande demais para a busca: ${x}`);
+    return Number(x);
+  });
+
   // do item de maior norma para o de menor: as podas valem mais cedo
   const order = [...items]
-    .map(([item, v]) => ({ item, v }))
+    .map(([item, values]) => ({ item, v: toNumbers(values) }))
     .filter(({ v }) => !isZero(v))
-    .sort((a, b) => compare(maxNorm(b.v), maxNorm(a.v)));
+    .sort((a, b) => maxNorm(b.v) - maxNorm(a.v));
 
   // do índice i em diante, o máximo e o mínimo que os itens que restam ainda conseguem somar, coordenada a coordenada
   // com maxTerms, os limites poderiam ser mais estreitos: em cada coordenada, bastaria somar os maxTerms maiores valores,
@@ -44,7 +51,7 @@ export function* subsetSums<T>(
     completes[last]?.push(group.filter((_, k) => positions[k] !== last));
   }
 
-  function* search(i: number, rest: readonly bigint[], chosen: readonly T[]): Generator<T[], void, undefined> {
+  function* search(i: number, rest: readonly number[], chosen: readonly T[]): Generator<T[], void, undefined> {
     const floor = nonUndefined(lower[i], () => `Sem piso para o item ${i}`);
     const ceiling = nonUndefined(upper[i], () => `Sem teto para o item ${i}`);
     if (!between(rest, floor, ceiling)) return;
@@ -66,9 +73,5 @@ export function* subsetSums<T>(
     yield* search(i + 1, rest, chosen);
   }
 
-  yield* search(0, target, []);
-}
-
-function compare(a: bigint, b: bigint): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+  yield* search(0, toNumbers(target), []);
 }

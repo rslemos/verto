@@ -75,4 +75,11 @@ describe("subsetSums", () => {
 
     expect(solucao(items, [1000n, 1100n])).toEqual(new Set(["a"]));
   });
+
+  it("recusa valor grande demais para a conta exata", () => {
+    const grande = BigInt(Number.MAX_SAFE_INTEGER);
+
+    expect(() => solucao({ a: [grande] }, [1n])).toThrow(`Valor grande demais para a busca: ${grande}`);
+    expect(() => solucao({ a: [1n] }, [-grande])).toThrow(`Valor grande demais para a busca: -${grande}`);
+  });
 });
