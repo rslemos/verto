@@ -26,11 +26,18 @@ export function* subsetSums<T>(
   { maxTerms = Infinity, forbidden = [], onProgress }: SubsetSumOptions<T> = {},
 ): Generator<T[], void, undefined> {
   const zeros = zero(target.length);
+  // valores até este limite: nenhuma soma de itens passa do maior inteiro que o number guarda sem perda
+  const limit = BigInt(Number.MAX_SAFE_INTEGER) / BigInt(items.size + 1);
+  const toNumbers = (values: readonly bigint[]) => values.map(x => {
+    if (x > limit || x < -limit) throw new Error(`Valor grande demais para a busca: ${x}`);
+    return Number(x);
+  });
+
   // os itens de maior norma primeiro: a poda acontece mais cedo
   const order = [...items]
-    .map(([item, v]) => ({ item, v }))
+    .map(([item, values]) => ({ item, v: toNumbers(values) }))
     .filter(({ v }) => !isZero(v))
-    .sort((a, b) => compare(maxNorm(b.v), maxNorm(a.v)));
+    .sort((a, b) => maxNorm(b.v) - maxNorm(a.v));
 
   // o máximo e o mínimo que os itens do índice i em diante conseguem somar, em cada coordenada. Com maxTerms, os
   // limites poderiam ser mais estreitos, somando só os maxTerms maiores valores. Não compensa: o código fica bem mais
@@ -55,7 +62,7 @@ export function* subsetSums<T>(
   const explored = (i: number, chosen: readonly T[]) => order.slice(0, i)
     .reduce((fraction, { item }, level) => chosen.includes(item) ? fraction : fraction + 2 ** -(level + 1), 0);
 
-  function* search(i: number, rest: readonly bigint[], chosen: readonly T[]): Generator<T[], void, undefined> {
+  function* search(i: number, rest: readonly number[], chosen: readonly T[]): Generator<T[], void, undefined> {
     if (i <= PROGRESS_DEPTH) onProgress?.(explored(i, chosen));
     const floor = nonUndefined(lower[i], () => `Sem piso para o item ${i}`);
     const ceiling = nonUndefined(upper[i], () => `Sem teto para o item ${i}`);
@@ -78,10 +85,6 @@ export function* subsetSums<T>(
     yield* search(i + 1, rest, chosen);
   }
 
-  yield* search(0, target, []);
+  yield* search(0, toNumbers(target), []);
   onProgress?.(1);
-}
-
-function compare(a: bigint, b: bigint): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
