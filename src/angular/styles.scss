@@ -24,6 +24,16 @@ html {
     item-label-text-weight: var(--mat-sys-body-medium-weight),
     item-label-text-tracking: 0,
   ));
+  // o painel do combo como o menu: fundo branco e a letra do app; o item escolhido só levemente tingido
+  @include mat.select-overrides((
+    panel-background-color: var(--color-surface),
+  ));
+  @include mat.option-overrides((
+    label-text-font: var(--mat-sys-body-large-font),
+    label-text-size: var(--mat-sys-body-medium-size),
+    label-text-tracking: 0,
+    selected-state-layer-color: #e8f0fb,
+  ));
   // o M3 espaça as letras para a Roboto em telas de celular; no campo de texto, com a fonte do sistema, fica solto demais
   @include mat.form-field-overrides((
     container-text-tracking: 0,
@@ -60,6 +70,16 @@ html {
 }
 
 .mat-mdc-menu-panel .mat-mdc-menu-item {
+  min-height: 36px;
+}
+
+// o painel do combo como o menu: borda fina e itens na altura do desktop
+.cdk-overlay-pane .mat-mdc-select-panel {
+  border: 1px solid var(--color-border);
+  padding: 4px 0;
+}
+
+.mat-mdc-select-panel .mat-mdc-option {
   min-height: 36px;
 }
 
