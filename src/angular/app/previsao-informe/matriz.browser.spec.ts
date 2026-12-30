@@ -5,10 +5,10 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
+import type { Aprendizado } from "./aprendizado";
 import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
-import type { Summation } from "../subset-sum/summation";
 
 // inventado
 const ANOS: AnoDaMatriz[] = [
@@ -34,20 +34,22 @@ const ANOS: AnoDaMatriz[] = [
   { ano: 2024, papel: "ignorado" },
 ];
 
-const SOMAS = new Map<CampoDoInforme, readonly Summation<string>[]>([
-  ["tributaveis.totalDosRendimentos", [{ negative: false, terms: ["Q001", "Q130"] }]],
-  ["tributaveis.impostoRetido", [{ negative: true, terms: ["Q900", "Q901"] }]],
-  ["exclusivos.decimoTerceiro", [{ negative: false, terms: ["Q130"] }, { negative: false, terms: ["Q001"] }]],
-  ["isentos.molestiaGrave", []],
+const APRENDIZADOS = new Map<CampoDoInforme, Aprendizado>([
+  ["tributaveis.totalDosRendimentos", { tipo: "aprendido", somas: [{ negative: false, terms: ["Q001", "Q130"] }] }],
+  ["tributaveis.impostoRetido", { tipo: "aprendido", somas: [{ negative: true, terms: ["Q900", "Q901"] }] }],
+  ["exclusivos.decimoTerceiro", {
+    tipo: "aprendido", somas: [{ negative: false, terms: ["Q130"] }, { negative: false, terms: ["Q001"] }],
+  }],
+  ["isentos.molestiaGrave", { tipo: "sem-formula" }],
 ]);
 
 @Component({
   imports: [Matriz],
-  template: `<app-matriz-previsao [anos]="anos()" [somas]="somas()"/>`,
+  template: `<app-matriz-previsao [anos]="anos()" [aprendizados]="aprendizados()"/>`,
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
-  readonly somas = signal<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>(SOMAS);
+  readonly aprendizados = signal<ReadonlyMap<CampoDoInforme, Aprendizado>>(APRENDIZADOS);
 }
 
 function monta() {
