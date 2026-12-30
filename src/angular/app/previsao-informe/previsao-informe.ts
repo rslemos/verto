@@ -1,39 +1,19 @@
 import { Component } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
-import { nonUndefined } from "../util/non-undefined";
+import { Router } from "@angular/router";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
-import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
-import type { Summation } from "../subset-sum/summation";
-import type { SomasDoAno } from "./acervo-da-previsao";
 import { Entrada } from "./entrada";
 import { papelInicial } from "./entrada";
-import type { Papel } from "./entrada";
-import { Matriz } from "./matriz";
-import type { AnoDaMatriz } from "./matriz";
-import { treina } from "./treino";
+import { PapeisEscolhidos } from "./papeis-escolhidos";
 
-/** O resultado do aprendizado: os anos como a matriz os mostra e as somas aprendidas de cada campo. */
-interface Resultado {
-  readonly anos: readonly AnoDaMatriz[];
-  readonly somas: ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>;
-}
-
-/** O caso de uso da previsão do informe de rendimentos: a entrada e, depois do aprendizado, a matriz. */
+/** O caso de uso da previsão do informe de rendimentos: começa pela entrada, que leva à matriz. */
 @Component({
-  imports: [Entrada, Matriz],
+  imports: [Entrada],
   selector: "app-previsao-informe",
   template: `
-    @if (resultado(); as resultado) {
-      <div class="resultado">
-        <header>
-          <h1>Previsão do informe de rendimentos</h1>
-          <button type="button" class="voltar" (click)="volta()">Voltar à escolha dos anos</button>
-        </header>
-        <app-matriz-previsao [anos]="resultado.anos" [somas]="resultado.somas"/>
-      </div>
-    } @else if (anos(); as anos) {
+    @if (anos(); as anos) {
       <app-entrada-previsao [anos]="anos" [(papeis)]="papeis" (aprende)="aprende()"/>
     }
   `,
@@ -44,42 +24,13 @@ interface Resultado {
       overflow: auto;
       background: var(--color-bg);
     }
-
-    .resultado {
-      padding: 32px;
-      color: var(--color-text);
-    }
-
-    header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      margin-bottom: 20px;
-    }
-
-    h1 {
-      margin: 0;
-      font: var(--mat-sys-headline-small);
-      font-weight: 700;
-    }
-
-    .voltar {
-      padding: 0;
-      border: none;
-      background: none;
-      color: var(--mat-sys-primary);
-      font: inherit;
-      text-decoration: underline;
-      cursor: pointer;
-    }
   `],
 })
 export class PrevisaoInforme {
   private readonly acervo = inject(AcervoDaPrevisao);
+  private readonly router = inject(Router);
   protected readonly anos = signal<readonly AnoDoAcervo[] | undefined>(undefined);
-  protected readonly papeis = signal<ReadonlyMap<number, Papel>>(new Map());
-  /** A matriz, depois do aprendizado; antes dele, a entrada. */
-  protected readonly resultado = signal<Resultado | undefined>(undefined);
+  protected readonly papeis = inject(PapeisEscolhidos).papeis;
 
   constructor() {
     void this.carrega();
@@ -87,27 +38,11 @@ export class PrevisaoInforme {
 
   private async carrega(): Promise<void> {
     const anos = await this.acervo.anos();
-    this.papeis.set(new Map(anos.map(ano => [ano.ano, papelInicial(ano)])));
+    this.papeis.update(escolhidos => new Map(anos.map(ano => [ano.ano, escolhidos.get(ano.ano) ?? papelInicial(ano)])));
     this.anos.set(anos);
   }
 
   protected async aprende(): Promise<void> {
-    const papeis = this.papeis();
-    const papel = (ano: number): Papel => papeis.get(ano) ?? "ignorado";
-    const todos = (this.anos() ?? []).map(a => a.ano);
-    const somas = new Map((await this.acervo.somas(todos.filter(ano => papel(ano) !== "ignorado"))).map(s => [s.ano, s]));
-    const anos = todos.map(ano => anoDaMatriz(ano, papel(ano), somas.get(ano)));
-    const exemplos = anos.flatMap(ano => ano.papel === "exemplo" ? [ano.somas] : []);
-    this.resultado.set({ anos, somas: treina(exemplos) });
+    await this.router.navigateByUrl("/informe/matriz");
   }
-
-  /** De volta à entrada, com os papéis escolhidos. */
-  protected volta(): void {
-    this.resultado.set(undefined);
-  }
-}
-
-function anoDaMatriz(ano: number, papel: Papel, somas: SomasDoAno | undefined): AnoDaMatriz {
-  if (papel === "ignorado") return { ano, papel };
-  return { ano, papel, somas: nonUndefined(somas, `Sem as somas do ano ${ano}`) };
 }
