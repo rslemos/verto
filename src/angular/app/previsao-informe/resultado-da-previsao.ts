@@ -22,7 +22,7 @@ import { treina } from "./treino";
       <a routerLink="/informe">Voltar à escolha dos anos</a>
     </header>
     @if (anos(); as anos) {
-      <app-matriz-previsao [anos]="anos" [somas]="somas()"/>
+      <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados()"/>
     }
   `,
   styles: [`
@@ -60,7 +60,7 @@ export class ResultadoDaPrevisao {
   protected readonly anos = signal<readonly AnoDaMatriz[] | undefined>(undefined);
   private readonly exemplos = computed(() =>
     this.anos()?.flatMap(ano => ano.papel === "exemplo" ? [ano.somas] : []));
-  protected readonly somas = computed(() => treina(this.exemplos() ?? []));
+  protected readonly aprendizados = computed(() => treina(this.exemplos() ?? []));
 
   constructor() {
     void this.carrega();

@@ -11,6 +11,8 @@ import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { evaluate } from "../subset-sum/summation";
 import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
+import type { Aprendizado } from "./aprendizado";
+import { nonUndefined } from "../util/non-undefined";
 import { Reais } from "../util/reais";
 
 type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "ignorado";
@@ -35,15 +37,25 @@ interface Celula {
   readonly informe: bigint | undefined;
 }
 
-function celula(ano: AnoDaMatriz, campo: CampoDoInforme, soma: Summation<string> | undefined): Celula {
+function celula(ano: AnoDaMatriz, campo: CampoDoInforme, soma: Summation<string>): Celula {
   if (ano.papel === "ignorado") return { valor: undefined, situacao: "ignorado", informe: undefined };
   const { verbas, campos } = ano.somas;
   const informe = campos.get(campo);
-  const valor = soma && evaluate(soma, codigo => verbas.get(codigo) ?? 0n);
-  if (valor === undefined) return { valor, situacao: "sem-formula", informe };
+  const valor = evaluate(soma, codigo => verbas.get(codigo) ?? 0n);
   if (ano.papel === "previsao") return { valor, situacao: "previsto", informe };
   return { valor, situacao: valor === informe ? "bate" : "nao-bate", informe };
 }
+
+function celulaSemFormula(ano: AnoDaMatriz, campo: CampoDoInforme): Celula {
+  if (ano.papel === "ignorado") return { valor: undefined, situacao: "ignorado", informe: undefined };
+  return { valor: undefined, situacao: "sem-formula", informe: ano.somas.campos.get(campo) };
+}
+
+/** Uma linha da matriz: o campo do informe, o estado do aprendizado dele e uma célula por ano. */
+type Linha = { readonly campo: CampoDoInforme; readonly nome: string; readonly celulas: readonly Celula[] } & (
+  | { readonly tipo: "aprendido"; readonly formulas: readonly string[]; readonly escolhida: number }
+  | { readonly tipo: "sem-formula" }
+);
 
 // a soma negativa sai sem o sinal: o campo do informe é positivo, e o sinal confunde mais do que ajuda
 function escreve({ terms }: Summation<string>): string {
@@ -69,19 +81,26 @@ function escreve({ terms }: Summation<string>): string {
         @for (linha of linhas(); track linha.campo) {
           <tr>
             <th scope="row" class="nome">{{ linha.nome }}</th>
-            <td class="formula" [class.ausente]="linha.formulas.length === 0">
-              @if (linha.formulas.length > 1) {
-                <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                  <mat-select [value]="linha.escolhida" (valueChange)="escolhe(linha.campo, $event)"
-                    [aria-label]="'Soma de ' + linha.nome" panelWidth="640px">
-                    <mat-select-trigger>{{ linha.escolhida + 1 }} de {{ linha.formulas.length }}</mat-select-trigger>
-                    @for (formula of linha.formulas; track $index) {
-                      <mat-option [value]="$index">{{ $index + 1 }}: {{ formula }}</mat-option>
-                    }
-                  </mat-select>
-                </mat-form-field>
-              } @else {
-                {{ linha.formulas[0] ?? "sem fórmula" }}
+            <td class="formula" [class.ausente]="linha.tipo === 'sem-formula'">
+              @switch (linha.tipo) {
+                @case ("aprendido") {
+                  @if (linha.formulas.length > 1) {
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                      <mat-select [value]="linha.escolhida" (valueChange)="escolhe(linha.campo, $event)"
+                        [aria-label]="'Soma de ' + linha.nome" panelWidth="640px">
+                        <mat-select-trigger>{{ linha.escolhida + 1 }} de {{ linha.formulas.length }}</mat-select-trigger>
+                        @for (formula of linha.formulas; track $index) {
+                          <mat-option [value]="$index">{{ $index + 1 }}: {{ formula }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                  } @else {
+                    {{ linha.formulas[0] }}
+                  }
+                }
+                @case ("sem-formula") {
+                  sem fórmula
+                }
               }
             </td>
             @for (c of linha.celulas; track $index) {
@@ -204,26 +223,34 @@ function escreve({ terms }: Summation<string>): string {
 export class Matriz {
   /** Os anos do acervo: uma coluna para cada, inclusive os ignorados. */
   readonly anos = input.required<readonly AnoDaMatriz[]>();
-  /** As somas aprendidas de cada campo, da melhor para a pior; vazio no campo sem soma. Na ordem do informe. */
-  readonly somas = input.required<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>();
+  /** O aprendizado de cada campo, na ordem do informe. */
+  readonly aprendizados = input.required<ReadonlyMap<CampoDoInforme, Aprendizado>>();
 
   /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. */
   private readonly escolhas = signal<ReadonlyMap<CampoDoInforme, number>>(new Map());
 
   protected readonly situacoes = SITUACOES;
-  protected readonly linhas = computed(() => [...this.somas()].map(([campo, somas]) => {
-    const escolhida = this.escolhas().get(campo) ?? 0;
-    const soma = somas[escolhida];
-    return {
-      campo,
-      nome: CAMPOS[campo],
-      formulas: somas.map(escreve),
-      escolhida,
-      celulas: this.anos().map(ano => celula(ano, campo, soma)),
-    };
-  }));
+  protected readonly linhas = computed(() =>
+    [...this.aprendizados()].map(([campo, aprendizado]) => this.linha(campo, aprendizado)));
 
   protected escolhe(campo: CampoDoInforme, posicao: number): void {
     this.escolhas.update(escolhas => new Map([...escolhas, [campo, posicao]]));
+  }
+
+  private linha(campo: CampoDoInforme, aprendizado: Aprendizado): Linha {
+    const nome = CAMPOS[campo];
+    switch (aprendizado.tipo) {
+      case "aprendido": {
+        const { somas } = aprendizado;
+        const escolhida = this.escolhas().get(campo) ?? 0;
+        const soma = nonUndefined(somas[escolhida], `Sem a soma ${escolhida} de ${campo}`);
+        return {
+          campo, nome, tipo: "aprendido", formulas: somas.map(escreve), escolhida,
+          celulas: this.anos().map(ano => celula(ano, campo, soma)),
+        };
+      }
+      case "sem-formula":
+        return { campo, nome, tipo: "sem-formula", celulas: this.anos().map(ano => celulaSemFormula(ano, campo)) };
+    }
   }
 }
