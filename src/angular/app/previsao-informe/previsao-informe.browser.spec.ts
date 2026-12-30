@@ -7,8 +7,11 @@ import { beforeEach } from "vitest";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
+import { vi } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
+import { WorkerDoTreino } from "../../../testing/worker-do-treino";
+import { WorkerSemFim } from "../../../testing/worker-do-treino";
 import { rotas } from "../app.routes";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
@@ -46,12 +49,15 @@ let acervo: AcervoFalso;
 
 beforeEach(() => {
   acervo = new AcervoFalso();
+  WorkerDoTreino.vivos = 0;
+  vi.stubGlobal("Worker", WorkerDoTreino);
   TestBed.configureTestingModule({
     providers: [provideRouter(rotas), provideLocationMocks(), { provide: AcervoDaPrevisao, useValue: acervo }],
   });
 });
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await page.viewport(1920, 1080);
 });
 
@@ -97,6 +103,27 @@ describe("PrevisaoInforme", () => {
     await userEvent.wheel(tela.getByRole("heading", { level: 1 }), { delta: { x: 2000 } });
 
     await expect.element(ultimo).toBeInViewport({ ratio: 1 });
+  });
+
+  it("encerra cada worker quando o campo fica pronto", async () => {
+    const tela = await monta();
+
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+
+    await expect.element(tela.getByRole("columnheader", { name: "2026" })).toBeVisible();
+    expect(WorkerDoTreino.vivos).toBe(0);
+  });
+
+  it("encerra o treino na volta à escolha dos anos", async () => {
+    vi.stubGlobal("Worker", WorkerSemFim);
+    const tela = await monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+    await expect.element(tela.getByRole("columnheader", { name: "2026" })).toBeVisible();
+    expect(WorkerDoTreino.vivos).toBeGreaterThan(0);
+
+    await tela.getByRole("link", { name: "Voltar à escolha dos anos" }).click();
+
+    await expect.poll(() => WorkerDoTreino.vivos).toBe(0);
   });
 
   it("volta à escolha dos anos com os papéis escolhidos", async () => {

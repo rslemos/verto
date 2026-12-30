@@ -11,17 +11,18 @@ import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { evaluate } from "../subset-sum/summation";
 import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
-import type { Aprendizado } from "./aprendizado";
+import type { EventoDoTreino } from "./treinador";
 import { nonUndefined } from "../util/non-undefined";
 import { Reais } from "../util/reais";
 
-type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "ignorado";
+type Situacao = "bate" | "nao-bate" | "previsto" | "sem-formula" | "aprendendo" | "ignorado";
 
 const SITUACOES: { readonly [S in Situacao]: string } = {
   "bate": "bate",
   "nao-bate": "não bate",
   "previsto": "previsto",
   "sem-formula": "sem fórmula",
+  "aprendendo": "aprendendo",
   "ignorado": "ignorado",
 };
 
@@ -46,15 +47,15 @@ function celula(ano: AnoDaMatriz, campo: CampoDoInforme, soma: Summation<string>
   return { valor, situacao: valor === informe ? "bate" : "nao-bate", informe };
 }
 
-function celulaSemFormula(ano: AnoDaMatriz, campo: CampoDoInforme): Celula {
+function celulaSemSoma(ano: AnoDaMatriz, campo: CampoDoInforme, situacao: "sem-formula" | "aprendendo"): Celula {
   if (ano.papel === "ignorado") return { valor: undefined, situacao: "ignorado", informe: undefined };
-  return { valor: undefined, situacao: "sem-formula", informe: ano.somas.campos.get(campo) };
+  return { valor: undefined, situacao, informe: ano.somas.campos.get(campo) };
 }
 
 /** Uma linha da matriz: o campo do informe, o estado do aprendizado dele e uma célula por ano. */
 type Linha = { readonly campo: CampoDoInforme; readonly nome: string; readonly celulas: readonly Celula[] } & (
   | { readonly tipo: "aprendido"; readonly formulas: readonly string[]; readonly escolhida: number }
-  | { readonly tipo: "sem-formula" }
+  | { readonly tipo: "sem-formula" | "aprendendo" }
 );
 
 // a soma negativa sai sem o sinal: o campo do informe é positivo, e o sinal confunde mais do que ajuda
@@ -225,25 +226,25 @@ function escreve({ terms }: Summation<string>): string {
 export class Matriz {
   /** Os anos do acervo: uma coluna para cada, inclusive os ignorados. */
   readonly anos = input.required<readonly AnoDaMatriz[]>();
-  /** O aprendizado de cada campo, na ordem do informe. */
-  readonly aprendizados = input.required<ReadonlyMap<CampoDoInforme, Aprendizado>>();
+  /** O último evento do treino de cada campo, na ordem do informe. */
+  readonly aprendizados = input.required<ReadonlyMap<CampoDoInforme, EventoDoTreino>>();
 
   /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. */
   private readonly escolhas = signal<ReadonlyMap<CampoDoInforme, number>>(new Map());
 
   protected readonly situacoes = SITUACOES;
   protected readonly linhas = computed(() =>
-    [...this.aprendizados()].map(([campo, aprendizado]) => this.linha(campo, aprendizado)));
+    [...this.aprendizados()].map(([campo, evento]) => this.linha(campo, evento)));
 
   protected escolhe(campo: CampoDoInforme, posicao: number): void {
     this.escolhas.update(escolhas => new Map([...escolhas, [campo, posicao]]));
   }
 
-  private linha(campo: CampoDoInforme, aprendizado: Aprendizado): Linha {
+  private linha(campo: CampoDoInforme, evento: EventoDoTreino): Linha {
     const nome = CAMPOS[campo];
-    switch (aprendizado.tipo) {
+    switch (evento.tipo) {
       case "aprendido": {
-        const { somas } = aprendizado;
+        const { somas } = evento;
         const escolhida = this.escolhas().get(campo) ?? 0;
         const soma = nonUndefined(somas[escolhida], `Sem a soma ${escolhida} de ${campo}`);
         return {
@@ -252,7 +253,10 @@ export class Matriz {
         };
       }
       case "sem-formula":
-        return { campo, nome, tipo: "sem-formula", celulas: this.anos().map(ano => celulaSemFormula(ano, campo)) };
+      case "aprendendo": {
+        const { tipo } = evento;
+        return { campo, nome, tipo, celulas: this.anos().map(ano => celulaSemSoma(ano, campo, tipo)) };
+      }
     }
   }
 }
