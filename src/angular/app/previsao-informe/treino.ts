@@ -1,4 +1,6 @@
+import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
+import type { Sinal } from "../informe-rendimentos-irpf/campo";
 import { subsetSums } from "../subset-sum/subset-sum";
 import type { Summation } from "../subset-sum/summation";
 import type { Aprendizado } from "./aprendizado";
@@ -13,7 +15,7 @@ export interface Exemplo {
 
 /** O andamento do treino: o sinal das somas procuradas agora e a fração dessa busca já percorrida, de 0 a 1. */
 export interface Andamento {
-  readonly sinal: "positivo" | "negativo";
+  readonly sinal: Sinal;
   readonly progresso: number;
 }
 
@@ -69,28 +71,33 @@ function somasDoCampo(
   if (!alvo.every(valor => valor !== undefined)) return [];
   // campo zerado em todo exemplo: qualquer conjunto de verbas que se anulam daria zero, sem explicar o campo
   if (alvo.every(valor => valor === 0n)) return [];
-  return treinaCampo(verbas, alvo, neutros, aoAvancar);
+  return treinaCampo(verbas, alvo, CAMPOS[campo].sinal, neutros, aoAvancar);
 }
 
 /**
- * As somas de verbas que dão o campo em todos os anos, sem nenhum grupo neutro inteiro: primeiro as positivas, depois
- * as negativas. Desconto é negativo nos pagamentos, e o campo do informe é positivo: um campo feito de descontos pede a
- * soma negativa.
+ * As somas de verbas que dão o campo em todos os anos, sem nenhum grupo neutro inteiro. Procura primeiro as somas do
+ * sinal esperado; se não acha nenhuma, procura as do outro sinal.
  * Verbas: o total pago em cada ano, pelo código.
  */
 export function treinaCampo(
-  verbas: ReadonlyMap<string, readonly bigint[]>, campo: readonly bigint[], neutros: readonly GrupoNeutro[],
+  verbas: ReadonlyMap<string, readonly bigint[]>, campo: readonly bigint[], sinal: Sinal, neutros: readonly GrupoNeutro[],
   aoAvancar: (andamento: Andamento) => void = () => {},
 ): Summation<string>[] {
-  const oposto = campo.map(valor => -valor);
-  const doCampo = subsetSums(verbas, campo, {
-    forbidden: neutros, onProgress: progresso => aoAvancar({ sinal: "positivo", progresso }),
-  });
-  const doOposto = subsetSums(verbas, oposto, {
-    forbidden: neutros, onProgress: progresso => aoAvancar({ sinal: "negativo", progresso }),
-  });
-  return [
-    ...[...doCampo].map(terms => ({ negative: false, terms })),
-    ...[...doOposto].map(terms => ({ negative: true, terms })),
-  ];
+  const esperadas = somasDoSinal(verbas, campo, sinal, neutros, aoAvancar);
+  if (esperadas.length > 0) return esperadas;
+  return somasDoSinal(verbas, campo, sinal === "positivo" ? "negativo" : "positivo", neutros, aoAvancar);
+}
+
+/**
+ * As somas de verbas de um sinal só. Desconto é negativo nos pagamentos, e o campo do informe é positivo: um campo
+ * feito de descontos pede a soma negativa.
+ */
+function somasDoSinal(
+  verbas: ReadonlyMap<string, readonly bigint[]>, campo: readonly bigint[], sinal: Sinal, neutros: readonly GrupoNeutro[],
+  aoAvancar: (andamento: Andamento) => void,
+): Summation<string>[] {
+  const negative = sinal === "negativo";
+  const alvo = negative ? campo.map(valor => -valor) : campo;
+  const solucoes = subsetSums(verbas, alvo, { forbidden: neutros, onProgress: progresso => aoAvancar({ sinal, progresso }) });
+  return [...solucoes].map(terms => ({ negative, terms }));
 }

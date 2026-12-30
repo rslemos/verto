@@ -19,7 +19,7 @@ describe("treinaCampo", () => {
       Q900: [-100n, -110n],
     });
 
-    expect(treinaCampo(totais, [1000n, 1100n], [])).toEqual([{ negative: false, terms: ["Q001"] }]);
+    expect(treinaCampo(totais, [1000n, 1100n], "positivo", [])).toEqual([{ negative: false, terms: ["Q001"] }]);
   });
 
   it("dá o campo feito de descontos pela soma negativa", () => {
@@ -29,29 +29,35 @@ describe("treinaCampo", () => {
       Q901: [-20n, -30n],
     });
 
-    const somas = treinaCampo(totais, [120n, 140n], []);
+    const somas = treinaCampo(totais, [120n, 140n], "negativo", []);
 
     expect(somas).toHaveLength(1);
     expect(somas[0]?.negative).toBe(true);
     expect(new Set(somas[0]?.terms)).toEqual(new Set(["Q900", "Q901"]));
   });
 
-  it("dá todas as somas que batem, as positivas antes das negativas", () => {
+  it("dá todas as somas do sinal esperado, e nenhuma do outro", () => {
     const totais = verbas({
       A: [100n, 200n],
       B: [100n, 200n],
       C: [-100n, -200n],
     });
+    const escritas = (somas: readonly Summation<string>[]) =>
+      somas.map(soma => (soma.negative ? "−" : "") + [...soma.terms].sort().join(" + ")).sort();
 
-    const somas = treinaCampo(totais, [100n, 200n], []);
+    expect(escritas(treinaCampo(totais, [100n, 200n], "positivo", []))).toEqual(["A", "A + B + C", "B"]);
+    expect(escritas(treinaCampo(totais, [100n, 200n], "negativo", []))).toEqual(["−C"]);
+  });
 
-    const escrita = (soma: Summation<string>) => (soma.negative ? "−" : "") + [...soma.terms].sort().join(" + ");
-    expect(somas.slice(0, 3).map(escrita).sort()).toEqual(["A", "A + B + C", "B"]);
-    expect(somas.slice(3).map(escrita)).toEqual(["−C"]);
+  it("procura o outro sinal quando não há soma do esperado", () => {
+    const totais = verbas({ Q001: [1000n, 1100n], Q900: [-100n, -110n] });
+
+    expect(treinaCampo(totais, [1000n, 1100n], "negativo", [])).toEqual([{ negative: false, terms: ["Q001"] }]);
+    expect(treinaCampo(totais, [100n, 110n], "positivo", [])).toEqual([{ negative: true, terms: ["Q900"] }]);
   });
 
   it("não dá soma quando nem o campo nem o oposto dele batem", () => {
-    expect(treinaCampo(verbas({ Q001: [1000n, 1100n] }), [500n, 1100n], [])).toEqual([]);
+    expect(treinaCampo(verbas({ Q001: [1000n, 1100n] }), [500n, 1100n], "positivo", [])).toEqual([]);
   });
 });
 

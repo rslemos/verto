@@ -457,7 +457,7 @@ export class Matriz {
   }
 
   private linha(campo: CampoDoInforme, evento: EventoDoTreino): Linha {
-    const nome = CAMPOS[campo];
+    const nome = CAMPOS[campo].nome;
     switch (evento.tipo) {
       case "aprendido": {
         const { somas } = evento;
