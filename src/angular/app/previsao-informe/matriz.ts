@@ -1,7 +1,7 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
-import { linkedSignal } from "@angular/core";
+import { signal } from "@angular/core";
 import { MatFormField } from "@angular/material/form-field";
 import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
@@ -207,11 +207,8 @@ export class Matriz {
   /** As somas aprendidas de cada campo, da melhor para a pior; vazio no campo sem soma. Na ordem do informe. */
   readonly somas = input.required<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>();
 
-  /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. Vale até o próximo aprendizado. */
-  private readonly escolhas = linkedSignal<ReadonlyMap<CampoDoInforme, number>>(() => {
-    this.somas();
-    return new Map();
-  });
+  /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. */
+  private readonly escolhas = signal<ReadonlyMap<CampoDoInforme, number>>(new Map());
 
   protected readonly situacoes = SITUACOES;
   protected readonly linhas = computed(() => [...this.somas()].map(([campo, somas]) => {

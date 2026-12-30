@@ -1,13 +1,16 @@
+import { provideLocationMocks } from "@angular/common/testing";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
 import { beforeEach } from "vitest";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
+import { rotas } from "../app.routes";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
-import { PrevisaoInforme } from "./previsao-informe";
 
 // inventado: o salário Q001 e o desconto do imposto Q900
 const SOMAS: SomasDoAno[] = [
@@ -41,25 +44,26 @@ let acervo: AcervoFalso;
 
 beforeEach(() => {
   acervo = new AcervoFalso();
-  TestBed.configureTestingModule({ providers: [{ provide: AcervoDaPrevisao, useValue: acervo }] });
+  TestBed.configureTestingModule({
+    providers: [provideRouter(rotas), provideLocationMocks(), { provide: AcervoDaPrevisao, useValue: acervo }],
+  });
 });
 
-function monta() {
-  const fixture = TestBed.createComponent(PrevisaoInforme);
-  fixture.detectChanges();
-  return page.elementLocator(fixture.nativeElement);
+async function monta(url = "/informe") {
+  const harness = await RouterTestingHarness.create(url);
+  return page.elementLocator(harness.fixture.nativeElement);
 }
 
 describe("PrevisaoInforme", () => {
   it("começa pela escolha dos anos do acervo", async () => {
-    const tela = monta();
+    const tela = await monta();
 
     await expect.element(tela.getByRole("radiogroup", { name: "2026" })).toBeVisible();
     await expect.element(tela.getByRole("radiogroup", { name: "2024" })).toBeVisible();
   });
 
   it("aprende com os exemplos e prevê os anos em Previsão", async () => {
-    const tela = monta();
+    const tela = await monta();
 
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
 
@@ -68,7 +72,7 @@ describe("PrevisaoInforme", () => {
   });
 
   it("mostra o ano ignorado na matriz, sem somá-lo", async () => {
-    const tela = monta();
+    const tela = await monta();
 
     await tela.getByRole("radiogroup", { name: "2024" }).getByRole("radio", { name: "Ignorado" }).click();
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
@@ -78,13 +82,19 @@ describe("PrevisaoInforme", () => {
   });
 
   it("volta à escolha dos anos com os papéis escolhidos", async () => {
-    const tela = monta();
+    const tela = await monta();
     const ignorado2024 = () => tela.getByRole("radiogroup", { name: "2024" }).getByRole("radio", { name: "Ignorado" });
     await ignorado2024().click();
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
 
-    await tela.getByRole("button", { name: "Voltar à escolha dos anos" }).click();
+    await tela.getByRole("link", { name: "Voltar à escolha dos anos" }).click();
 
     await expect.element(ignorado2024()).toBeChecked();
+  });
+
+  it("volta à escolha dos anos quando a matriz abre sem os papéis", async () => {
+    const tela = await monta("/informe/matriz");
+
+    await expect.element(tela.getByRole("radiogroup", { name: "2026" })).toBeVisible();
   });
 });
