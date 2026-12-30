@@ -3,6 +3,8 @@ import { computed } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { CAMPOS } from "../informe-rendimentos-irpf/campo";
+import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { nonUndefined } from "../util/non-undefined";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
@@ -11,6 +13,9 @@ import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
 import { PapeisEscolhidos } from "./papeis-escolhidos";
 import { treina } from "./treino";
+
+// os campos de todos os leiautes do informe: o campo que não aparece nos exemplos fica sem fórmula
+const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
 
 /** O resultado da previsão: aprende com os anos em Exemplo e mostra cada campo do informe em cada ano. */
 @Component({
@@ -60,7 +65,8 @@ export class ResultadoDaPrevisao {
   protected readonly anos = signal<readonly AnoDaMatriz[] | undefined>(undefined);
   private readonly exemplos = computed(() =>
     this.anos()?.flatMap(ano => ano.papel === "exemplo" ? [ano.somas] : []));
-  protected readonly aprendizados = computed(() => treina(this.exemplos() ?? []));
+  protected readonly aprendizados = computed(() =>
+    new Map(TODOS_OS_CAMPOS.map(campo => [campo, treina(this.exemplos() ?? [], campo)])));
 
   constructor() {
     void this.carrega();
