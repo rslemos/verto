@@ -1,11 +1,7 @@
-import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { subsetSums } from "../subset-sum/subset-sum";
 import type { Summation } from "../subset-sum/summation";
 import type { Aprendizado } from "./aprendizado";
-
-// os campos de todos os leiautes do informe: o campo que não aparece nos exemplos fica sem soma
-const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
 
 /** Um ano de treino: o valor de cada verba, pelo código, e o de cada campo do informe, em centavos. */
 export interface Exemplo {
@@ -14,20 +10,17 @@ export interface Exemplo {
 }
 
 /**
- * O aprendizado de cada campo do informe: todas as somas de verbas que dão o campo em todos os exemplos, da melhor para
- * a pior.
+ * O aprendizado de um campo do informe: todas as somas de verbas que dão o campo em todos os exemplos, da melhor para a
+ * pior.
  */
-export function treina(exemplos: readonly Exemplo[]): Map<CampoDoInforme, Aprendizado> {
+export function treina(exemplos: readonly Exemplo[], campo: CampoDoInforme): Aprendizado {
   const codigos = new Set(exemplos.flatMap(e => [...e.verbas.keys()]));
   const verbas = new Map([...codigos].map(codigo => [
     codigo,
     exemplos.map(e => e.verbas.get(codigo) ?? 0n),
   ]));
   const presenca = new Map([...codigos].map(codigo => [codigo, exemplos.filter(e => e.verbas.has(codigo)).length]));
-  return new Map(TODOS_OS_CAMPOS.map(campo => [
-    campo,
-    aprendizado(exemplos.length === 0 ? [] : somasDoCampo(verbas, exemplos, campo).sort(ranking(presenca))),
-  ]));
+  return aprendizado(exemplos.length === 0 ? [] : somasDoCampo(verbas, exemplos, campo).sort(ranking(presenca)));
 }
 
 function aprendizado([melhor, ...outras]: readonly Summation<string>[]): Aprendizado {
