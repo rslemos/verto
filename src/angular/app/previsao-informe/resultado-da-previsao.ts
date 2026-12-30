@@ -2,7 +2,11 @@ import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { inject } from "@angular/core";
 import { signal } from "@angular/core";
+import { rxResource } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
+import { combineLatest } from "rxjs";
+import { map } from "rxjs";
+import type { Observable } from "rxjs";
 import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { nonUndefined } from "../util/non-undefined";
@@ -12,7 +16,9 @@ import type { Papel } from "./entrada";
 import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
 import { PapeisEscolhidos } from "./papeis-escolhidos";
-import { treina } from "./treino";
+import { Treinador } from "./treinador";
+import type { EventoDoTreino } from "./treinador";
+import type { Exemplo } from "./treino";
 
 // os campos de todos os leiautes do informe: o campo que não aparece nos exemplos fica sem fórmula
 const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
@@ -27,7 +33,9 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
       <a routerLink="/informe">Voltar à escolha dos anos</a>
     </header>
     @if (anos(); as anos) {
-      <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados()"/>
+      @if (aprendizados.value(); as aprendizados) {
+        <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados"/>
+      }
     }
   `,
   styles: [`
@@ -61,12 +69,15 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
 })
 export class ResultadoDaPrevisao {
   private readonly acervo = inject(AcervoDaPrevisao);
+  private readonly treinador = inject(Treinador);
   private readonly papeis = inject(PapeisEscolhidos).papeis;
   protected readonly anos = signal<readonly AnoDaMatriz[] | undefined>(undefined);
   private readonly exemplos = computed(() =>
     this.anos()?.flatMap(ano => ano.papel === "exemplo" ? [ano.somas] : []));
-  protected readonly aprendizados = computed(() =>
-    new Map(TODOS_OS_CAMPOS.map(campo => [campo, treina(this.exemplos() ?? [], campo)])));
+  protected readonly aprendizados = rxResource({
+    params: () => this.exemplos(),
+    stream: ({ params: exemplos }) => this.aprende(exemplos),
+  });
 
   constructor() {
     void this.carrega();
@@ -77,6 +88,13 @@ export class ResultadoDaPrevisao {
     const somas = new Map((await this.acervo.somas(papeis.flatMap(([ano, papel]) => papel === "ignorado" ? [] : [ano])))
       .map(s => [s.ano, s]));
     this.anos.set(papeis.map(([ano, papel]) => anoDaMatriz(ano, papel, somas.get(ano))));
+  }
+
+  /** O último evento do treino de cada campo. A cada evento novo, emite o mapa inteiro outra vez. */
+  private aprende(exemplos: readonly Exemplo[]): Observable<ReadonlyMap<CampoDoInforme, EventoDoTreino>> {
+    return combineLatest(TODOS_OS_CAMPOS.map(campo => this.treinador.treina(exemplos, campo).pipe(
+      map(evento => [campo, evento] as const),
+    ))).pipe(map(pares => new Map(pares)));
   }
 }
 

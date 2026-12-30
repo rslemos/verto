@@ -6,9 +6,9 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
-import type { Aprendizado } from "./aprendizado";
 import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
+import type { EventoDoTreino } from "./treinador";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 
 // inventado
@@ -35,7 +35,7 @@ const ANOS: AnoDaMatriz[] = [
   { ano: 2024, papel: "ignorado" },
 ];
 
-const APRENDIZADOS = new Map<CampoDoInforme, Aprendizado>([
+const APRENDIZADOS = new Map<CampoDoInforme, EventoDoTreino>([
   ["tributaveis.totalDosRendimentos", { tipo: "aprendido", somas: [{ negative: false, terms: ["Q001", "Q130"] }] }],
   ["tributaveis.impostoRetido", { tipo: "aprendido", somas: [{ negative: true, terms: ["Q900", "Q901"] }] }],
   ["exclusivos.decimoTerceiro", {
@@ -50,11 +50,12 @@ const APRENDIZADOS = new Map<CampoDoInforme, Aprendizado>([
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
-  readonly aprendizados = signal<ReadonlyMap<CampoDoInforme, Aprendizado>>(APRENDIZADOS);
+  readonly aprendizados = signal<ReadonlyMap<CampoDoInforme, EventoDoTreino>>(APRENDIZADOS);
 }
 
-function monta(largura?: string) {
+function monta(largura?: string, aprendizados = APRENDIZADOS) {
   const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentInstance.aprendizados.set(aprendizados);
   if (largura !== undefined) Object.assign(fixture.nativeElement.style, { display: "block", width: largura });
   fixture.detectChanges();
   return page.elementLocator(fixture.nativeElement);
@@ -111,6 +112,29 @@ describe("Matriz", () => {
 
     await expect.element(combo).toHaveTextContent("2 de 2");
     await expect.element(tela.getByRole("row", { name: /^13º salário 130\.000,00 previsto 120\.000,00 não bate/ })).toBeVisible();
+  });
+
+  it("mantém a soma escolhida quando outro campo fica pronto", async () => {
+    const fixture = TestBed.createComponent(Hospedeiro);
+    fixture.componentInstance.aprendizados.set(new Map([...APRENDIZADOS, ["tributaveis.impostoRetido", { tipo: "aprendendo" }]]));
+    fixture.detectChanges();
+    const tela = page.elementLocator(fixture.nativeElement);
+    const combo = tela.getByRole("combobox", { name: "Soma de 13º salário" });
+    await combo.click();
+    await page.getByRole("option", { name: "2: Q001" }).click();
+
+    fixture.componentInstance.aprendizados.set(APRENDIZADOS);
+
+    await expect.element(tela.getByText("Q900 + Q901", { exact: true })).toBeVisible();
+    await expect.element(combo).toHaveTextContent("2 de 2");
+  });
+
+  it("mostra o campo ainda em aprendizado sem fórmula nem valor nos anos", async () => {
+    const tela = monta(undefined, new Map([["exclusivos.decimoTerceiro", { tipo: "aprendendo" }]]));
+
+    await expect.element(tela.getByRole("rowheader", { name: "13º salário" })).toBeVisible();
+    await expect.element(tela.getByText("sem fórmula")).not.toBeInTheDocument();
+    await expect.element(tela.getByText("—")).not.toBeInTheDocument();
   });
 
   it("mostra o campo sem soma", async () => {
