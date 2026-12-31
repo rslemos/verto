@@ -14,10 +14,10 @@ import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
 import { treina } from "./treino";
 
-/** O resultado do aprendizado: os anos como a matriz os mostra e a soma aprendida de cada campo. */
+/** O resultado do aprendizado: os anos como a matriz os mostra e as somas aprendidas de cada campo. */
 interface Resultado {
   readonly anos: readonly AnoDaMatriz[];
-  readonly somas: ReadonlyMap<CampoDoInforme, Summation<string> | undefined>;
+  readonly somas: ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>;
 }
 
 /** O caso de uso da previsão do informe de rendimentos: a entrada e, depois do aprendizado, a matriz. */
