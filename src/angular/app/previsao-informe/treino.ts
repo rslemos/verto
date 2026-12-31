@@ -9,18 +9,27 @@ export interface Exemplo {
   readonly campos: ReadonlyMap<string, bigint>;
 }
 
+/** O andamento do treino: o sinal das somas procuradas agora e a fração dessa busca já percorrida, de 0 a 1. */
+export interface Andamento {
+  readonly sinal: "positivo" | "negativo";
+  readonly progresso: number;
+}
+
 /**
  * O aprendizado de um campo do informe: todas as somas de verbas que dão o campo em todos os exemplos, da melhor para a
  * pior.
  */
-export function treina(exemplos: readonly Exemplo[], campo: CampoDoInforme): Aprendizado {
+export function treina(
+  exemplos: readonly Exemplo[], campo: CampoDoInforme, aoAvancar: (andamento: Andamento) => void = () => {},
+): Aprendizado {
   const codigos = new Set(exemplos.flatMap(e => [...e.verbas.keys()]));
   const verbas = new Map([...codigos].map(codigo => [
     codigo,
     exemplos.map(e => e.verbas.get(codigo) ?? 0n),
   ]));
   const presenca = new Map([...codigos].map(codigo => [codigo, exemplos.filter(e => e.verbas.has(codigo)).length]));
-  return aprendizado(exemplos.length === 0 ? [] : somasDoCampo(verbas, exemplos, campo).sort(ranking(presenca)));
+  return aprendizado(exemplos.length === 0 ? []
+    : somasDoCampo(verbas, exemplos, campo, aoAvancar).sort(ranking(presenca)));
 }
 
 function aprendizado([melhor, ...outras]: readonly Summation<string>[]): Aprendizado {
@@ -41,13 +50,14 @@ function ranking(presenca: ReadonlyMap<string, number>): (a: Summation<string>, 
 
 function somasDoCampo(
   verbas: ReadonlyMap<string, readonly bigint[]>, exemplos: readonly Exemplo[], campo: CampoDoInforme,
+  aoAvancar: (andamento: Andamento) => void,
 ): Summation<string>[] {
   const alvo = exemplos.map(e => e.campos.get(campo));
   // campo ausente em algum exemplo: falta o valor para comparar
   if (!alvo.every(valor => valor !== undefined)) return [];
   // campo zerado em todo exemplo: qualquer conjunto de verbas que se anulam daria zero, sem explicar o campo
   if (alvo.every(valor => valor === 0n)) return [];
-  return treinaCampo(verbas, alvo);
+  return treinaCampo(verbas, alvo, aoAvancar);
 }
 
 /**
@@ -57,9 +67,17 @@ function somasDoCampo(
  */
 export function treinaCampo(
   verbas: ReadonlyMap<string, readonly bigint[]>, campo: readonly bigint[],
+  aoAvancar: (andamento: Andamento) => void = () => {},
 ): Summation<string>[] {
+  const oposto = campo.map(valor => -valor);
+  const doCampo = subsetSums(verbas, campo, {
+    onProgress: progresso => aoAvancar({ sinal: "positivo", progresso }),
+  });
+  const doOposto = subsetSums(verbas, oposto, {
+    onProgress: progresso => aoAvancar({ sinal: "negativo", progresso }),
+  });
   return [
-    ...[...subsetSums(verbas, campo)].map(terms => ({ negative: false, terms })),
-    ...[...subsetSums(verbas, campo.map(valor => -valor))].map(terms => ({ negative: true, terms })),
+    ...[...doCampo].map(terms => ({ negative: false, terms })),
+    ...[...doOposto].map(terms => ({ negative: true, terms })),
   ];
 }
