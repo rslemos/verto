@@ -51,4 +51,17 @@ describe("subsetSums", () => {
 
     expect(solucao(items, [1000n, 1100n])).toEqual(new Set(["a"]));
   });
+
+  it("avisa quanto da busca já percorreu, de 0 a 1, sem voltar atrás", () => {
+    const avisos: number[] = [];
+
+    const solucoes = [...subsetSums(new Map([["a", [4n]], ["b", [2n]], ["c", [1n]]]), [3n], { onProgress: f => avisos.push(f) })];
+
+    expect(solucoes).toEqual([["b", "c"]]);
+    expect(avisos[0]).toBe(0);
+    expect(avisos.at(-1)).toBe(1);
+    expect(avisos).toEqual([...avisos].sort((a, b) => a - b));
+    // o ramo com o "a", metade da árvore, não tem solução
+    expect(avisos).toContain(0.5);
+  });
 });
