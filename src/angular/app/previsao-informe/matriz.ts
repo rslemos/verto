@@ -1,6 +1,11 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
+import { linkedSignal } from "@angular/core";
+import { MatFormField } from "@angular/material/form-field";
+import { MatOption } from "@angular/material/select";
+import { MatSelect } from "@angular/material/select";
+import { MatSelectTrigger } from "@angular/material/select";
 import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { evaluate } from "../subset-sum/summation";
@@ -47,7 +52,7 @@ function escreve({ terms }: Summation<string>): string {
 
 /** A matriz campo × ano: a soma aprendida de cada campo e o valor de cada campo em cada ano. */
 @Component({
-  imports: [Reais],
+  imports: [MatFormField, MatOption, MatSelect, MatSelectTrigger, Reais],
   selector: "app-matriz-previsao",
   template: `
     <table>
@@ -64,7 +69,21 @@ function escreve({ terms }: Summation<string>): string {
         @for (linha of linhas(); track linha.campo) {
           <tr>
             <th scope="row" class="nome">{{ linha.nome }}</th>
-            <td class="formula" [class.ausente]="!linha.formula">{{ linha.formula ?? "sem fórmula" }}</td>
+            <td class="formula" [class.ausente]="linha.formulas.length === 0">
+              @if (linha.formulas.length > 1) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-select [value]="linha.escolhida" (valueChange)="escolhe(linha.campo, $event)"
+                    [aria-label]="'Soma de ' + linha.nome" panelWidth="640px">
+                    <mat-select-trigger>{{ linha.escolhida + 1 }} de {{ linha.formulas.length }}</mat-select-trigger>
+                    @for (formula of linha.formulas; track $index) {
+                      <mat-option [value]="$index">{{ $index + 1 }}: {{ formula }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              } @else {
+                {{ linha.formulas[0] ?? "sem fórmula" }}
+              }
+            </td>
             @for (c of linha.celulas; track $index) {
               <td class="valor" [class]="c.situacao"
                 [attr.title]="c.informe === undefined ? null : 'informe: ' + (c.informe | reais)">
@@ -125,10 +144,29 @@ function escreve({ terms }: Summation<string>): string {
     .formula {
       font-family: monospace;
 
+      // o combo não aumenta a altura da linha
+      mat-form-field {
+        --mat-form-field-container-height: 36px;
+        --mat-form-field-container-vertical-padding: 6px;
+        --mat-select-trigger-text-size: var(--mat-sys-body-medium-size);
+
+        width: 144px;
+        margin: -8px 0;
+      }
+
       &.ausente {
         font-family: inherit;
         color: var(--color-text-muted);
       }
+    }
+
+    // o respiro separa as fórmulas de várias linhas
+    mat-option {
+      --mat-option-label-text-font: monospace;
+      --mat-option-label-text-size: var(--mat-sys-body-medium-size);
+
+      padding-top: 8px;
+      padding-bottom: 8px;
     }
 
     .valor {
@@ -168,14 +206,29 @@ function escreve({ terms }: Summation<string>): string {
 export class Matriz {
   /** Os anos do acervo: uma coluna para cada, inclusive os ignorados. */
   readonly anos = input.required<readonly AnoDaMatriz[]>();
-  /** A soma aprendida de cada campo, na ordem do informe; `undefined` no campo sem soma. */
-  readonly somas = input.required<ReadonlyMap<CampoDoInforme, Summation<string> | undefined>>();
+  /** As somas aprendidas de cada campo, da melhor para a pior; vazio no campo sem soma. Na ordem do informe. */
+  readonly somas = input.required<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>();
+
+  /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. Vale até o próximo aprendizado. */
+  private readonly escolhas = linkedSignal<ReadonlyMap<CampoDoInforme, number>>(() => {
+    this.somas();
+    return new Map();
+  });
 
   protected readonly situacoes = SITUACOES;
-  protected readonly linhas = computed(() => [...this.somas()].map(([campo, soma]) => ({
-    campo,
-    nome: CAMPOS[campo],
-    formula: soma && escreve(soma),
-    celulas: this.anos().map(ano => celula(ano, campo, soma)),
-  })));
+  protected readonly linhas = computed(() => [...this.somas()].map(([campo, somas]) => {
+    const escolhida = this.escolhas().get(campo) ?? 0;
+    const soma = somas[escolhida];
+    return {
+      campo,
+      nome: CAMPOS[campo],
+      formulas: somas.map(escreve),
+      escolhida,
+      celulas: this.anos().map(ano => celula(ano, campo, soma)),
+    };
+  }));
+
+  protected escolhe(campo: CampoDoInforme, posicao: number): void {
+    this.escolhas.update(escolhas => new Map([...escolhas, [campo, posicao]]));
+  }
 }
