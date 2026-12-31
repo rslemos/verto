@@ -3,6 +3,7 @@ import { computed } from "@angular/core";
 import { input } from "@angular/core";
 import { signal } from "@angular/core";
 import { MatFormField } from "@angular/material/form-field";
+import { MatProgressBar } from "@angular/material/progress-bar";
 import { MatOption } from "@angular/material/select";
 import { MatSelect } from "@angular/material/select";
 import { MatSelectTrigger } from "@angular/material/select";
@@ -12,6 +13,7 @@ import { evaluate } from "../subset-sum/summation";
 import type { Summation } from "../subset-sum/summation";
 import type { SomasDoAno } from "./acervo-da-previsao";
 import type { EventoDoTreino } from "./treinador";
+import type { Andamento } from "./treino";
 import { nonUndefined } from "../util/non-undefined";
 import { Reais } from "../util/reais";
 
@@ -55,7 +57,8 @@ function celulaSemSoma(ano: AnoDaMatriz, campo: CampoDoInforme, situacao: "sem-f
 /** Uma linha da matriz: o campo do informe, o estado do aprendizado dele e uma célula por ano. */
 type Linha = { readonly campo: CampoDoInforme; readonly nome: string; readonly celulas: readonly Celula[] } & (
   | { readonly tipo: "aprendido"; readonly formulas: readonly string[]; readonly escolhida: number }
-  | { readonly tipo: "sem-formula" | "aprendendo" }
+  | ({ readonly tipo: "aprendendo" } & Andamento)
+  | { readonly tipo: "sem-formula" }
 );
 
 // a soma negativa sai sem o sinal: o campo do informe é positivo, e o sinal confunde mais do que ajuda
@@ -65,7 +68,7 @@ function escreve({ terms }: Summation<string>): string {
 
 /** A matriz campo × ano: a soma aprendida de cada campo e o valor de cada campo em cada ano. */
 @Component({
-  imports: [MatFormField, MatOption, MatSelect, MatSelectTrigger, Reais],
+  imports: [MatFormField, MatOption, MatProgressBar, MatSelect, MatSelectTrigger, Reais],
   selector: "app-matriz-previsao",
   template: `
     <table>
@@ -99,6 +102,15 @@ function escreve({ terms }: Summation<string>): string {
                     {{ linha.formulas[0] }}
                   }
                 }
+                @case ("aprendendo") {
+                  <!-- uma barra para cada sinal: a segunda nasce vazia, sem a animação de voltar do fim ao começo -->
+                  @if (linha.sinal === "positivo") {
+                    <mat-progress-bar [value]="linha.progresso * 100" [aria-label]="'Aprendendo ' + linha.nome"/>
+                  } @else {
+                    <mat-progress-bar class="negativo" [value]="linha.progresso * 100"
+                      [aria-label]="'Aprendendo ' + linha.nome + ', soma negativa'"/>
+                  }
+                }
                 @case ("sem-formula") {
                   sem fórmula
                 }
@@ -129,6 +141,17 @@ function escreve({ terms }: Summation<string>): string {
       border: 1px solid var(--color-border);
       border-radius: 12px;
       overflow: clip;
+    }
+
+    // a margem alinha a barra com o nome do campo
+    mat-progress-bar {
+      width: 160px;
+      margin: 8px 0;
+
+      &.negativo {
+        --mat-progress-bar-active-indicator-color: var(--mat-sys-error);
+        --mat-progress-bar-track-color: var(--mat-sys-error-container);
+      }
     }
 
     table {
@@ -252,11 +275,15 @@ export class Matriz {
           celulas: this.anos().map(ano => celula(ano, campo, soma)),
         };
       }
+      case "aprendendo":
+        return {
+          campo, nome, tipo: "aprendendo", sinal: evento.sinal, progresso: evento.progresso,
+          celulas: this.anos().map(ano => celulaSemSoma(ano, campo, "aprendendo")),
+        };
       case "sem-formula":
-      case "aprendendo": {
-        const { tipo } = evento;
-        return { campo, nome, tipo, celulas: this.anos().map(ano => celulaSemSoma(ano, campo, tipo)) };
-      }
+        return {
+          campo, nome, tipo: "sem-formula", celulas: this.anos().map(ano => celulaSemSoma(ano, campo, "sem-formula")),
+        };
     }
   }
 }

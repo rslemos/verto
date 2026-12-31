@@ -104,7 +104,7 @@ describe("Matriz", () => {
 
   it("mantém a soma escolhida quando outro campo fica pronto", async () => {
     const fixture = TestBed.createComponent(Hospedeiro);
-    fixture.componentInstance.aprendizados.set(new Map([...APRENDIZADOS, ["tributaveis.impostoRetido", { tipo: "aprendendo" }]]));
+    fixture.componentInstance.aprendizados.set(new Map([...APRENDIZADOS, ["tributaveis.impostoRetido", { tipo: "aprendendo", sinal: "positivo", progresso: 0.25 }]]));
     fixture.detectChanges();
     const tela = page.elementLocator(fixture.nativeElement);
     const combo = tela.getByRole("combobox", { name: "Soma de 13º salário" });
@@ -118,11 +118,20 @@ describe("Matriz", () => {
   });
 
   it("mostra o campo ainda em aprendizado sem fórmula nem valor nos anos", async () => {
-    const tela = monta(new Map([["exclusivos.decimoTerceiro", { tipo: "aprendendo" }]]));
+    const tela = monta(new Map([["exclusivos.decimoTerceiro", { tipo: "aprendendo", sinal: "positivo", progresso: 0.25 }]]));
 
-    await expect.element(tela.getByRole("rowheader", { name: "13º salário" })).toBeVisible();
+    const barra = tela.getByRole("progressbar", { name: "Aprendendo 13º salário" });
+    await expect.element(barra).toBeVisible();
+    await expect.element(barra).toHaveAttribute("aria-valuenow", "25");
     await expect.element(tela.getByText("sem fórmula")).not.toBeInTheDocument();
     await expect.element(tela.getByText("—")).not.toBeInTheDocument();
+  });
+
+  it("mostra noutra barra a busca da soma negativa", async () => {
+    const tela = monta(new Map([["exclusivos.decimoTerceiro", { tipo: "aprendendo", sinal: "negativo", progresso: 0.5 }]]));
+
+    const barra = tela.getByRole("progressbar", { name: "Aprendendo 13º salário, soma negativa" });
+    await expect.element(barra).toHaveAttribute("aria-valuenow", "50");
   });
 
   it("mostra o campo sem soma", async () => {
