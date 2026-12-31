@@ -2,12 +2,24 @@ import { nonUndefined } from "../util/non-undefined";
 import { add, between, isZero, max, maxNorm, min, subtract, zero } from "./vector";
 
 /**
+ * `onProgress` recebe a fração já percorrida da árvore de busca, de 0 a 1. A fração só cresce, mas aos saltos, porque a
+ * poda corta ramos inteiros.
+ */
+export interface SubsetSumOptions {
+  readonly onProgress?: (fraction: number) => void;
+}
+
+/** Só os nós dos primeiros níveis da árvore avisam o progresso: avisar em todos deixaria a busca lenta. */
+const PROGRESS_DEPTH = 10;
+
+/**
  * Subset sum multidimensional: os subconjuntos de itens cujos vetores somam o alvo, em todas as coordenadas ao mesmo
  * tempo. Dá um subconjunto de cada vez.
  * Busca em profundidade com poda por limites (branch and bound).
  */
 export function* subsetSums<T>(
   items: ReadonlyMap<T, readonly bigint[]>, target: readonly bigint[],
+  { onProgress }: SubsetSumOptions = {},
 ): Generator<T[], void, undefined> {
   const zeros = zero(target.length);
   // os itens de maior norma primeiro: a poda acontece mais cedo
@@ -22,7 +34,13 @@ export function* subsetSums<T>(
   const upper = [...positives, zeros].map((_, i) => positives.slice(i).reduce(add, zeros));
   const lower = [...negatives, zeros].map((_, i) => negatives.slice(i).reduce(add, zeros));
 
+  // a fração da árvore percorrida antes de um nó. A busca tenta cada item primeiro dentro e depois fora: item de fora é
+  // ramo já percorrido. O ramo do primeiro item é metade da árvore; o do segundo, um quarto; e assim por diante
+  const explored = (i: number, chosen: readonly T[]) => order.slice(0, i)
+    .reduce((fraction, { item }, level) => chosen.includes(item) ? fraction : fraction + 2 ** -(level + 1), 0);
+
   function* search(i: number, rest: readonly bigint[], chosen: readonly T[]): Generator<T[], void, undefined> {
+    if (i <= PROGRESS_DEPTH) onProgress?.(explored(i, chosen));
     const floor = nonUndefined(lower[i], () => `Sem piso para o item ${i}`);
     const ceiling = nonUndefined(upper[i], () => `Sem teto para o item ${i}`);
     if (!between(rest, floor, ceiling)) return;
@@ -37,6 +55,7 @@ export function* subsetSums<T>(
   }
 
   yield* search(0, target, []);
+  onProgress?.(1);
 }
 
 function compare(a: bigint, b: bigint): number {
