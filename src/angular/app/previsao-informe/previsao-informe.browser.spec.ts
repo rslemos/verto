@@ -17,6 +17,7 @@ import { rotas } from "../app.routes";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 import type { LancamentosPorRubrica } from "./acervo-da-previsao";
+import type { PagamentoDoAcervo } from "./acervo-da-previsao";
 import type { PagamentosPorTipo } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
 
@@ -47,6 +48,10 @@ class AcervoFalso {
 
   async anos(): Promise<AnoDoAcervo[]> {
     return SOMAS.map(s => ({ ano: s.ano, pagamentos: 12, informe: s.campos.size > 0 }));
+  }
+
+  async pagamentos(): Promise<readonly PagamentoDoAcervo[]> {
+    return SOMAS.map(s => ({ ano: s.ano, tipo: "mensal", verbas: new Set(s.verbas.keys()) }));
   }
 
   async pagamentosPorTipo(): Promise<PagamentosPorTipo> {
@@ -142,7 +147,7 @@ describe("PrevisaoInforme", () => {
     await tela.getByRole("button", { name: "Imposto retido na fonte" }).click();
 
     const conta = tela.getByRole("region", { name: "Conta de Imposto retido na fonte" });
-    await expect.element(conta.getByRole("row", { name: "Q900 IMPOSTO DE RENDA 30.000,00 27.000,00 25.000,00" })).toBeVisible();
+    await expect.element(conta.getByRole("row", { name: "Q900 IMPOSTO DE RENDA 30.000,00 1× mensal 27.000,00 1× mensal 25.000,00 1× mensal" })).toBeVisible();
   });
 
   it("alinha os anos da conta com os da matriz", async () => {

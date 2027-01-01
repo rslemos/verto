@@ -47,7 +47,7 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
       }
       @if (conta(); as conta) {
         <app-conta-do-campo [campo]="conta.campo" [soma]="conta.soma" [anos]="anos"
-          [descricoes]="descricoes.value()"/>
+          [descricoes]="descricoes.value()" [pagamentos]="pagamentos.value()"/>
       }
     }
   `,
@@ -99,6 +99,10 @@ export class ResultadoDaPrevisao {
   protected readonly pagamentosPorTipo = resource({
     loader: () => this.acervo.pagamentosPorTipo(),
     defaultValue: new Map<number, ReadonlyMap<string, number>>(),
+  });
+  protected readonly pagamentos = resource({
+    loader: () => this.acervo.pagamentos(),
+    defaultValue: [],
   });
   protected readonly escolhas = signal<Escolhas>(new Map());
   protected readonly aberto = signal<CampoDoInforme | undefined>(undefined);

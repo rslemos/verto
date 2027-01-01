@@ -6,8 +6,11 @@ import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { evaluate } from "../subset-sum/summation";
 import type { Summation } from "../subset-sum/summation";
 import { Reais } from "../util/reais";
+import type { PagamentoDoAcervo } from "./acervo-da-previsao";
 import { escreve } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
+import { porTipo } from "./tipos-de-pagamento";
+import type { PagamentosDoTipo } from "./tipos-de-pagamento";
 
 /** Uma linha da conta: um valor por ano, `undefined` no ano sem valor. */
 interface Linha {
@@ -17,6 +20,8 @@ interface Linha {
 
 interface LinhaDaVerba extends Linha {
   readonly descricao: string | undefined;
+  /** Por ano, em quantos pagamentos de cada tipo a verba aparece. */
+  readonly tipos: readonly (readonly PagamentosDoTipo[])[];
 }
 
 /** A conta de um campo do informe em cada ano: o valor de cada verba, a soma das verbas e o valor do informe. */
@@ -43,7 +48,12 @@ interface LinhaDaVerba extends Linha {
               <th scope="row">{{ linha.nome }}</th>
               <td class="descricao">{{ linha.descricao }}</td>
               @for (valor of linha.valores; track $index) {
-                <td>{{ valor === undefined ? "" : (valor | reais) }}</td>
+                <td>
+                  {{ valor === undefined ? "" : (valor | reais) }}
+                  @for (tipo of linha.tipos[$index]; track tipo.nome) {
+                    <span class="tipo">{{ tipo.quantos }}× {{ tipo.nome }}</span>
+                  }
+                </td>
               }
             </tr>
           }
@@ -97,6 +107,7 @@ interface LinhaDaVerba extends Linha {
     td {
       padding: 6px 16px;
       text-align: right;
+      vertical-align: top;
       white-space: nowrap;
       border-top: 1px solid var(--color-border);
     }
@@ -114,6 +125,12 @@ interface LinhaDaVerba extends Linha {
 
     .codigo {
       width: 112px;
+    }
+
+    .tipo {
+      display: block;
+      color: var(--color-text-secondary);
+      font: var(--mat-sys-label-small);
     }
 
     .verba th {
@@ -140,6 +157,7 @@ export class Conta {
   readonly anos = input.required<readonly AnoDaMatriz[]>();
   /** A descrição de cada verba, pelo código. */
   readonly descricoes = input.required<ReadonlyMap<string, string>>();
+  readonly pagamentos = input.required<readonly PagamentoDoAcervo[]>();
 
   protected readonly nome = computed(() => CAMPOS[this.campo()]);
   protected readonly formula = computed(() => escreve(this.soma()));
@@ -150,6 +168,7 @@ export class Conta {
   protected readonly verbas = computed((): readonly LinhaDaVerba[] => this.soma().terms.map(codigo => ({
     nome: codigo,
     descricao: this.descricoes().get(codigo),
+    tipos: this.anos().map(({ ano, papel }) => papel === "ignorado" ? [] : this.tiposDaVerba(codigo, ano)),
     valores: this.somasDosAnos().map(somas => {
       const valor = somas?.verbas.get(codigo);
       return valor !== undefined && this.soma().negative ? -valor : valor;
@@ -164,4 +183,13 @@ export class Conta {
     },
     { nome: "Informe", valores: this.somasDosAnos().map(somas => somas?.campos.get(this.campo())) },
   ]);
+
+  private tiposDaVerba(codigo: string, ano: number): readonly PagamentosDoTipo[] {
+    const quantos = new Map<string, number>();
+    for (const pagamento of this.pagamentos()) {
+      if (pagamento.ano === ano && pagamento.verbas.has(codigo))
+        quantos.set(pagamento.tipo, (quantos.get(pagamento.tipo) ?? 0) + 1);
+    }
+    return porTipo(quantos);
+  }
 }

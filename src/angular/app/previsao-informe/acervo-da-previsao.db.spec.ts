@@ -83,6 +83,18 @@ describe("AcervoDaPrevisao", () => {
     ]));
   });
 
+  it("dá os pagamentos, cada um com o ano, o tipo e as verbas", async () => {
+    await consulta(`INSERT INTO pagamento_bndes (id, data_credito, tipo) VALUES
+      (1, '2025-01-30', 'mensal'), (2, '2025-12-19', NULL)`);
+    await consulta(`INSERT INTO pagamento_bndes_rubrica (pagamento_id, linha, codigo, valor) VALUES
+      (1, 1, 'Q001', 1.00), (1, 2, 'Q001', 1.00), (1, 3, 'Q900', -1.00), (2, 1, 'Q130', 1.00)`);
+
+    expect(await TestBed.inject(AcervoDaPrevisao).pagamentos()).toEqual([
+      { ano: 2025, tipo: "mensal", verbas: new Set(["Q001", "Q900"]) },
+      { ano: 2025, tipo: "sem-tipo", verbas: new Set(["Q130"]) },
+    ]);
+  });
+
   it("conta os lançamentos de cada rubrica em cada ano", async () => {
     await consulta(`INSERT INTO pagamento_bndes (id, data_credito) VALUES
       (1, '2025-01-30'), (2, '2025-02-27'), (3, '2024-12-19')`);

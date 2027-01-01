@@ -20,6 +20,13 @@ export interface SomasDoAno {
 /** Por ano, quantos pagamentos de cada tipo. */
 export type PagamentosPorTipo = ReadonlyMap<number, ReadonlyMap<string, number>>;
 
+/** Um pagamento: o ano, o tipo ("sem-tipo" quando falta) e os códigos das verbas dele. */
+export interface PagamentoDoAcervo {
+  readonly ano: number;
+  readonly tipo: string;
+  readonly verbas: ReadonlySet<string>;
+}
+
 /** Por ano, quantos lançamentos de cada rubrica, pelo código. */
 export type LancamentosPorRubrica = ReadonlyMap<number, ReadonlyMap<string, number>>;
 
@@ -87,6 +94,24 @@ export class AcervoDaPrevisao {
       GROUP BY EXTRACT(YEAR FROM data_credito), COALESCE(tipo, 'sem-tipo')
     `);
     return quantosPorAno("tipo", linhas);
+  }
+
+  /** Os pagamentos com alguma verba. */
+  async pagamentos(): Promise<readonly PagamentoDoAcervo[]> {
+    const linhas = await this.db.query(`
+      SELECT p.id, EXTRACT(YEAR FROM p.data_credito) AS ano, COALESCE(p.tipo, 'sem-tipo') AS tipo, r.codigo
+      FROM pagamento_bndes p JOIN pagamento_bndes_rubrica r ON r.pagamento_id = p.id
+      ORDER BY p.id
+    `);
+    const pagamentos = new Map<number, { ano: number; tipo: string; verbas: Set<string> }>();
+    for (const linha of linhas) {
+      const id = Number(linha["id"]);
+      const pagamento = pagamentos.get(id)
+        ?? { ano: Number(linha["ano"]), tipo: String(linha["tipo"]), verbas: new Set() };
+      pagamento.verbas.add(String(linha["codigo"]));
+      pagamentos.set(id, pagamento);
+    }
+    return [...pagamentos.values()];
   }
 
   /** Quantos lançamentos de cada rubrica cada ano tem. */
