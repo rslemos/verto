@@ -46,6 +46,10 @@ class AcervoFalso {
     return SOMAS.map(s => ({ ano: s.ano, pagamentos: 12, informe: s.campos.size > 0 }));
   }
 
+  async descricoes(): Promise<ReadonlyMap<string, string>> {
+    return new Map([["Q900", "IMPOSTO DE RENDA"]]);
+  }
+
   async somas(anos: readonly number[]): Promise<SomasDoAno[]> {
     this.pedidos = anos;
     return SOMAS.filter(s => anos.includes(s.ano)).map(s => ({ ...s, verbas: new Map([...s.verbas, ...this.copias(s)]) }));
@@ -119,7 +123,7 @@ describe("PrevisaoInforme", () => {
     await tela.getByRole("button", { name: "Imposto retido na fonte" }).click();
 
     const conta = tela.getByRole("region", { name: "Conta de Imposto retido na fonte" });
-    await expect.element(conta.getByRole("row", { name: "Q900 30.000,00 27.000,00 25.000,00" })).toBeVisible();
+    await expect.element(conta.getByRole("row", { name: "Q900 IMPOSTO DE RENDA 30.000,00 27.000,00 25.000,00" })).toBeVisible();
   });
 
   it("rola a tela até a conta", async () => {

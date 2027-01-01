@@ -72,6 +72,17 @@ describe("AcervoDaPrevisao", () => {
     expect(ano2026?.campos).toEqual(new Map());
   });
 
+  it("dá a descrição mais comum de cada código", async () => {
+    await consulta("INSERT INTO pagamento_bndes (id, data_credito) VALUES (1, '2025-01-30')");
+    await consulta(`INSERT INTO pagamento_bndes_rubrica (pagamento_id, linha, codigo, descricao, valor) VALUES
+      (1, 1, 'Q001', 'SALARIO', 1.00), (1, 2, 'Q001', 'VENCIMENTO', 1.00), (1, 3, 'Q001', 'SALARIO', 1.00),
+      (1, 4, 'Q900', NULL, -1.00), (1, 5, 'Q900', 'IMPOSTO', -1.00), (1, 6, 'Q900', NULL, -1.00),
+      (1, 7, 'Q130', NULL, 1.00)`);
+
+    expect(await TestBed.inject(AcervoDaPrevisao).descricoes())
+      .toEqual(new Map([["Q001", "SALARIO"], ["Q900", "IMPOSTO"]]));
+  });
+
   it("recusa o ano com dois informes", async () => {
     await consulta(`INSERT INTO informe_rendimentos_irpf (id, ano_calendario, cnpj) VALUES
       (1, 2025, '00.000.000/0001-00'), (2, 2025, '00.000.000/0001-00')`);

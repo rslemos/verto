@@ -4,6 +4,7 @@ import { computed } from "@angular/core";
 import { ElementRef } from "@angular/core";
 import { inject } from "@angular/core";
 import { Injector } from "@angular/core";
+import { resource } from "@angular/core";
 import { signal } from "@angular/core";
 import { viewChild } from "@angular/core";
 import { rxResource } from "@angular/core/rxjs-interop";
@@ -45,7 +46,8 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
           (abre)="abre($event)"/>
       }
       @if (conta(); as conta) {
-        <app-conta-do-campo [campo]="conta.campo" [soma]="conta.soma" [anos]="anos"/>
+        <app-conta-do-campo [campo]="conta.campo" [soma]="conta.soma" [anos]="anos"
+          [descricoes]="descricoes.value()"/>
       }
     }
   `,
@@ -89,6 +91,10 @@ export class ResultadoDaPrevisao {
   protected readonly aprendizados = rxResource({
     params: () => this.exemplos(),
     stream: ({ params: exemplos }) => this.aprende(exemplos),
+  });
+  protected readonly descricoes = resource({
+    loader: () => this.acervo.descricoes(),
+    defaultValue: new Map<string, string>(),
   });
   protected readonly escolhas = signal<Escolhas>(new Map());
   protected readonly aberto = signal<CampoDoInforme | undefined>(undefined);

@@ -23,11 +23,12 @@ const ANOS: AnoDaMatriz[] = [
 
 @Component({
   imports: [Conta],
-  template: `<app-conta-do-campo campo="tributaveis.impostoRetido" [soma]="soma" [anos]="anos"/>`,
+  template: `<app-conta-do-campo campo="tributaveis.impostoRetido" [soma]="soma" [anos]="anos" [descricoes]="descricoes"/>`,
 })
 class Hospedeiro {
   readonly soma: Summation<string> = { negative: true, terms: ["Q900", "Q901"] };
   readonly anos = ANOS;
+  readonly descricoes = new Map([["Q900", "IMPOSTO DE RENDA"]]);
 }
 
 function monta() {
@@ -52,19 +53,19 @@ describe("Conta", () => {
     await expect.element(tela.getByRole("row", { name: "Verba 2026 2025 2024" })).toBeVisible();
   });
 
-  it("mostra o valor de cada verba com o sinal da soma, e nada no ano sem a verba", async () => {
+  it("mostra a descrição e o valor de cada verba, com o sinal da soma, e nada no ano sem a verba", async () => {
     const tela = monta();
 
     await expect.element(tela).toBeVisible();
-    expect(celulas(tela, /^Q900/)).toEqual(["20.000,00", "27.000,00", ""]);
-    expect(celulas(tela, /^Q901/)).toEqual(["10.000,00", "", ""]);
+    expect(celulas(tela, /^Q900/)).toEqual(["IMPOSTO DE RENDA", "20.000,00", "27.000,00", ""]);
+    expect(celulas(tela, /^Q901/)).toEqual(["", "10.000,00", "", ""]);
   });
 
   it("soma as verbas de cada ano, ao lado do informe", async () => {
     const tela = monta();
 
     await expect.element(tela).toBeVisible();
-    expect(celulas(tela, /^Soma/)).toEqual(["30.000,00", "27.000,00", ""]);
-    expect(celulas(tela, /^Informe/)).toEqual(["", "27.000,00", ""]);
+    expect(celulas(tela, /^Soma/)).toEqual(["", "30.000,00", "27.000,00", ""]);
+    expect(celulas(tela, /^Informe/)).toEqual(["", "", "27.000,00", ""]);
   });
 });

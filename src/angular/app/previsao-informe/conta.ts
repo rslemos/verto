@@ -15,6 +15,10 @@ interface Linha {
   readonly valores: readonly (bigint | undefined)[];
 }
 
+interface LinhaDaVerba extends Linha {
+  readonly descricao: string | undefined;
+}
+
 /** A conta de um campo do informe em cada ano: o valor de cada verba, a soma das verbas e o valor do informe. */
 @Component({
   imports: [Reais],
@@ -27,6 +31,7 @@ interface Linha {
         <thead>
           <tr>
             <th scope="col">Verba</th>
+            <td></td>
             @for (ano of anos(); track ano.ano) {
               <th scope="col">{{ ano.ano }}</th>
             }
@@ -36,6 +41,7 @@ interface Linha {
           @for (linha of verbas(); track linha.nome) {
             <tr class="verba">
               <th scope="row">{{ linha.nome }}</th>
+              <td class="descricao">{{ linha.descricao }}</td>
               @for (valor of linha.valores; track $index) {
                 <td>{{ valor === undefined ? "" : (valor | reais) }}</td>
               }
@@ -46,6 +52,7 @@ interface Linha {
           @for (linha of totais(); track linha.nome) {
             <tr>
               <th scope="row">{{ linha.nome }}</th>
+              <td></td>
               @for (valor of linha.valores; track $index) {
                 <td>{{ valor === undefined ? "" : (valor | reais) }}</td>
               }
@@ -98,7 +105,8 @@ interface Linha {
       text-align: left;
     }
 
-    thead th {
+    thead th,
+    thead td {
       background: var(--color-surface-header);
       color: var(--color-text-secondary);
       font: var(--mat-sys-label-large);
@@ -107,6 +115,11 @@ interface Linha {
     .verba th {
       font-family: monospace;
       font-weight: normal;
+    }
+
+    .descricao {
+      text-align: left;
+      color: var(--color-text-secondary);
     }
 
     tfoot {
@@ -119,6 +132,8 @@ export class Conta {
   readonly soma = input.required<Summation<string>>();
   /** Os anos da matriz, inclusive os ignorados, que ficam com a coluna vazia. */
   readonly anos = input.required<readonly AnoDaMatriz[]>();
+  /** A descrição de cada verba, pelo código. */
+  readonly descricoes = input.required<ReadonlyMap<string, string>>();
 
   protected readonly nome = computed(() => CAMPOS[this.campo()]);
   protected readonly formula = computed(() => escreve(this.soma()));
@@ -126,8 +141,9 @@ export class Conta {
     this.anos().map(ano => ano.papel === "ignorado" ? undefined : ano.somas));
 
   // o valor de cada verba sai com o sinal da soma: a coluna soma o valor do campo
-  protected readonly verbas = computed((): readonly Linha[] => this.soma().terms.map(codigo => ({
+  protected readonly verbas = computed((): readonly LinhaDaVerba[] => this.soma().terms.map(codigo => ({
     nome: codigo,
+    descricao: this.descricoes().get(codigo),
     valores: this.somasDosAnos().map(somas => {
       const valor = somas?.verbas.get(codigo);
       return valor !== undefined && this.soma().negative ? -valor : valor;
