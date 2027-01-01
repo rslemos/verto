@@ -1,7 +1,8 @@
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
 import { input } from "@angular/core";
-import { signal } from "@angular/core";
+import { model } from "@angular/core";
+import { output } from "@angular/core";
 import { MatFormField } from "@angular/material/form-field";
 import { MatProgressBar } from "@angular/material/progress-bar";
 import { MatOption } from "@angular/material/select";
@@ -61,8 +62,18 @@ type Linha = { readonly campo: CampoDoInforme; readonly nome: string; readonly c
   | { readonly tipo: "sem-formula" }
 );
 
+/** As somas escolhidas pelo usuário, pela posição; o campo que falta no mapa fica com a melhor. */
+export type Escolhas = ReadonlyMap<CampoDoInforme, number>;
+
+export function somaEscolhida(
+  campo: CampoDoInforme, somas: readonly Summation<string>[], escolhas: Escolhas,
+): Summation<string> {
+  const posicao = escolhas.get(campo) ?? 0;
+  return nonUndefined(somas[posicao], `Sem a soma ${posicao} de ${campo}`);
+}
+
 // a soma negativa sai sem o sinal: o campo do informe é positivo, e o sinal confunde mais do que ajuda
-function escreve({ terms }: Summation<string>): string {
+export function escreve({ terms }: Summation<string>): string {
   return terms.length === 0 ? "nenhuma verba" : terms.join(" + ");
 }
 
@@ -71,11 +82,11 @@ function escreve({ terms }: Summation<string>): string {
   imports: [MatFormField, MatOption, MatProgressBar, MatSelect, MatSelectTrigger, Reais],
   selector: "app-matriz-previsao",
   template: `
-    <table>
+    <table [style.--anos]="anos().length">
       <thead>
         <tr>
-          <th scope="col">Campo do informe</th>
-          <th scope="col">Fórmula aprendida</th>
+          <th scope="col" class="nome">Campo do informe</th>
+          <th scope="col" class="formula">Fórmula aprendida</th>
           @for (ano of anos(); track ano.ano) {
             <th scope="col" class="ano" [class]="ano.papel">{{ ano.ano }}</th>
           }
@@ -84,7 +95,15 @@ function escreve({ terms }: Summation<string>): string {
       <tbody>
         @for (linha of linhas(); track linha.campo) {
           <tr>
-            <th scope="row" class="nome">{{ linha.nome }}</th>
+            <th scope="row" class="nome">
+              @if (linha.tipo === "aprendido") {
+                <button type="button" [attr.aria-pressed]="linha.campo === aberto()" (click)="abre.emit(linha.campo)">
+                  {{ linha.nome }}
+                </button>
+              } @else {
+                {{ linha.nome }}
+              }
+            </th>
             <td class="formula" [class.ausente]="linha.tipo === 'sem-formula'">
               @switch (linha.tipo) {
                 @case ("aprendido") {
@@ -132,6 +151,7 @@ function escreve({ terms }: Summation<string>): string {
       </tbody>
     </table>
   `,
+  styleUrl: "./colunas.scss",
   styles: [`
     :host {
       display: block;
@@ -155,7 +175,6 @@ function escreve({ terms }: Summation<string>): string {
     }
 
     table {
-      width: 100%;
       border-collapse: collapse;
     }
 
@@ -174,17 +193,43 @@ function escreve({ terms }: Summation<string>): string {
       font: var(--mat-sys-label-large);
     }
 
+    thead .nome {
+      width: 300px;
+    }
+
+    thead .formula {
+      width: 240px;
+    }
+
     thead .ano {
       text-align: right;
       color: var(--color-text);
       font-weight: 700;
     }
 
-    .nome {
+    tbody .nome {
       font-weight: normal;
+
+      button {
+        padding: 0;
+        border: none;
+        background: none;
+        color: var(--mat-sys-primary);
+        font: inherit;
+        text-align: inherit;
+        cursor: pointer;
+
+        &:hover {
+          text-decoration: underline;
+        }
+
+        &[aria-pressed="true"] {
+          font-weight: 700;
+        }
+      }
     }
 
-    .formula {
+    tbody .formula {
       font-family: monospace;
 
       // o combo não aumenta a altura da linha
@@ -252,8 +297,11 @@ export class Matriz {
   /** O último evento do treino de cada campo, na ordem do informe. */
   readonly aprendizados = input.required<ReadonlyMap<CampoDoInforme, EventoDoTreino>>();
 
-  /** A soma escolhida pelo usuário em cada campo, pela posição; sem escolha, a melhor. */
-  private readonly escolhas = signal<ReadonlyMap<CampoDoInforme, number>>(new Map());
+  readonly escolhas = model.required<Escolhas>();
+  /** O campo com a conta aberta. */
+  readonly aberto = input.required<CampoDoInforme | undefined>();
+  /** O usuário pediu a conta de um campo. */
+  readonly abre = output<CampoDoInforme>();
 
   protected readonly situacoes = SITUACOES;
   protected readonly linhas = computed(() =>
@@ -268,10 +316,9 @@ export class Matriz {
     switch (evento.tipo) {
       case "aprendido": {
         const { somas } = evento;
-        const escolhida = this.escolhas().get(campo) ?? 0;
-        const soma = nonUndefined(somas[escolhida], `Sem a soma ${escolhida} de ${campo}`);
+        const soma = somaEscolhida(campo, somas, this.escolhas());
         return {
-          campo, nome, tipo: "aprendido", formulas: somas.map(escreve), escolhida,
+          campo, nome, tipo: "aprendido", formulas: somas.map(escreve), escolhida: somas.indexOf(soma),
           celulas: this.anos().map(ano => celula(ano, campo, soma)),
         };
       }

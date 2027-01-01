@@ -1,0 +1,12 @@
+// As colunas da matriz e da conta se alinham: nas duas tabelas, as duas primeiras somam 540px, e os anos dividem o
+// resto por igual. --anos é a quantidade de anos.
+table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: calc(540px + var(--anos) * 130px);
+}
+
+th,
+td {
+  box-sizing: border-box;
+}

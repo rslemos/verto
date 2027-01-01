@@ -72,6 +72,19 @@ export class AcervoDaPrevisao {
       };
     });
   }
+
+  /** A descrição de cada verba, pelo código: a mais comum entre as rubricas com o código dela. */
+  async descricoes(): Promise<ReadonlyMap<string, string>> {
+    const linhas = await this.db.query(`
+      SELECT codigo, descricao
+      FROM pagamento_bndes_rubrica
+      WHERE descricao IS NOT NULL
+      GROUP BY codigo, descricao
+      ORDER BY COUNT(*), descricao
+    `);
+    // da menos comum à mais comum: no mapa, fica a última de cada código
+    return new Map(linhas.map(l => [String(l["codigo"]), String(l["descricao"])]));
+  }
 }
 
 function centavosPor(chave: string, linhas: readonly DbRow[]): Map<string, bigint> {

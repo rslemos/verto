@@ -1,7 +1,12 @@
+import { afterNextRender } from "@angular/core";
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
+import { ElementRef } from "@angular/core";
 import { inject } from "@angular/core";
+import { Injector } from "@angular/core";
+import { resource } from "@angular/core";
 import { signal } from "@angular/core";
+import { viewChild } from "@angular/core";
 import { rxResource } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
 import { combineLatest } from "rxjs";
@@ -12,9 +17,12 @@ import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { nonUndefined } from "../util/non-undefined";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
+import { Conta } from "./conta";
 import type { Papel } from "./entrada";
 import { Matriz } from "./matriz";
+import { somaEscolhida } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
+import type { Escolhas } from "./matriz";
 import { PapeisEscolhidos } from "./papeis-escolhidos";
 import { Treinador } from "./treinador";
 import type { EventoDoTreino } from "./treinador";
@@ -25,7 +33,7 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
 
 /** O resultado da previsão: aprende com os anos em Exemplo e mostra cada campo do informe em cada ano. */
 @Component({
-  imports: [Matriz, RouterLink],
+  imports: [Conta, Matriz, RouterLink],
   selector: "app-resultado-da-previsao",
   template: `
     <header>
@@ -34,7 +42,12 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
     </header>
     @if (anos(); as anos) {
       @if (aprendizados.value(); as aprendizados) {
-        <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados"/>
+        <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados" [(escolhas)]="escolhas" [aberto]="aberto()"
+          (abre)="abre($event)"/>
+      }
+      @if (conta(); as conta) {
+        <app-conta-do-campo [campo]="conta.campo" [soma]="conta.soma" [anos]="anos"
+          [descricoes]="descricoes.value()"/>
       }
     }
   `,
@@ -70,6 +83,7 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
 export class ResultadoDaPrevisao {
   private readonly acervo = inject(AcervoDaPrevisao);
   private readonly treinador = inject(Treinador);
+  private readonly injector = inject(Injector);
   private readonly papeis = inject(PapeisEscolhidos).papeis;
   protected readonly anos = signal<readonly AnoDaMatriz[] | undefined>(undefined);
   private readonly exemplos = computed(() =>
@@ -78,9 +92,31 @@ export class ResultadoDaPrevisao {
     params: () => this.exemplos(),
     stream: ({ params: exemplos }) => this.aprende(exemplos),
   });
+  protected readonly descricoes = resource({
+    loader: () => this.acervo.descricoes(),
+    defaultValue: new Map<string, string>(),
+  });
+  protected readonly escolhas = signal<Escolhas>(new Map());
+  protected readonly aberto = signal<CampoDoInforme | undefined>(undefined);
+  protected readonly conta = computed(() => {
+    const campo = this.aberto();
+    if (campo === undefined) return undefined;
+    const evento = this.aprendizados.value()?.get(campo);
+    if (evento?.tipo !== "aprendido") return undefined;
+    return { campo, soma: somaEscolhida(campo, evento.somas, this.escolhas()) };
+  });
+  private readonly contaNaTela = viewChild(Conta, { read: ElementRef<HTMLElement> });
 
   constructor() {
     void this.carrega();
+  }
+
+  protected abre(campo: CampoDoInforme): void {
+    this.aberto.set(campo);
+    // a conta do primeiro campo clicado só existe depois do desenho da tela
+    afterNextRender(() => {
+      this.contaNaTela()?.nativeElement.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, { injector: this.injector });
   }
 
   private async carrega(): Promise<void> {
