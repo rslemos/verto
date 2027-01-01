@@ -17,6 +17,9 @@ export interface SomasDoAno {
   readonly campos: ReadonlyMap<string, bigint>;
 }
 
+/** Por ano, quantos lançamentos de cada rubrica, pelo código. */
+export type LancamentosPorRubrica = ReadonlyMap<number, ReadonlyMap<string, number>>;
+
 /** Os pagamentos e os informes importados, ano a ano. */
 @Injectable({ providedIn: "root" })
 export class AcervoDaPrevisao {
@@ -71,6 +74,19 @@ export class AcervoDaPrevisao {
         campos: centavosPor("campo", doAno),
       };
     });
+  }
+
+  /** Quantos lançamentos de cada rubrica cada ano tem. */
+  async lancamentosPorRubrica(): Promise<LancamentosPorRubrica> {
+    const linhas = await this.db.query(`
+      SELECT EXTRACT(YEAR FROM p.data_credito) AS ano, r.codigo, COUNT(*) AS quantos
+      FROM pagamento_bndes p JOIN pagamento_bndes_rubrica r ON r.pagamento_id = p.id
+      GROUP BY EXTRACT(YEAR FROM p.data_credito), r.codigo
+    `);
+    const anos = new Set(linhas.map(l => Number(l["ano"])));
+    return new Map([...anos].map(ano => [ano, new Map(linhas
+      .filter(l => Number(l["ano"]) === ano)
+      .map(l => [String(l["codigo"]), Number(l["quantos"])]))]));
   }
 
   /** A descrição de cada verba, pelo código: a mais comum entre as rubricas com o código dela. */

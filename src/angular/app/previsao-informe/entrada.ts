@@ -5,6 +5,7 @@ import { model } from "@angular/core";
 import { output } from "@angular/core";
 import { MatFabButton } from "@angular/material/button";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
+import type { LancamentosPorRubrica } from "./acervo-da-previsao";
 
 /** O papel de um ano, escolhido pelo usuário: exemplo para o treino, ano a prever, ou ignorado. */
 export type Papel = "ignorado" | "previsao" | "exemplo";
@@ -72,7 +73,7 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
               @for (numero of resumo(); track numero.nome) {
                 <div>
                   <dt>{{ numero.nome }}</dt>
-                  <dd>{{ numero.valor }}</dd>
+                  <dd>{{ numero.valor.toLocaleString("pt-BR") }}</dd>
                 </div>
               }
             </dl>
@@ -293,6 +294,7 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
 })
 export class Entrada {
   readonly anos = input.required<readonly AnoDoAcervo[]>();
+  readonly lancamentos = input.required<LancamentosPorRubrica>();
   /** O papel de cada ano; o ano que falta no mapa fica Ignorado. */
   readonly papeis = model.required<ReadonlyMap<number, Papel>>();
   /** O usuário pediu o aprendizado com os papéis escolhidos. */
@@ -303,10 +305,16 @@ export class Entrada {
   // sem exemplo, não há com o que aprender
   protected readonly podeAprender = computed(() => this.anosEm("exemplo").length > 0);
 
-  protected readonly resumo = computed(() => [
-    { nome: "anos de Exemplo", valor: this.anosEm("exemplo").length },
-    { nome: "anos em Previsão", valor: this.anosEm("previsao").length },
-  ]);
+  protected readonly resumo = computed(() => {
+    const exemplos = this.anosEm("exemplo");
+    const lancamentos = exemplos.flatMap(ano => [...this.lancamentos().get(ano) ?? []]);
+    return [
+      { nome: "anos de Exemplo", valor: exemplos.length },
+      { nome: "anos em Previsão", valor: this.anosEm("previsao").length },
+      { nome: "rubricas distintas nos exemplos", valor: new Set(lancamentos.map(([codigo]) => codigo)).size },
+      { nome: "lançamentos nos exemplos", valor: lancamentos.reduce((total, [, quantos]) => total + quantos, 0) },
+    ];
+  });
 
   private anosEm(papel: Papel): readonly number[] {
     return [...this.papeis()].flatMap(([ano, p]) => p === papel ? [ano] : []);

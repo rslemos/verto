@@ -16,6 +16,7 @@ import { WorkerSemFim } from "../../../testing/worker-do-treino";
 import { rotas } from "../app.routes";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
+import type { LancamentosPorRubrica } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
 
 // inventado: o salário Q001 e o desconto do imposto Q900
@@ -45,6 +46,10 @@ class AcervoFalso {
 
   async anos(): Promise<AnoDoAcervo[]> {
     return SOMAS.map(s => ({ ano: s.ano, pagamentos: 12, informe: s.campos.size > 0 }));
+  }
+
+  async lancamentosPorRubrica(): Promise<LancamentosPorRubrica> {
+    return new Map(SOMAS.map(s => [s.ano, new Map([...s.verbas.keys()].map(codigo => [codigo, 12]))]));
   }
 
   async descricoes(): Promise<ReadonlyMap<string, string>> {

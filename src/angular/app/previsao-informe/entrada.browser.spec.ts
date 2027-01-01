@@ -6,6 +6,7 @@ import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
+import type { LancamentosPorRubrica } from "./acervo-da-previsao";
 import { Entrada } from "./entrada";
 import { papelInicial } from "./entrada";
 import type { Papel } from "./entrada";
@@ -23,7 +24,8 @@ const ANOS: AnoDoAcervo[] = [
   imports: [Entrada],
   template: `
     <div style="overflow: auto" [style.height]="altura()">
-      <app-entrada-previsao [anos]="anos()" [(papeis)]="papeis" (aprende)="pedidos = pedidos + 1"/>
+      <app-entrada-previsao [anos]="anos()" [lancamentos]="lancamentos"
+        [(papeis)]="papeis" (aprende)="pedidos = pedidos + 1"/>
     </div>
   `,
 })
@@ -31,6 +33,11 @@ class Hospedeiro {
   readonly anos = signal<readonly AnoDoAcervo[]>(ANOS);
   readonly papeis = signal<ReadonlyMap<number, Papel>>(new Map(ANOS.map(a => [a.ano, papelInicial(a)])));
   readonly altura = signal("auto");
+  readonly lancamentos: LancamentosPorRubrica = new Map([
+    [2026, new Map([["Q777", 1]])],
+    [2025, new Map([["Q001", 12], ["Q900", 2400]])],
+    [2023, new Map([["Q001", 1], ["Q130", 2]])],
+  ]);
   pedidos = 0;
 }
 
@@ -108,6 +115,17 @@ describe("Entrada", () => {
     await ano(tela, 2025).getByRole("radio", { name: "Previsão" }).click();
 
     await expect.poll(() => resumo(tela)).toMatchObject({ "anos de Exemplo": "1", "anos em Previsão": "2" });
+  });
+
+  it("resume as rubricas e os lançamentos só dos anos em Exemplo", async () => {
+    const { tela } = monta();
+    await expect.poll(() => resumo(tela))
+      .toMatchObject({ "rubricas distintas nos exemplos": "3", "lançamentos nos exemplos": "2.415" });
+
+    await ano(tela, 2025).getByRole("radio", { name: "Ignorado" }).click();
+
+    await expect.poll(() => resumo(tela))
+      .toMatchObject({ "rubricas distintas nos exemplos": "2", "lançamentos nos exemplos": "3" });
   });
 
   it("pede o aprendizado", async () => {

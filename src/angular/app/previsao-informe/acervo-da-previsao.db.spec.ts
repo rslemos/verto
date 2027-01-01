@@ -72,6 +72,18 @@ describe("AcervoDaPrevisao", () => {
     expect(ano2026?.campos).toEqual(new Map());
   });
 
+  it("conta os lançamentos de cada rubrica em cada ano", async () => {
+    await consulta(`INSERT INTO pagamento_bndes (id, data_credito) VALUES
+      (1, '2025-01-30'), (2, '2025-02-27'), (3, '2024-12-19')`);
+    await consulta(`INSERT INTO pagamento_bndes_rubrica (pagamento_id, linha, codigo, valor) VALUES
+      (1, 1, 'Q001', 1.00), (1, 2, 'Q001', 1.00), (2, 1, 'Q001', 1.00), (2, 2, 'Q900', -1.00), (3, 1, 'Q130', 1.00)`);
+
+    expect(await TestBed.inject(AcervoDaPrevisao).lancamentosPorRubrica()).toEqual(new Map([
+      [2025, new Map([["Q001", 3], ["Q900", 1]])],
+      [2024, new Map([["Q130", 1]])],
+    ]));
+  });
+
   it("dá a descrição mais comum de cada código", async () => {
     await consulta("INSERT INTO pagamento_bndes (id, data_credito) VALUES (1, '2025-01-30')");
     await consulta(`INSERT INTO pagamento_bndes_rubrica (pagamento_id, linha, codigo, descricao, valor) VALUES
