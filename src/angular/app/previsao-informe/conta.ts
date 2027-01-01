@@ -107,7 +107,8 @@ interface LinhaDaVerba extends Linha {
     }
 
     table {
-      border-collapse: collapse;
+      --primeira-coluna: 112px;
+
       font-variant-numeric: tabular-nums;
     }
 
@@ -132,7 +133,7 @@ interface LinhaDaVerba extends Linha {
     }
 
     .codigo {
-      width: 112px;
+      width: var(--primeira-coluna);
     }
 
     .tipo {

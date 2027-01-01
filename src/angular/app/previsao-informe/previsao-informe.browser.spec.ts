@@ -219,6 +219,20 @@ describe("PrevisaoInforme", () => {
     await expect.element(conta.getByRole("paragraph")).toBeInViewport({ ratio: 0.9 });
   });
 
+  it("mantém o nome do campo e o da verba à vista na rolagem horizontal", async () => {
+    await page.viewport(700, 1400);
+    const tela = await monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+    await tela.getByRole("button", { name: "Imposto retido na fonte" }).click();
+    const conta = tela.getByRole("region", { name: "Conta de Imposto retido na fonte" });
+
+    await userEvent.wheel(tela.getByRole("table").nth(0), { delta: { x: 2000 } });
+
+    await expect.element(conta.getByRole("columnheader", { name: /^2024/ })).toBeInViewport({ ratio: 1 });
+    await expect.element(tela.getByRole("button", { name: "Imposto retido na fonte" })).toBeInViewport({ ratio: 1 });
+    await expect.element(conta.getByText("IMPOSTO DE RENDA")).toBeInViewport({ ratio: 0.9 });
+  });
+
   it("encerra cada worker quando o campo fica pronto", async () => {
     const tela = await monta();
 

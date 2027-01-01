@@ -1,6 +1,9 @@
 // As colunas da matriz e da conta se alinham: nas duas tabelas, as duas primeiras somam 540px, e os anos dividem o
 // resto por igual. --anos é a quantidade de anos.
 table {
+  // com collapse, a borda é da tabela, e a célula parada na rolagem a esconde
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
   width: 100%;
   min-width: calc(540px + var(--anos) * 130px);
@@ -9,4 +12,21 @@ table {
 th,
 td {
   box-sizing: border-box;
+  background: var(--color-surface);
+}
+
+// as duas primeiras colunas ficam paradas na rolagem horizontal, encostadas na borda da janela: o -32px desconta a
+// margem da tela
+tr > :nth-child(1),
+tr > :nth-child(2) {
+  position: sticky;
+  z-index: 1;
+}
+
+tr > :nth-child(1) {
+  left: -32px;
+}
+
+tr > :nth-child(2) {
+  left: calc(var(--primeira-coluna) - 32px);
 }

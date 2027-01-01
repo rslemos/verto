@@ -181,7 +181,7 @@ export function escreve({ terms }: Summation<string>): string {
     }
 
     table {
-      border-collapse: collapse;
+      --primeira-coluna: 300px;
     }
 
     th,
@@ -200,7 +200,7 @@ export function escreve({ terms }: Summation<string>): string {
     }
 
     thead .nome {
-      width: 300px;
+      width: var(--primeira-coluna);
     }
 
     thead .formula {
