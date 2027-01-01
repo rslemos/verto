@@ -28,60 +28,68 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
   imports: [MatFabButton],
   selector: "app-entrada-previsao",
   template: `
-    <h1>Previsão do informe de rendimentos</h1>
-    <p class="explicacao">
-      Diga o papel de cada ano. "Exemplo" usa pagamentos e informe; "Previsão" usa só os pagamentos.
-    </p>
-    @if (anos().length === 0) {
-      <p class="vazio">Nenhum pagamento nem informe importado.</p>
-    } @else {
-      <ol class="anos">
-        @for (ano of anos(); track ano.ano) {
-          @let opcoes = papeisDoAno(ano);
-          <li [class.sem-dados]="ano.pagamentos === 0">
-            <div class="ano">
-              <span class="numero" [id]="'ano-' + ano.ano">{{ ano.ano }}</span>
-              <span class="detalhe">{{ detalhe(ano) }}</span>
-            </div>
-            <div class="papeis" role="radiogroup" [attr.aria-labelledby]="'ano-' + ano.ano">
-              @for (papel of opcoes; track papel) {
-                <label [class]="papel" [class.escolhido]="papelDo(ano.ano) === papel">
-                  <input type="radio" [name]="'papel-' + ano.ano" [checked]="papelDo(ano.ano) === papel"
-                    (change)="escolhe(ano.ano, papel)">
-                  {{ nomes[papel] }}
-                </label>
+    <div class="conteudo">
+      <h1>Previsão do informe de rendimentos</h1>
+      <p class="explicacao">
+        Diga o papel de cada ano. "Exemplo" usa pagamentos e informe; "Previsão" usa só os pagamentos.
+      </p>
+      @if (anos().length === 0) {
+        <p class="vazio">Nenhum pagamento nem informe importado.</p>
+      } @else {
+        <ol class="anos">
+          @for (ano of anos(); track ano.ano) {
+            @let opcoes = papeisDoAno(ano);
+            <li [class.sem-dados]="ano.pagamentos === 0">
+              <div class="ano">
+                <span class="numero" [id]="'ano-' + ano.ano">{{ ano.ano }}</span>
+                <span class="detalhe">{{ detalhe(ano) }}</span>
+              </div>
+              <div class="papeis" role="radiogroup" [attr.aria-labelledby]="'ano-' + ano.ano">
+                @for (papel of opcoes; track papel) {
+                  <label [class]="papel" [class.escolhido]="papelDo(ano.ano) === papel">
+                    <input type="radio" [name]="'papel-' + ano.ano" [checked]="papelDo(ano.ano) === papel"
+                      (change)="escolhe(ano.ano, papel)">
+                    {{ nomes[papel] }}
+                  </label>
+                }
+              </div>
+              @if (ano.pagamentos === 0) {
+                <p class="aviso">Faltam dados: nenhum pagamento importado deste ano.</p>
+              } @else if (!ano.informe) {
+                <p class="aviso">Sem informe importado: não serve de exemplo.</p>
               }
-            </div>
-            @if (ano.pagamentos === 0) {
-              <p class="aviso">Faltam dados: nenhum pagamento importado deste ano.</p>
-            } @else if (!ano.informe) {
-              <p class="aviso">Sem informe importado: não serve de exemplo.</p>
-            }
-          </li>
-        }
-      </ol>
-    }
-    <div class="acoes">
-      @if (podeAprender()) {
-        <button matFab extended type="button" (click)="aprende.emit()">
-          <svg matButtonIcon viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-          Aprender e prever
-        </button>
-      } @else if (anos().length > 0) {
-        <p class="falta">Escolha ao menos um ano como Exemplo.</p>
+            </li>
+          }
+        </ol>
       }
     </div>
+    @if (anos().length > 0) {
+      <div class="barra">
+        @if (podeAprender()) {
+          <button matFab extended type="button" (click)="aprende.emit()">
+            <svg matButtonIcon viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            Aprender e prever
+          </button>
+        } @else {
+          <p class="falta">Escolha ao menos um ano como Exemplo.</p>
+        }
+      </div>
+    }
   `,
   styles: [`
     :host {
       display: flex;
       flex-direction: column;
-      box-sizing: border-box;
       min-height: 100%;
+      color: var(--color-text);
+    }
+
+    .conteudo {
+      box-sizing: border-box;
+      width: 100%;
       max-width: 1100px;
       margin: 0 auto;
       padding: 32px;
-      color: var(--color-text);
     }
 
     h1 {
@@ -202,12 +210,19 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
       color: var(--color-text-secondary);
     }
 
-    .acoes {
+    .barra {
       position: sticky;
-      bottom: 32px;
-      align-self: flex-end;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      box-sizing: border-box;
+      min-height: 88px;
       margin-top: auto;
-      padding-top: 20px;
+      // a barra ocupa a largura da janela, com o botão alinhado à lista dos anos
+      padding: 12px max(32px, 50% - 518px);
+      border-top: 1px solid var(--color-border);
+      background: var(--color-surface);
     }
 
     button {
@@ -223,10 +238,6 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
 
     .falta {
       margin: 0;
-      padding: 16px 20px;
-      box-shadow: var(--mat-sys-level3);
-      border-radius: 12px;
-      background: var(--color-surface);
       font: var(--mat-sys-title-small);
     }
   `],
