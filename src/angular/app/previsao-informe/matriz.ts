@@ -82,11 +82,11 @@ export function escreve({ terms }: Summation<string>): string {
   imports: [MatFormField, MatOption, MatProgressBar, MatSelect, MatSelectTrigger, Reais],
   selector: "app-matriz-previsao",
   template: `
-    <table>
+    <table [style.--anos]="anos().length">
       <thead>
         <tr>
-          <th scope="col">Campo do informe</th>
-          <th scope="col">Fórmula aprendida</th>
+          <th scope="col" class="nome">Campo do informe</th>
+          <th scope="col" class="formula">Fórmula aprendida</th>
           @for (ano of anos(); track ano.ano) {
             <th scope="col" class="ano" [class]="ano.papel">{{ ano.ano }}</th>
           }
@@ -151,6 +151,7 @@ export function escreve({ terms }: Summation<string>): string {
       </tbody>
     </table>
   `,
+  styleUrl: "./colunas.scss",
   styles: [`
     :host {
       display: block;
@@ -174,7 +175,6 @@ export function escreve({ terms }: Summation<string>): string {
     }
 
     table {
-      width: 100%;
       border-collapse: collapse;
     }
 
@@ -193,13 +193,21 @@ export function escreve({ terms }: Summation<string>): string {
       font: var(--mat-sys-label-large);
     }
 
+    thead .nome {
+      width: 300px;
+    }
+
+    thead .formula {
+      width: 240px;
+    }
+
     thead .ano {
       text-align: right;
       color: var(--color-text);
       font-weight: 700;
     }
 
-    .nome {
+    tbody .nome {
       font-weight: normal;
 
       button {
@@ -221,7 +229,7 @@ export function escreve({ terms }: Summation<string>): string {
       }
     }
 
-    .formula {
+    tbody .formula {
       font-family: monospace;
 
       // o combo não aumenta a altura da linha

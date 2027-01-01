@@ -27,11 +27,11 @@ interface LinhaDaVerba extends Linha {
     <section [attr.aria-label]="'Conta de ' + nome()">
       <h2>{{ nome() }}</h2>
       <p>{{ formula() }}</p>
-      <table>
+      <table [style.--anos]="anos().length">
         <thead>
           <tr>
-            <th scope="col">Verba</th>
-            <td></td>
+            <th scope="col" class="codigo">Verba</th>
+            <td class="descricao"></td>
             @for (ano of anos(); track ano.ano) {
               <th scope="col">{{ ano.ano }}</th>
             }
@@ -62,6 +62,7 @@ interface LinhaDaVerba extends Linha {
       </table>
     </section>
   `,
+  styleUrl: "./colunas.scss",
   styles: [`
     :host {
       display: block;
@@ -88,7 +89,6 @@ interface LinhaDaVerba extends Linha {
     }
 
     table {
-      width: 100%;
       border-collapse: collapse;
       font-variant-numeric: tabular-nums;
     }
@@ -112,13 +112,19 @@ interface LinhaDaVerba extends Linha {
       font: var(--mat-sys-label-large);
     }
 
+    .codigo {
+      width: 112px;
+    }
+
     .verba th {
       font-family: monospace;
       font-weight: normal;
     }
 
     .descricao {
+      width: 428px;
       text-align: left;
+      white-space: normal;
       color: var(--color-text-secondary);
     }
 

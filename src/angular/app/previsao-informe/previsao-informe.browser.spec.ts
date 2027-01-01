@@ -10,6 +10,7 @@ import { it } from "vitest";
 import { vi } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
+import type { Locator } from "vitest/browser";
 import { WorkerDoTreino } from "../../../testing/worker-do-treino";
 import { WorkerSemFim } from "../../../testing/worker-do-treino";
 import { rotas } from "../app.routes";
@@ -124,6 +125,19 @@ describe("PrevisaoInforme", () => {
 
     const conta = tela.getByRole("region", { name: "Conta de Imposto retido na fonte" });
     await expect.element(conta.getByRole("row", { name: "Q900 IMPOSTO DE RENDA 30.000,00 27.000,00 25.000,00" })).toBeVisible();
+  });
+
+  it("alinha os anos da conta com os da matriz", async () => {
+    const tela = await monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+    await tela.getByRole("button", { name: "Imposto retido na fonte" }).click();
+
+    const colunas = (tabela: Locator) => tabela.getByRole("columnheader", { name: /^20/ }).elements()
+      .map(ano => ano.getBoundingClientRect()).map(({ left, width }) => ({ left, width }));
+    const tabelas = tela.getByRole("table");
+    await expect.element(tabelas).toHaveLength(2);
+    expect(colunas(tabelas.nth(0))).toHaveLength(3);
+    expect(colunas(tabelas.nth(1))).toEqual(colunas(tabelas.nth(0)));
   });
 
   it("rola a tela até a conta", async () => {
