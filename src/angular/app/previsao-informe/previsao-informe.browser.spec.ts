@@ -122,6 +122,17 @@ describe("PrevisaoInforme", () => {
     await expect.element(conta.getByRole("row", { name: "Q900 30.000,00 27.000,00 25.000,00" })).toBeVisible();
   });
 
+  it("rola a tela até a conta", async () => {
+    await page.viewport(1920, 500);
+    const tela = await monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+
+    await tela.getByRole("button", { name: "Imposto retido na fonte" }).click();
+
+    const conta = tela.getByRole("region", { name: "Conta de Imposto retido na fonte" });
+    await expect.element(conta.getByRole("row", { name: /^Informe/ })).toBeInViewport({ ratio: 1 });
+  });
+
   it("a conta acompanha a soma escolhida", async () => {
     // Q001 e Q002 iguais em todos os anos: duas somas dão o total dos rendimentos
     acervo.extra = [["Q002", "Q001"]];

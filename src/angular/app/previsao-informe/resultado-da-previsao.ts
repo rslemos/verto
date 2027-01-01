@@ -1,7 +1,11 @@
+import { afterNextRender } from "@angular/core";
 import { Component } from "@angular/core";
 import { computed } from "@angular/core";
+import { ElementRef } from "@angular/core";
 import { inject } from "@angular/core";
+import { Injector } from "@angular/core";
 import { signal } from "@angular/core";
+import { viewChild } from "@angular/core";
 import { rxResource } from "@angular/core/rxjs-interop";
 import { RouterLink } from "@angular/router";
 import { combineLatest } from "rxjs";
@@ -38,7 +42,7 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
     @if (anos(); as anos) {
       @if (aprendizados.value(); as aprendizados) {
         <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados" [(escolhas)]="escolhas" [aberto]="aberto()"
-          (abre)="aberto.set($event)"/>
+          (abre)="abre($event)"/>
       }
       @if (conta(); as conta) {
         <app-conta-do-campo [campo]="conta.campo" [soma]="conta.soma" [anos]="anos"/>
@@ -77,6 +81,7 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
 export class ResultadoDaPrevisao {
   private readonly acervo = inject(AcervoDaPrevisao);
   private readonly treinador = inject(Treinador);
+  private readonly injector = inject(Injector);
   private readonly papeis = inject(PapeisEscolhidos).papeis;
   protected readonly anos = signal<readonly AnoDaMatriz[] | undefined>(undefined);
   private readonly exemplos = computed(() =>
@@ -94,9 +99,18 @@ export class ResultadoDaPrevisao {
     if (evento?.tipo !== "aprendido") return undefined;
     return { campo, soma: somaEscolhida(campo, evento.somas, this.escolhas()) };
   });
+  private readonly contaNaTela = viewChild(Conta, { read: ElementRef<HTMLElement> });
 
   constructor() {
     void this.carrega();
+  }
+
+  protected abre(campo: CampoDoInforme): void {
+    this.aberto.set(campo);
+    // a conta do primeiro campo clicado só existe depois do desenho da tela
+    afterNextRender(() => {
+      this.contaNaTela()?.nativeElement.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, { injector: this.injector });
   }
 
   private async carrega(): Promise<void> {
