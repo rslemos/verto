@@ -6,6 +6,7 @@ import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { evaluate } from "../subset-sum/summation";
 import type { Summation } from "../subset-sum/summation";
 import { Reais } from "../util/reais";
+import { escreve } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
 
 /** Uma linha da conta: um valor por ano, `undefined` no ano sem valor. */
@@ -21,6 +22,7 @@ interface Linha {
   template: `
     <section [attr.aria-label]="'Conta de ' + nome()">
       <h2>{{ nome() }}</h2>
+      <p>{{ formula() }}</p>
       <table>
         <thead>
           <tr>
@@ -72,6 +74,12 @@ interface Linha {
       font-weight: 700;
     }
 
+    p {
+      margin: 0;
+      padding: 0 16px 16px;
+      font-family: monospace;
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -113,6 +121,7 @@ export class Conta {
   readonly anos = input.required<readonly AnoDaMatriz[]>();
 
   protected readonly nome = computed(() => CAMPOS[this.campo()]);
+  protected readonly formula = computed(() => escreve(this.soma()));
   private readonly somasDosAnos = computed(() =>
     this.anos().map(ano => ano.papel === "ignorado" ? undefined : ano.somas));
 

@@ -40,6 +40,12 @@ const celulas = (tela: ReturnType<typeof monta>, linha: RegExp) =>
   tela.getByRole("row", { name: linha }).getByRole("cell").elements().map(celula => celula.textContent);
 
 describe("Conta", () => {
+  it("mostra a fórmula inteira", async () => {
+    const tela = monta();
+
+    await expect.element(tela.getByText("Q900 + Q901", { exact: true })).toBeVisible();
+  });
+
   it("mostra uma coluna por ano, inclusive o ignorado", async () => {
     const tela = monta();
 

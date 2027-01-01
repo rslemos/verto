@@ -73,7 +73,7 @@ export function somaEscolhida(
 }
 
 // a soma negativa sai sem o sinal: o campo do informe é positivo, e o sinal confunde mais do que ajuda
-function escreve({ terms }: Summation<string>): string {
+export function escreve({ terms }: Summation<string>): string {
   return terms.length === 0 ? "nenhuma verba" : terms.join(" + ");
 }
 
