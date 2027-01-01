@@ -47,6 +47,12 @@ const ano = (tela: ReturnType<typeof monta>["tela"], numero: number) =>
   tela.getByRole("radiogroup", { name: String(numero) });
 const linha = (tela: ReturnType<typeof monta>["tela"], numero: number) =>
   tela.getByRole("listitem").filter({ hasText: String(numero) });
+const resumo = (tela: ReturnType<typeof monta>["tela"]) => {
+  const card = tela.getByRole("region", { name: "O que entra no aprendizado" });
+  const textos = (papel: "term" | "definition") => card.getByRole(papel).elements().map(e => e.textContent);
+  const numeros = textos("definition");
+  return Object.fromEntries(textos("term").map((nome, i) => [nome, numeros[i]]));
+};
 
 describe("Entrada", () => {
   it("começa cada ano no papel mais forte que ele aceita", async () => {
@@ -93,6 +99,15 @@ describe("Entrada", () => {
     await ano(tela, 2025).getByRole("radio", { name: "Ignorado" }).click();
 
     expect(hospedeiro.papeis().get(2025)).toBe("ignorado");
+  });
+
+  it("resume o que entra no aprendizado, e acompanha os papéis", async () => {
+    const { tela } = monta();
+    await expect.poll(() => resumo(tela)).toMatchObject({ "anos de Exemplo": "2", "anos em Previsão": "1" });
+
+    await ano(tela, 2025).getByRole("radio", { name: "Previsão" }).click();
+
+    await expect.poll(() => resumo(tela)).toMatchObject({ "anos de Exemplo": "1", "anos em Previsão": "2" });
   });
 
   it("pede o aprendizado", async () => {

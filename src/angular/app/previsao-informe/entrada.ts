@@ -65,13 +65,26 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
     </div>
     @if (anos().length > 0) {
       <div class="barra">
+        <section aria-labelledby="titulo-do-resumo">
+          <h2 id="titulo-do-resumo">O que entra no aprendizado</h2>
+          @if (podeAprender()) {
+            <dl>
+              @for (numero of resumo(); track numero.nome) {
+                <div>
+                  <dt>{{ numero.nome }}</dt>
+                  <dd>{{ numero.valor }}</dd>
+                </div>
+              }
+            </dl>
+          } @else {
+            <p class="falta">Escolha ao menos um ano como Exemplo.</p>
+          }
+        </section>
         @if (podeAprender()) {
           <button matFab extended type="button" (click)="aprende.emit()">
             <svg matButtonIcon viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
             Aprender e prever
           </button>
-        } @else {
-          <p class="falta">Escolha ao menos um ano como Exemplo.</p>
         }
       </div>
     }
@@ -215,7 +228,8 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
       bottom: 0;
       display: flex;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: space-between;
+      gap: 24px;
       box-sizing: border-box;
       min-height: 88px;
       margin-top: auto;
@@ -223,6 +237,41 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
       padding: 12px max(32px, 50% - 518px);
       border-top: 1px solid var(--color-border);
       background: var(--color-surface);
+    }
+
+    section {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+
+    h2 {
+      width: 110px;
+      margin: 0;
+      font: var(--mat-sys-title-small);
+      font-weight: 700;
+    }
+
+    dl {
+      display: flex;
+      gap: 32px;
+      margin: 0;
+
+      div {
+        display: flex;
+        flex-direction: column-reverse;
+      }
+    }
+
+    dt {
+      font: var(--mat-sys-body-small);
+      color: var(--color-text-secondary);
+    }
+
+    dd {
+      margin: 0;
+      font: var(--mat-sys-title-large);
+      font-weight: 700;
     }
 
     button {
@@ -252,7 +301,16 @@ export class Entrada {
   protected readonly nomes = NOMES;
   protected readonly papeisDoAno = papeisDoAno;
   // sem exemplo, não há com o que aprender
-  protected readonly podeAprender = computed(() => [...this.papeis().values()].includes("exemplo"));
+  protected readonly podeAprender = computed(() => this.anosEm("exemplo").length > 0);
+
+  protected readonly resumo = computed(() => [
+    { nome: "anos de Exemplo", valor: this.anosEm("exemplo").length },
+    { nome: "anos em Previsão", valor: this.anosEm("previsao").length },
+  ]);
+
+  private anosEm(papel: Papel): readonly number[] {
+    return [...this.papeis()].flatMap(([ano, p]) => p === papel ? [ano] : []);
+  }
 
   protected papelDo(ano: number): Papel {
     return this.papeis().get(ano) ?? "ignorado";
