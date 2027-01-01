@@ -12,9 +12,12 @@ import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { nonUndefined } from "../util/non-undefined";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
+import { Conta } from "./conta";
 import type { Papel } from "./entrada";
 import { Matriz } from "./matriz";
+import { somaEscolhida } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
+import type { Escolhas } from "./matriz";
 import { PapeisEscolhidos } from "./papeis-escolhidos";
 import { Treinador } from "./treinador";
 import type { EventoDoTreino } from "./treinador";
@@ -25,7 +28,7 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
 
 /** O resultado da previsão: aprende com os anos em Exemplo e mostra cada campo do informe em cada ano. */
 @Component({
-  imports: [Matriz, RouterLink],
+  imports: [Conta, Matriz, RouterLink],
   selector: "app-resultado-da-previsao",
   template: `
     <header>
@@ -34,7 +37,11 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
     </header>
     @if (anos(); as anos) {
       @if (aprendizados.value(); as aprendizados) {
-        <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados"/>
+        <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados" [(escolhas)]="escolhas" [aberto]="aberto()"
+          (abre)="aberto.set($event)"/>
+      }
+      @if (conta(); as conta) {
+        <app-conta-do-campo [campo]="conta.campo" [soma]="conta.soma" [anos]="anos"/>
       }
     }
   `,
@@ -77,6 +84,15 @@ export class ResultadoDaPrevisao {
   protected readonly aprendizados = rxResource({
     params: () => this.exemplos(),
     stream: ({ params: exemplos }) => this.aprende(exemplos),
+  });
+  protected readonly escolhas = signal<Escolhas>(new Map());
+  protected readonly aberto = signal<CampoDoInforme | undefined>(undefined);
+  protected readonly conta = computed(() => {
+    const campo = this.aberto();
+    if (campo === undefined) return undefined;
+    const evento = this.aprendizados.value()?.get(campo);
+    if (evento?.tipo !== "aprendido") return undefined;
+    return { campo, soma: somaEscolhida(campo, evento.somas, this.escolhas()) };
   });
 
   constructor() {

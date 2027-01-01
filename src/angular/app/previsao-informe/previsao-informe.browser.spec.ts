@@ -35,13 +35,20 @@ class AcervoFalso {
   /** Os anos da última chamada a `somas`. */
   pedidos: readonly number[] = [];
 
+  /** Verbas a mais em todos os anos, cada uma com o valor de outra. */
+  extra: readonly (readonly [nova: string, original: string])[] = [];
+
+  private copias({ verbas }: SomasDoAno): [string, bigint][] {
+    return this.extra.map(([nova, original]) => [nova, verbas.get(original) ?? 0n]);
+  }
+
   async anos(): Promise<AnoDoAcervo[]> {
     return SOMAS.map(s => ({ ano: s.ano, pagamentos: 12, informe: s.campos.size > 0 }));
   }
 
   async somas(anos: readonly number[]): Promise<SomasDoAno[]> {
     this.pedidos = anos;
-    return SOMAS.filter(s => anos.includes(s.ano));
+    return SOMAS.filter(s => anos.includes(s.ano)).map(s => ({ ...s, verbas: new Map([...s.verbas, ...this.copias(s)]) }));
   }
 }
 
@@ -101,6 +108,45 @@ describe("PrevisaoInforme", () => {
     await expect.element(ultimo).not.toBeInViewport();
 
     await userEvent.wheel(tela.getByRole("heading", { level: 1 }), { delta: { x: 2000 } });
+
+    await expect.element(ultimo).toBeInViewport({ ratio: 1 });
+  });
+
+  it("mostra a conta do campo clicado", async () => {
+    const tela = await monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+
+    await tela.getByRole("button", { name: "Imposto retido na fonte" }).click();
+
+    const conta = tela.getByRole("region", { name: "Conta de Imposto retido na fonte" });
+    await expect.element(conta.getByRole("row", { name: "Q900 30.000,00 27.000,00 25.000,00" })).toBeVisible();
+  });
+
+  it("a conta acompanha a soma escolhida", async () => {
+    // Q001 e Q002 iguais em todos os anos: duas somas dão o total dos rendimentos
+    acervo.extra = [["Q002", "Q001"]];
+    const tela = await monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+    await tela.getByRole("button", { name: "Rendimentos tributáveis (inclusive férias)" }).click();
+    const conta = tela.getByRole("region", { name: "Conta de Rendimentos tributáveis (inclusive férias)" });
+    await expect.element(conta.getByRole("row", { name: /^Q001/ })).toBeVisible();
+
+    await tela.getByRole("combobox", { name: "Soma de Rendimentos tributáveis (inclusive férias)" }).click();
+    await page.getByRole("option", { name: "2: Q002" }).click();
+
+    await expect.element(conta.getByRole("row", { name: /^Q002/ })).toBeVisible();
+    await expect.element(conta.getByRole("row", { name: /^Q001/ })).not.toBeInTheDocument();
+  });
+
+  it("rola a matriz junto com a conta na horizontal", async () => {
+    await page.viewport(400, 2000);
+    const tela = await monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+    await tela.getByRole("button", { name: "Imposto retido na fonte" }).click();
+    const ultimo = tela.getByRole("table").nth(0).getByRole("columnheader", { name: "2024" });
+    await expect.element(ultimo).not.toBeInViewport();
+
+    await userEvent.wheel(tela.getByRole("table").nth(1), { delta: { x: 2000 } });
 
     await expect.element(ultimo).toBeInViewport({ ratio: 1 });
   });

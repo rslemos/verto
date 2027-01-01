@@ -7,6 +7,7 @@ import { it } from "vitest";
 import { page } from "vitest/browser";
 import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
+import type { Escolhas } from "./matriz";
 import type { EventoDoTreino } from "./treinador";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 
@@ -45,11 +46,16 @@ const APRENDIZADOS = new Map<CampoDoInforme, EventoDoTreino>([
 
 @Component({
   imports: [Matriz],
-  template: `<app-matriz-previsao [anos]="anos()" [aprendizados]="aprendizados()"/>`,
+  template: `
+    <app-matriz-previsao [anos]="anos()" [aprendizados]="aprendizados()" [(escolhas)]="escolhas" [aberto]="aberto()"
+      (abre)="aberto.set($event)"/>
+  `,
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
   readonly aprendizados = signal<ReadonlyMap<CampoDoInforme, EventoDoTreino>>(APRENDIZADOS);
+  readonly escolhas = signal<Escolhas>(new Map());
+  readonly aberto = signal<CampoDoInforme | undefined>(undefined);
 }
 
 function monta(aprendizados = APRENDIZADOS) {
@@ -132,6 +138,17 @@ describe("Matriz", () => {
 
     const barra = tela.getByRole("progressbar", { name: "Aprendendo 13º salário, soma negativa" });
     await expect.element(barra).toHaveAttribute("aria-valuenow", "50");
+  });
+
+  it("abre a conta do campo clicado, só onde há soma", async () => {
+    const tela = monta();
+    const imposto = tela.getByRole("button", { name: "Imposto retido na fonte" });
+    await expect.element(imposto).toHaveAttribute("aria-pressed", "false");
+
+    await imposto.click();
+
+    await expect.element(imposto).toHaveAttribute("aria-pressed", "true");
+    await expect.element(tela.getByRole("button", { name: "Moléstia grave ou acidente em serviço" })).not.toBeInTheDocument();
   });
 
   it("mostra o campo sem soma", async () => {
