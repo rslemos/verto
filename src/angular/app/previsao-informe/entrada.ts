@@ -6,6 +6,9 @@ import { output } from "@angular/core";
 import { MatFabButton } from "@angular/material/button";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 import type { LancamentosPorRubrica } from "./acervo-da-previsao";
+import type { PagamentosPorTipo } from "./acervo-da-previsao";
+import { porTipo } from "./tipos-de-pagamento";
+import type { PagamentosDoTipo } from "./tipos-de-pagamento";
 
 /** O papel de um ano, escolhido pelo usuário: exemplo para o treino, ano a prever, ou ignorado. */
 export type Papel = "ignorado" | "previsao" | "exemplo";
@@ -54,11 +57,18 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
                   </label>
                 }
               </div>
-              @if (ano.pagamentos === 0) {
-                <p class="aviso">Faltam dados: nenhum pagamento importado deste ano.</p>
-              } @else if (!ano.informe) {
-                <p class="aviso">Sem informe importado: não serve de exemplo.</p>
-              }
+              <div>
+                <ul class="tipos" [attr.aria-label]="'Pagamentos de ' + ano.ano">
+                  @for (tipo of tiposDo(ano.ano); track tipo.nome) {
+                    <li>{{ tipo.quantos }}× <span class="tipo">{{ tipo.nome }}</span></li>
+                  }
+                </ul>
+                @if (ano.pagamentos === 0) {
+                  <p class="aviso">Faltam dados: nenhum pagamento importado deste ano.</p>
+                } @else if (!ano.informe) {
+                  <p class="aviso">Sem informe importado: não serve de exemplo.</p>
+                }
+              </div>
             </li>
           }
         </ol>
@@ -127,9 +137,9 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
       border-radius: 12px;
     }
 
-    li {
+    .anos > li {
       display: grid;
-      grid-template-columns: 220px auto 1fr;
+      grid-template-columns: 220px 292px 1fr;
       align-items: center;
       gap: 16px;
       padding: 12px 20px;
@@ -218,6 +228,28 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
       }
     }
 
+    .tipos {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font: var(--mat-sys-body-small);
+      font-variant-numeric: tabular-nums;
+
+      + .aviso {
+        margin-top: 6px;
+      }
+
+      .tipo {
+        padding: 1px 8px;
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        background: var(--color-surface-header);
+      }
+    }
+
     .aviso {
       margin: 0;
       font: var(--mat-sys-body-small);
@@ -294,6 +326,7 @@ export function papelInicial(ano: AnoDoAcervo): Papel {
 })
 export class Entrada {
   readonly anos = input.required<readonly AnoDoAcervo[]>();
+  readonly pagamentos = input.required<PagamentosPorTipo>();
   readonly lancamentos = input.required<LancamentosPorRubrica>();
   /** O papel de cada ano; o ano que falta no mapa fica Ignorado. */
   readonly papeis = model.required<ReadonlyMap<number, Papel>>();
@@ -318,6 +351,10 @@ export class Entrada {
 
   private anosEm(papel: Papel): readonly number[] {
     return [...this.papeis()].flatMap(([ano, p]) => p === papel ? [ano] : []);
+  }
+
+  protected tiposDo(ano: number): readonly PagamentosDoTipo[] {
+    return porTipo(this.pagamentos().get(ano) ?? new Map());
   }
 
   protected papelDo(ano: number): Papel {

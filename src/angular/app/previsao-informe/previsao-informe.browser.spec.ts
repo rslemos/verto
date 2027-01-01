@@ -17,6 +17,7 @@ import { rotas } from "../app.routes";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 import type { LancamentosPorRubrica } from "./acervo-da-previsao";
+import type { PagamentosPorTipo } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
 
 // inventado: o salário Q001 e o desconto do imposto Q900
@@ -46,6 +47,10 @@ class AcervoFalso {
 
   async anos(): Promise<AnoDoAcervo[]> {
     return SOMAS.map(s => ({ ano: s.ano, pagamentos: 12, informe: s.campos.size > 0 }));
+  }
+
+  async pagamentosPorTipo(): Promise<PagamentosPorTipo> {
+    return new Map(SOMAS.map(s => [s.ano, new Map([["mensal", 12]])]));
   }
 
   async lancamentosPorRubrica(): Promise<LancamentosPorRubrica> {
@@ -106,7 +111,7 @@ describe("PrevisaoInforme", () => {
     await tela.getByRole("radiogroup", { name: "2024" }).getByRole("radio", { name: "Ignorado" }).click();
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
 
-    await expect.element(tela.getByRole("columnheader", { name: "2024" })).toBeVisible();
+    await expect.element(tela.getByRole("columnheader", { name: /^2024/ })).toBeVisible();
     expect(acervo.pedidos).toEqual([2026, 2025]);
   });
 
@@ -114,12 +119,20 @@ describe("PrevisaoInforme", () => {
     await page.viewport(400, 1080);
     const tela = await monta();
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
-    const ultimo = tela.getByRole("columnheader", { name: "2024" });
+    const ultimo = tela.getByRole("columnheader", { name: /^2024/ });
     await expect.element(ultimo).not.toBeInViewport();
 
     await userEvent.wheel(tela.getByRole("heading", { level: 1 }), { delta: { x: 2000 } });
 
     await expect.element(ultimo).toBeInViewport({ ratio: 1 });
+  });
+
+  it("mostra na matriz os pagamentos de cada ano", async () => {
+    const tela = await monta();
+
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+
+    await expect.element(tela.getByRole("columnheader", { name: "2026 12× mensal" })).toBeVisible();
   });
 
   it("mostra a conta do campo clicado", async () => {
@@ -177,7 +190,7 @@ describe("PrevisaoInforme", () => {
     const tela = await monta();
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
     await tela.getByRole("button", { name: "Imposto retido na fonte" }).click();
-    const ultimo = tela.getByRole("table").nth(0).getByRole("columnheader", { name: "2024" });
+    const ultimo = tela.getByRole("table").nth(0).getByRole("columnheader", { name: /^2024/ });
     await expect.element(ultimo).not.toBeInViewport();
 
     await userEvent.wheel(tela.getByRole("table").nth(1), { delta: { x: 2000 } });
@@ -190,7 +203,7 @@ describe("PrevisaoInforme", () => {
 
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
 
-    await expect.element(tela.getByRole("columnheader", { name: "2026" })).toBeVisible();
+    await expect.element(tela.getByRole("columnheader", { name: /^2026/ })).toBeVisible();
     expect(WorkerDoTreino.vivos).toBe(0);
   });
 
@@ -198,7 +211,7 @@ describe("PrevisaoInforme", () => {
     vi.stubGlobal("Worker", WorkerSemFim);
     const tela = await monta();
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
-    await expect.element(tela.getByRole("columnheader", { name: "2026" })).toBeVisible();
+    await expect.element(tela.getByRole("columnheader", { name: /^2026/ })).toBeVisible();
     expect(WorkerDoTreino.vivos).toBeGreaterThan(0);
 
     await tela.getByRole("link", { name: "Voltar à escolha dos anos" }).click();

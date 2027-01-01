@@ -17,6 +17,9 @@ export interface SomasDoAno {
   readonly campos: ReadonlyMap<string, bigint>;
 }
 
+/** Por ano, quantos pagamentos de cada tipo. */
+export type PagamentosPorTipo = ReadonlyMap<number, ReadonlyMap<string, number>>;
+
 /** Por ano, quantos lançamentos de cada rubrica, pelo código. */
 export type LancamentosPorRubrica = ReadonlyMap<number, ReadonlyMap<string, number>>;
 
@@ -76,17 +79,23 @@ export class AcervoDaPrevisao {
     });
   }
 
+  /** Quantos pagamentos de cada tipo cada ano tem. O pagamento sem tipo conta como "sem-tipo". */
+  async pagamentosPorTipo(): Promise<PagamentosPorTipo> {
+    const linhas = await this.db.query(`
+      SELECT EXTRACT(YEAR FROM data_credito) AS ano, COALESCE(tipo, 'sem-tipo') AS tipo, COUNT(*) AS quantos
+      FROM pagamento_bndes
+      GROUP BY EXTRACT(YEAR FROM data_credito), COALESCE(tipo, 'sem-tipo')
+    `);
+    return quantosPorAno("tipo", linhas);
+  }
+
   /** Quantos lançamentos de cada rubrica cada ano tem. */
   async lancamentosPorRubrica(): Promise<LancamentosPorRubrica> {
-    const linhas = await this.db.query(`
+    return quantosPorAno("codigo", await this.db.query(`
       SELECT EXTRACT(YEAR FROM p.data_credito) AS ano, r.codigo, COUNT(*) AS quantos
       FROM pagamento_bndes p JOIN pagamento_bndes_rubrica r ON r.pagamento_id = p.id
       GROUP BY EXTRACT(YEAR FROM p.data_credito), r.codigo
-    `);
-    const anos = new Set(linhas.map(l => Number(l["ano"])));
-    return new Map([...anos].map(ano => [ano, new Map(linhas
-      .filter(l => Number(l["ano"]) === ano)
-      .map(l => [String(l["codigo"]), Number(l["quantos"])]))]));
+    `));
   }
 
   /** A descrição de cada verba, pelo código: a mais comum entre as rubricas com o código dela. */
@@ -101,6 +110,13 @@ export class AcervoDaPrevisao {
     // da menos comum à mais comum: no mapa, fica a última de cada código
     return new Map(linhas.map(l => [String(l["codigo"]), String(l["descricao"])]));
   }
+}
+
+function quantosPorAno(chave: string, linhas: readonly DbRow[]): Map<number, Map<string, number>> {
+  const anos = new Set(linhas.map(l => Number(l["ano"])));
+  return new Map([...anos].map(ano => [ano, new Map(linhas
+    .filter(l => Number(l["ano"]) === ano)
+    .map(l => [String(l[chave]), Number(l["quantos"])]))]));
 }
 
 function centavosPor(chave: string, linhas: readonly DbRow[]): Map<string, bigint> {

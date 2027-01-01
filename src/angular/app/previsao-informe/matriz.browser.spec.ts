@@ -5,6 +5,7 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import { page } from "vitest/browser";
+import type { PagamentosPorTipo } from "./acervo-da-previsao";
 import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
 import type { Escolhas } from "./matriz";
@@ -47,13 +48,17 @@ const APRENDIZADOS = new Map<CampoDoInforme, EventoDoTreino>([
 @Component({
   imports: [Matriz],
   template: `
-    <app-matriz-previsao [anos]="anos()" [aprendizados]="aprendizados()" [(escolhas)]="escolhas" [aberto]="aberto()"
-      (abre)="aberto.set($event)"/>
+    <app-matriz-previsao [anos]="anos()" [aprendizados]="aprendizados()" [pagamentos]="pagamentos"
+      [(escolhas)]="escolhas" [aberto]="aberto()" (abre)="aberto.set($event)"/>
   `,
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
   readonly aprendizados = signal<ReadonlyMap<CampoDoInforme, EventoDoTreino>>(APRENDIZADOS);
+  readonly pagamentos: PagamentosPorTipo = new Map([
+    [2026, new Map([["adiantamento", 11], ["mensal", 12]])],
+    [2025, new Map([["sem-tipo", 1], ["decimo-terceiro", 2], ["mensal", 12], ["ferias", 3]])],
+  ]);
   readonly escolhas = signal<Escolhas>(new Map());
   readonly aberto = signal<CampoDoInforme | undefined>(undefined);
 }
@@ -69,9 +74,9 @@ describe("Matriz", () => {
   it("mostra uma coluna por ano, inclusive o ignorado", async () => {
     const tela = monta();
 
-    await expect.element(tela.getByRole("columnheader", { name: "2026" })).toBeVisible();
-    await expect.element(tela.getByRole("columnheader", { name: "2025" })).toBeVisible();
-    await expect.element(tela.getByRole("columnheader", { name: "2024" })).toBeVisible();
+    await expect.element(tela.getByRole("columnheader", { name: /^2026/ })).toBeVisible();
+    await expect.element(tela.getByRole("columnheader", { name: /^2025/ })).toBeVisible();
+    await expect.element(tela.getByRole("columnheader", { name: /^2024/ })).toBeVisible();
   });
 
   it("mostra cada campo com a soma aprendida e o valor dela em cada ano", async () => {
@@ -138,6 +143,14 @@ describe("Matriz", () => {
 
     const barra = tela.getByRole("progressbar", { name: "Aprendendo 13º salário, soma negativa" });
     await expect.element(barra).toHaveAttribute("aria-valuenow", "50");
+  });
+
+  it("mostra quantos pagamentos de cada tipo o ano tem", async () => {
+    const tela = monta();
+
+    const cabecalho = (nome: string) => tela.getByRole("columnheader", { name: nome, exact: true });
+    await expect.element(cabecalho("2026 12× mensal 11× adiantamento")).toBeVisible();
+    await expect.element(cabecalho("2025 12× mensal 3× férias 2× 13º 1× sem tipo")).toBeVisible();
   });
 
   it("abre a conta do campo clicado, só onde há soma", async () => {

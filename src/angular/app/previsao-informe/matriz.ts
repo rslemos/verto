@@ -12,7 +12,10 @@ import { CAMPOS } from "../informe-rendimentos-irpf/campo";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
 import { evaluate } from "../subset-sum/summation";
 import type { Summation } from "../subset-sum/summation";
+import type { PagamentosPorTipo } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
+import { porTipo } from "./tipos-de-pagamento";
+import type { PagamentosDoTipo } from "./tipos-de-pagamento";
 import type { EventoDoTreino } from "./treinador";
 import type { Andamento } from "./treino";
 import { nonUndefined } from "../util/non-undefined";
@@ -88,7 +91,12 @@ export function escreve({ terms }: Summation<string>): string {
           <th scope="col" class="nome">Campo do informe</th>
           <th scope="col" class="formula">Fórmula aprendida</th>
           @for (ano of anos(); track ano.ano) {
-            <th scope="col" class="ano" [class]="ano.papel">{{ ano.ano }}</th>
+            <th scope="col" class="ano" [class]="ano.papel">
+              {{ ano.ano }}
+              @for (tipo of tiposDo(ano.ano); track tipo.nome) {
+                <span class="tipo">{{ tipo.quantos }}× {{ tipo.nome }}</span>
+              }
+            </th>
           }
         </tr>
       </thead>
@@ -207,6 +215,13 @@ export function escreve({ terms }: Summation<string>): string {
       font-weight: 700;
     }
 
+    .tipo {
+      display: block;
+      color: var(--color-text-secondary);
+      font: var(--mat-sys-label-small);
+      white-space: nowrap;
+    }
+
     tbody .nome {
       font-weight: normal;
 
@@ -297,6 +312,8 @@ export class Matriz {
   /** O último evento do treino de cada campo, na ordem do informe. */
   readonly aprendizados = input.required<ReadonlyMap<CampoDoInforme, EventoDoTreino>>();
 
+  readonly pagamentos = input.required<PagamentosPorTipo>();
+
   readonly escolhas = model.required<Escolhas>();
   /** O campo com a conta aberta. */
   readonly aberto = input.required<CampoDoInforme | undefined>();
@@ -306,6 +323,10 @@ export class Matriz {
   protected readonly situacoes = SITUACOES;
   protected readonly linhas = computed(() =>
     [...this.aprendizados()].map(([campo, evento]) => this.linha(campo, evento)));
+
+  protected tiposDo(ano: number): readonly PagamentosDoTipo[] {
+    return porTipo(this.pagamentos().get(ano) ?? new Map());
+  }
 
   protected escolhe(campo: CampoDoInforme, posicao: number): void {
     this.escolhas.update(escolhas => new Map([...escolhas, [campo, posicao]]));

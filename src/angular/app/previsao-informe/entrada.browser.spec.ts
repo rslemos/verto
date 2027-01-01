@@ -7,6 +7,7 @@ import { it } from "vitest";
 import { page } from "vitest/browser";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 import type { LancamentosPorRubrica } from "./acervo-da-previsao";
+import type { PagamentosPorTipo } from "./acervo-da-previsao";
 import { Entrada } from "./entrada";
 import { papelInicial } from "./entrada";
 import type { Papel } from "./entrada";
@@ -24,7 +25,7 @@ const ANOS: AnoDoAcervo[] = [
   imports: [Entrada],
   template: `
     <div style="overflow: auto" [style.height]="altura()">
-      <app-entrada-previsao [anos]="anos()" [lancamentos]="lancamentos"
+      <app-entrada-previsao [anos]="anos()" [pagamentos]="pagamentos" [lancamentos]="lancamentos"
         [(papeis)]="papeis" (aprende)="pedidos = pedidos + 1"/>
     </div>
   `,
@@ -33,6 +34,10 @@ class Hospedeiro {
   readonly anos = signal<readonly AnoDoAcervo[]>(ANOS);
   readonly papeis = signal<ReadonlyMap<number, Papel>>(new Map(ANOS.map(a => [a.ano, papelInicial(a)])));
   readonly altura = signal("auto");
+  readonly pagamentos: PagamentosPorTipo = new Map([
+    [2026, new Map([["adiantamento", 11], ["mensal", 12], ["sem-tipo", 1]])],
+    [2023, new Map([["plr", 1]])],
+  ]);
   readonly lancamentos: LancamentosPorRubrica = new Map([
     [2026, new Map([["Q777", 1]])],
     [2025, new Map([["Q001", 12], ["Q900", 2400]])],
@@ -98,6 +103,14 @@ describe("Entrada", () => {
 
     await expect.element(tela.getByText("31 pagamentos", { exact: true })).toBeVisible();
     await expect.element(tela.getByText("1 pagamento", { exact: true })).toBeVisible();
+  });
+
+  it("mostra quantos pagamentos de cada tipo o ano tem", async () => {
+    const { tela } = monta();
+
+    const tipos = tela.getByRole("list", { name: "Pagamentos de 2026" }).getByRole("listitem");
+    await expect.element(tipos).toHaveLength(3);
+    expect(tipos.elements().map(tipo => tipo.textContent)).toEqual(["12× mensal", "11× adiantamento", "1× sem tipo"]);
   });
 
   it("guarda o papel escolhido pelo usuário", async () => {

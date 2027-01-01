@@ -72,6 +72,17 @@ describe("AcervoDaPrevisao", () => {
     expect(ano2026?.campos).toEqual(new Map());
   });
 
+  it("conta os pagamentos de cada tipo em cada ano", async () => {
+    await consulta(`INSERT INTO pagamento_bndes (data_credito, tipo) VALUES
+      ('2025-01-30', 'mensal'), ('2025-02-27', 'mensal'), ('2025-07-10', 'ferias'), ('2025-12-19', NULL),
+      ('2024-12-19', 'decimo-terceiro')`);
+
+    expect(await TestBed.inject(AcervoDaPrevisao).pagamentosPorTipo()).toEqual(new Map([
+      [2025, new Map([["mensal", 2], ["ferias", 1], ["sem-tipo", 1]])],
+      [2024, new Map([["decimo-terceiro", 1]])],
+    ]));
+  });
+
   it("conta os lançamentos de cada rubrica em cada ano", async () => {
     await consulta(`INSERT INTO pagamento_bndes (id, data_credito) VALUES
       (1, '2025-01-30'), (2, '2025-02-27'), (3, '2024-12-19')`);

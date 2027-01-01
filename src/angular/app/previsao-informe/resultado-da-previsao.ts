@@ -42,8 +42,8 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
     </header>
     @if (anos(); as anos) {
       @if (aprendizados.value(); as aprendizados) {
-        <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados" [(escolhas)]="escolhas" [aberto]="aberto()"
-          (abre)="abre($event)"/>
+        <app-matriz-previsao [anos]="anos" [aprendizados]="aprendizados" [pagamentos]="pagamentosPorTipo.value()"
+          [(escolhas)]="escolhas" [aberto]="aberto()" (abre)="abre($event)"/>
       }
       @if (conta(); as conta) {
         <app-conta-do-campo [campo]="conta.campo" [soma]="conta.soma" [anos]="anos"
@@ -95,6 +95,10 @@ export class ResultadoDaPrevisao {
   protected readonly descricoes = resource({
     loader: () => this.acervo.descricoes(),
     defaultValue: new Map<string, string>(),
+  });
+  protected readonly pagamentosPorTipo = resource({
+    loader: () => this.acervo.pagamentosPorTipo(),
+    defaultValue: new Map<number, ReadonlyMap<string, number>>(),
   });
   protected readonly escolhas = signal<Escolhas>(new Map());
   protected readonly aberto = signal<CampoDoInforme | undefined>(undefined);

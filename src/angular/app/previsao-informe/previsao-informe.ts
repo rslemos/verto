@@ -15,7 +15,7 @@ import { PapeisEscolhidos } from "./papeis-escolhidos";
   selector: "app-previsao-informe",
   template: `
     @if (anos(); as anos) {
-      <app-entrada-previsao [anos]="anos" [lancamentos]="lancamentos.value()"
+      <app-entrada-previsao [anos]="anos" [pagamentos]="pagamentos.value()" [lancamentos]="lancamentos.value()"
         [(papeis)]="papeis" (aprende)="aprende()"/>
     }
   `,
@@ -32,6 +32,10 @@ export class PrevisaoInforme {
   private readonly acervo = inject(AcervoDaPrevisao);
   private readonly router = inject(Router);
   protected readonly anos = signal<readonly AnoDoAcervo[] | undefined>(undefined);
+  protected readonly pagamentos = resource({
+    loader: () => this.acervo.pagamentosPorTipo(),
+    defaultValue: new Map<number, ReadonlyMap<string, number>>(),
+  });
   protected readonly lancamentos = resource({
     loader: () => this.acervo.lancamentosPorRubrica(),
     defaultValue: new Map<number, ReadonlyMap<string, number>>(),
