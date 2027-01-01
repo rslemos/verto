@@ -2,6 +2,7 @@ import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
 import type { Summation } from "../subset-sum/summation";
+import type { Aprendizado } from "./aprendizado";
 import { treina } from "./treino";
 import { treinaCampo } from "./treino";
 import type { Exemplo } from "./treino";
@@ -71,13 +72,16 @@ const EXEMPLOS: Exemplo[] = [
   },
 ];
 
+function somasDe(aprendizado: Aprendizado): readonly Summation<string>[] {
+  if (aprendizado.tipo !== "aprendido") throw new Error("o campo não foi aprendido");
+  return aprendizado.somas;
+}
+
 describe("treina", () => {
   it("treina a soma de cada campo nos exemplos", () => {
-    const somas = treina(EXEMPLOS);
-
-    expect(somas.get("tributaveis.totalDosRendimentos")).toEqual([{ negative: false, terms: ["Q001"] }]);
-    expect(somas.get("tributaveis.impostoRetido")).toEqual([{ negative: true, terms: ["Q900"] }]);
-    expect(somas.get("exclusivos.decimoTerceiro")).toEqual([{ negative: false, terms: ["Q130"] }]);
+    expect(treina(EXEMPLOS, "tributaveis.totalDosRendimentos")).toEqual({ tipo: "aprendido", somas: [{ negative: false, terms: ["Q001"] }] });
+    expect(treina(EXEMPLOS, "tributaveis.impostoRetido")).toEqual({ tipo: "aprendido", somas: [{ negative: true, terms: ["Q900"] }] });
+    expect(treina(EXEMPLOS, "exclusivos.decimoTerceiro")).toEqual({ tipo: "aprendido", somas: [{ negative: false, terms: ["Q130"] }] });
   });
 
   it("dá as somas da melhor para a pior: menos verbas, depois verbas em mais exemplos, depois os códigos", () => {
@@ -93,7 +97,7 @@ describe("treina", () => {
       },
     ];
 
-    const somas = treina(exemplos).get("tributaveis.totalDosRendimentos") ?? [];
+    const somas = somasDe(treina(exemplos, "tributaveis.totalDosRendimentos"));
 
     expect(somas.map(soma => [...soma.terms].sort().join(" + "))).toEqual(["E", "X", "A + B", "C + D"]);
   });
@@ -102,20 +106,20 @@ describe("treina", () => {
     const errado = new Map([["tributaveis.totalDosRendimentos", 999n]]);
     const exemplos = EXEMPLOS.map((e, i) => i === 1 ? { ...e, campos: errado } : e);
 
-    expect(treina(exemplos).get("tributaveis.totalDosRendimentos")).toEqual([]);
+    expect(treina(exemplos, "tributaveis.totalDosRendimentos")).toEqual({ tipo: "sem-formula" });
   });
 
   it("não dá soma ao campo que algum exemplo não leu", () => {
-    expect(treina(EXEMPLOS).get("isentos.molestiaGrave")).toEqual([]);
+    expect(treina(EXEMPLOS, "isentos.molestiaGrave")).toEqual({ tipo: "sem-formula" });
   });
 
   it("não dá soma ao campo zerado em todo exemplo", () => {
     const exemplos = EXEMPLOS.map(e => ({ ...e, campos: new Map([...e.campos, ["isentos.jurosDeMora", 0n]]) }));
 
-    expect(treina(exemplos).get("isentos.jurosDeMora")).toEqual([]);
+    expect(treina(exemplos, "isentos.jurosDeMora")).toEqual({ tipo: "sem-formula" });
   });
 
   it("não treina nada sem exemplo", () => {
-    expect([...treina([]).values()].every(somas => somas.length === 0)).toBe(true);
+    expect(treina([], "tributaveis.totalDosRendimentos")).toEqual({ tipo: "sem-formula" });
   });
 });

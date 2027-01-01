@@ -1,15 +1,21 @@
+import { provideLocationMocks } from "@angular/common/testing";
 import { TestBed } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { RouterTestingHarness } from "@angular/router/testing";
 import { afterEach } from "vitest";
 import { beforeEach } from "vitest";
 import { describe } from "vitest";
 import { expect } from "vitest";
 import { it } from "vitest";
+import { vi } from "vitest";
 import { page } from "vitest/browser";
 import { userEvent } from "vitest/browser";
+import { WorkerDoTreino } from "../../../testing/worker-do-treino";
+import { WorkerSemFim } from "../../../testing/worker-do-treino";
+import { rotas } from "../app.routes";
 import { AcervoDaPrevisao } from "./acervo-da-previsao";
 import type { AnoDoAcervo } from "./acervo-da-previsao";
 import type { SomasDoAno } from "./acervo-da-previsao";
-import { PrevisaoInforme } from "./previsao-informe";
 
 // inventado: o salário Q001 e o desconto do imposto Q900
 const SOMAS: SomasDoAno[] = [
@@ -43,29 +49,33 @@ let acervo: AcervoFalso;
 
 beforeEach(() => {
   acervo = new AcervoFalso();
-  TestBed.configureTestingModule({ providers: [{ provide: AcervoDaPrevisao, useValue: acervo }] });
+  WorkerDoTreino.vivos = 0;
+  vi.stubGlobal("Worker", WorkerDoTreino);
+  TestBed.configureTestingModule({
+    providers: [provideRouter(rotas), provideLocationMocks(), { provide: AcervoDaPrevisao, useValue: acervo }],
+  });
 });
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await page.viewport(1920, 1080);
 });
 
-function monta() {
-  const fixture = TestBed.createComponent(PrevisaoInforme);
-  fixture.detectChanges();
-  return page.elementLocator(fixture.nativeElement);
+async function monta(url = "/informe") {
+  const harness = await RouterTestingHarness.create(url);
+  return page.elementLocator(harness.fixture.nativeElement);
 }
 
 describe("PrevisaoInforme", () => {
   it("começa pela escolha dos anos do acervo", async () => {
-    const tela = monta();
+    const tela = await monta();
 
     await expect.element(tela.getByRole("radiogroup", { name: "2026" })).toBeVisible();
     await expect.element(tela.getByRole("radiogroup", { name: "2024" })).toBeVisible();
   });
 
   it("aprende com os exemplos e prevê os anos em Previsão", async () => {
-    const tela = monta();
+    const tela = await monta();
 
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
 
@@ -74,7 +84,7 @@ describe("PrevisaoInforme", () => {
   });
 
   it("mostra o ano ignorado na matriz, sem somá-lo", async () => {
-    const tela = monta();
+    const tela = await monta();
 
     await tela.getByRole("radiogroup", { name: "2024" }).getByRole("radio", { name: "Ignorado" }).click();
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
@@ -85,7 +95,7 @@ describe("PrevisaoInforme", () => {
 
   it("rola a tela na horizontal quando os anos não cabem", async () => {
     await page.viewport(400, 1080);
-    const tela = monta();
+    const tela = await monta();
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
     const ultimo = tela.getByRole("columnheader", { name: "2024" });
     await expect.element(ultimo).not.toBeInViewport();
@@ -95,14 +105,41 @@ describe("PrevisaoInforme", () => {
     await expect.element(ultimo).toBeInViewport({ ratio: 1 });
   });
 
+  it("encerra cada worker quando o campo fica pronto", async () => {
+    const tela = await monta();
+
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+
+    await expect.element(tela.getByRole("columnheader", { name: "2026" })).toBeVisible();
+    expect(WorkerDoTreino.vivos).toBe(0);
+  });
+
+  it("encerra o treino na volta à escolha dos anos", async () => {
+    vi.stubGlobal("Worker", WorkerSemFim);
+    const tela = await monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+    await expect.element(tela.getByRole("columnheader", { name: "2026" })).toBeVisible();
+    expect(WorkerDoTreino.vivos).toBeGreaterThan(0);
+
+    await tela.getByRole("link", { name: "Voltar à escolha dos anos" }).click();
+
+    await expect.poll(() => WorkerDoTreino.vivos).toBe(0);
+  });
+
   it("volta à escolha dos anos com os papéis escolhidos", async () => {
-    const tela = monta();
+    const tela = await monta();
     const ignorado2024 = () => tela.getByRole("radiogroup", { name: "2024" }).getByRole("radio", { name: "Ignorado" });
     await ignorado2024().click();
     await tela.getByRole("button", { name: "Aprender e prever" }).click();
 
-    await tela.getByRole("button", { name: "Voltar à escolha dos anos" }).click();
+    await tela.getByRole("link", { name: "Voltar à escolha dos anos" }).click();
 
     await expect.element(ignorado2024()).toBeChecked();
+  });
+
+  it("volta à escolha dos anos quando a matriz abre sem os papéis", async () => {
+    const tela = await monta("/informe/matriz");
+
+    await expect.element(tela.getByRole("radiogroup", { name: "2026" })).toBeVisible();
   });
 });

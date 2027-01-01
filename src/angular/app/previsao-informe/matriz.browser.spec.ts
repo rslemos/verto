@@ -7,8 +7,8 @@ import { it } from "vitest";
 import { page } from "vitest/browser";
 import { Matriz } from "./matriz";
 import type { AnoDaMatriz } from "./matriz";
+import type { EventoDoTreino } from "./treinador";
 import type { CampoDoInforme } from "../informe-rendimentos-irpf/campo";
-import type { Summation } from "../subset-sum/summation";
 
 // inventado
 const ANOS: AnoDaMatriz[] = [
@@ -34,24 +34,27 @@ const ANOS: AnoDaMatriz[] = [
   { ano: 2024, papel: "ignorado" },
 ];
 
-const SOMAS = new Map<CampoDoInforme, readonly Summation<string>[]>([
-  ["tributaveis.totalDosRendimentos", [{ negative: false, terms: ["Q001", "Q130"] }]],
-  ["tributaveis.impostoRetido", [{ negative: true, terms: ["Q900", "Q901"] }]],
-  ["exclusivos.decimoTerceiro", [{ negative: false, terms: ["Q130"] }, { negative: false, terms: ["Q001"] }]],
-  ["isentos.molestiaGrave", []],
+const APRENDIZADOS = new Map<CampoDoInforme, EventoDoTreino>([
+  ["tributaveis.totalDosRendimentos", { tipo: "aprendido", somas: [{ negative: false, terms: ["Q001", "Q130"] }] }],
+  ["tributaveis.impostoRetido", { tipo: "aprendido", somas: [{ negative: true, terms: ["Q900", "Q901"] }] }],
+  ["exclusivos.decimoTerceiro", {
+    tipo: "aprendido", somas: [{ negative: false, terms: ["Q130"] }, { negative: false, terms: ["Q001"] }],
+  }],
+  ["isentos.molestiaGrave", { tipo: "sem-formula" }],
 ]);
 
 @Component({
   imports: [Matriz],
-  template: `<app-matriz-previsao [anos]="anos()" [somas]="somas()"/>`,
+  template: `<app-matriz-previsao [anos]="anos()" [aprendizados]="aprendizados()"/>`,
 })
 class Hospedeiro {
   readonly anos = signal<readonly AnoDaMatriz[]>(ANOS);
-  readonly somas = signal<ReadonlyMap<CampoDoInforme, readonly Summation<string>[]>>(SOMAS);
+  readonly aprendizados = signal<ReadonlyMap<CampoDoInforme, EventoDoTreino>>(APRENDIZADOS);
 }
 
-function monta() {
+function monta(aprendizados = APRENDIZADOS) {
   const fixture = TestBed.createComponent(Hospedeiro);
+  fixture.componentInstance.aprendizados.set(aprendizados);
   fixture.detectChanges();
   return page.elementLocator(fixture.nativeElement);
 }
@@ -97,6 +100,38 @@ describe("Matriz", () => {
 
     await expect.element(combo).toHaveTextContent("2 de 2");
     await expect.element(tela.getByRole("row", { name: /^13º salário 130\.000,00 previsto 120\.000,00 não bate/ })).toBeVisible();
+  });
+
+  it("mantém a soma escolhida quando outro campo fica pronto", async () => {
+    const fixture = TestBed.createComponent(Hospedeiro);
+    fixture.componentInstance.aprendizados.set(new Map([...APRENDIZADOS, ["tributaveis.impostoRetido", { tipo: "aprendendo", sinal: "positivo", progresso: 0.25 }]]));
+    fixture.detectChanges();
+    const tela = page.elementLocator(fixture.nativeElement);
+    const combo = tela.getByRole("combobox", { name: "Soma de 13º salário" });
+    await combo.click();
+    await page.getByRole("option", { name: "2: Q001" }).click();
+
+    fixture.componentInstance.aprendizados.set(APRENDIZADOS);
+
+    await expect.element(tela.getByText("Q900 + Q901", { exact: true })).toBeVisible();
+    await expect.element(combo).toHaveTextContent("2 de 2");
+  });
+
+  it("mostra o campo ainda em aprendizado sem fórmula nem valor nos anos", async () => {
+    const tela = monta(new Map([["exclusivos.decimoTerceiro", { tipo: "aprendendo", sinal: "positivo", progresso: 0.25 }]]));
+
+    const barra = tela.getByRole("progressbar", { name: "Aprendendo 13º salário" });
+    await expect.element(barra).toBeVisible();
+    await expect.element(barra).toHaveAttribute("aria-valuenow", "25");
+    await expect.element(tela.getByText("sem fórmula")).not.toBeInTheDocument();
+    await expect.element(tela.getByText("—")).not.toBeInTheDocument();
+  });
+
+  it("mostra noutra barra a busca da soma negativa", async () => {
+    const tela = monta(new Map([["exclusivos.decimoTerceiro", { tipo: "aprendendo", sinal: "negativo", progresso: 0.5 }]]));
+
+    const barra = tela.getByRole("progressbar", { name: "Aprendendo 13º salário, soma negativa" });
+    await expect.element(barra).toHaveAttribute("aria-valuenow", "50");
   });
 
   it("mostra o campo sem soma", async () => {
