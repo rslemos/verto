@@ -163,8 +163,6 @@ export function escreve({ terms }: Summation<string>): string {
   styles: [`
     :host {
       display: block;
-      // quando os anos não cabem, quem rola é a tela
-      min-width: min-content;
       background: var(--color-surface);
       border: 1px solid var(--color-border);
       border-radius: 12px;

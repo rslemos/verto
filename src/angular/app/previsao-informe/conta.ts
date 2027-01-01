@@ -76,13 +76,21 @@ interface LinhaDaVerba extends Linha {
   styles: [`
     :host {
       display: block;
-      // quando os anos não cabem, quem rola é a tela
-      min-width: min-content;
       margin-top: 16px;
       background: var(--color-surface);
       border: 1px solid var(--color-border);
       border-radius: 12px;
       overflow: clip;
+    }
+
+    // o título e a fórmula ficam à vista na rolagem horizontal, encostados na borda da janela: o -32px desconta a
+    // margem da tela. A fórmula quebra na largura da janela, menos a borda do cartão.
+    h2,
+    p {
+      position: sticky;
+      left: -32px;
+      box-sizing: border-box;
+      width: calc(100cqw - 2px);
     }
 
     h2 {

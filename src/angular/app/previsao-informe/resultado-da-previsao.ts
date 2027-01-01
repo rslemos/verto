@@ -53,7 +53,11 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
   `,
   styles: [`
     :host {
-      display: block;
+      display: grid;
+      // uma rolagem só, para a matriz e a conta: a coluna cresce até a largura mínima das tabelas
+      grid-template-columns: minmax(min-content, 1fr);
+      align-content: start;
+      container-type: inline-size;
       box-sizing: border-box;
       height: 100%;
       overflow: auto;
@@ -63,6 +67,9 @@ const TODOS_OS_CAMPOS = Object.keys(CAMPOS) as CampoDoInforme[];
     }
 
     header {
+      position: sticky;
+      left: 0;
+      width: 100cqw;
       display: flex;
       align-items: baseline;
       justify-content: space-between;

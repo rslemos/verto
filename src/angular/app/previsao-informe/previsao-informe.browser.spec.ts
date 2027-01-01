@@ -203,6 +203,22 @@ describe("PrevisaoInforme", () => {
     await expect.element(ultimo).toBeInViewport({ ratio: 1 });
   });
 
+  it("mantém os títulos e a fórmula à vista na rolagem horizontal", async () => {
+    await page.viewport(700, 1400);
+    const tela = await monta();
+    await tela.getByRole("button", { name: "Aprender e prever" }).click();
+    await tela.getByRole("button", { name: "Imposto retido na fonte" }).click();
+    const conta = tela.getByRole("region", { name: "Conta de Imposto retido na fonte" });
+
+    await userEvent.wheel(tela.getByRole("table").nth(0), { delta: { x: 2000 } });
+
+    await expect.element(conta.getByRole("columnheader", { name: /^2024/ })).toBeInViewport({ ratio: 1 });
+    await expect.element(tela.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+    await expect.element(tela.getByRole("link", { name: "Voltar à escolha dos anos" })).toBeInViewport({ ratio: 1 });
+    await expect.element(conta.getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 0.9 });
+    await expect.element(conta.getByRole("paragraph")).toBeInViewport({ ratio: 0.9 });
+  });
+
   it("encerra cada worker quando o campo fica pronto", async () => {
     const tela = await monta();
 
