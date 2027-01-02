@@ -132,6 +132,11 @@ Entre commits da branch, código ainda sem uso é tolerável se a distância at�
 
 - Sem comentários óbvios — só o "porquê" não-óbvio.
 - Sem `console.log` em código de produção (scripts de PoC são exceção).
+- `function` é o padrão: tente sempre com ela primeiro. Sempre que `function` deixar o código mais complicado, arrow é aceitável. Alguns exemplos, numa lista aberta:
+  - função anônima, passada a outra função (`anos.map(a => a.ano)`);
+  - função que usa o `this` de fora;
+  - closure que fica mais simples com arrow;
+  - função cujo tipo inteiro vem de fora (`const comEntrega: CanActivateFn = …`).
 - scripts em `scripts/` não fazem parte da aplicação (às vezes são PoCs de desenvolvimento; mas provavelmente vão sumir antes do merge).
 - Reatividade e assincronia, nesta ordem de preferência: signals (e derivados: `computed`, `input`, `model`…) antes de tudo; Observable que emite um valor só vira Promise; Promise com `async`/`await`, não `.then`.
 - Português nos nomes de domínio (variáveis de negócio, comentários), inglês nas estruturas técnicas — siga o que já existe no arquivo.
